@@ -1,0 +1,9 @@
+build/
+dist/
+*.log
+*.tmp
+.cache/
+.idea/
+.vscode/
+target/
+__pycache__/
