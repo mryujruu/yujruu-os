@@ -1,0 +1,96 @@
+
+{
+  "planets": [
+    {
+      "id": "development",
+      "name": "Development",
+      "icon": "code",
+      "color": "#8B9DFF",
+      "categories": [
+        "Development",
+        "IDE",
+        "TextEditor"
+      ],
+      "apps": [
+        "code-oss",
+        "codium",
+        "dev.zed.Zed",
+        "cmake-gui",
+        "org.gnome.Meld"
+      ]
+    },
+    {
+      "id": "internet",
+      "name": "Internet",
+      "icon": "globe",
+      "color": "#65C7D0",
+      "categories": [
+        "Network",
+        "WebBrowser"
+      ],
+      "apps": [
+        "brave-browser-nightly",
+        "firefox",
+        "zen",
+        "discord",
+        "equibop"
+      ]
+    },
+    {
+      "id": "gaming",
+      "name": "Gaming",
+      "icon": "gamepad",
+      "color": "#B68CFF",
+      "categories": [
+        "Game"
+      ],
+      "apps": [
+        "steam"
+      ]
+    },
+    {
+      "id": "media",
+      "name": "Media",
+      "icon": "music",
+      "color": "#E5B96B",
+      "categories": [
+        "Audio",
+        "Video",
+        "Music",
+        "Player"
+      ],
+      "apps": [
+        "spotify",
+        "com.github.wwmm.easyeffects"
+      ]
+    },
+    {
+      "id": "system",
+      "name": "System",
+      "icon": "settings",
+      "color": "#91A69A",
+      "categories": [
+        "System",
+        "FileManager",
+        "TerminalEmulator"
+      ],
+      "apps": [
+        "thunar",
+        "foot",
+        "btop",
+        "firewall-config",
+        "org.pulseaudio.pavucontrol",
+        "io.github.hei.pacmangr",
+        "io.github.bluemancz.hyprmod"
+      ]
+    }
+  ],
+  "appearance": {
+    "background": "#111116",
+    "surface": "#1B1B23",
+    "text": "#F0F0F5",
+    "muted": "#858590",
+    "animation": true,
+    "searchEnabled": true
+  }
+}

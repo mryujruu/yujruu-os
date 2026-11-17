@@ -1,9 +1,40 @@
+
+# Build outputs
 build/
 dist/
+target/
+
+# Logs and temporary files
 *.log
 *.tmp
-.cache/
+*.temp
+*.swp
+*.swo
+*~
+
+# Backup files
+*.backup
+*.bak
+*.bak2
+*.before-*
+*-backup
+*-backup.*
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# IDEs and editors
 .idea/
 .vscode/
-target/
-__pycache__/
+*.kate-swp
+
+# Cache
+.cache/
+apps/launcher/window-test.qml

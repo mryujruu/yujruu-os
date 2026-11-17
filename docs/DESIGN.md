@@ -1,0 +1,629 @@
+# Yujruu OS — Design Specification
+
+## 1. Design Vision
+
+Yujruu OS is an Arch-based Linux distribution designed around a
+custom, lightweight desktop experience.
+
+Its design combines three priorities:
+
+- Gaming
+- Development
+- Daily Use
+
+The interface should feel like a coherent Linux desktop environment,
+not a collection of unrelated applications or a copy of another OS.
+
+The design direction takes inspiration from modern Linux desktop
+environments, particularly the visual fluidity of Caelestia Shell,
+while maintaining an independent Yujruu identity.
+
+## 2. Core Design Principles
+
+### 2.1 Linux-Native
+
+- Preserve Linux desktop conventions.
+- Use native Qt 6 and QML components where appropriate.
+- Integrate naturally with Hyprland and Wayland.
+- Avoid imitating Windows desktop layouts.
+
+### 2.2 Minimalism
+
+- Show information when it is useful.
+- Avoid unnecessary visual elements.
+- Keep frequently used controls easy to reach.
+- Prefer compact interfaces over oversized panels.
+
+### 2.3 Lightweight Performance
+
+- Avoid unnecessary background processes.
+- Avoid continuous polling when event-driven updates are possible.
+- Load expensive components only when needed.
+- Keep animations smooth without wasting system resources.
+
+### 2.4 Consistency
+
+- Use shared design tokens.
+- Maintain consistent spacing, typography, and corner radii.
+- Keep interaction patterns predictable.
+- Reuse components instead of implementing visually different
+  versions of the same control.
+
+### 2.5 User Control
+
+- Allow users to customize appearance and behavior.
+- Make optional features configurable.
+- Provide clear feedback for system-level actions.
+- Never silently apply disruptive system changes.
+
+## 3. Visual Identity
+
+### 3.1 Overall Appearance
+
+The desktop should have a modern, calm, and refined appearance.
+
+Preferred characteristics:
+
+- Dark and light appearance support.
+- Subtle transparency.
+- Controlled background blur.
+- Soft shadows where necessary.
+- Rounded corners with consistent proportions.
+- Smooth transitions.
+- Restrained accent colors.
+
+Avoid:
+
+- Excessive gradients.
+- Excessive glow effects.
+- Heavy borders around every element.
+- Large decorative headers.
+- Unnecessary desktop clutter.
+- Windows-style control panels.
+
+### 3.2 Color System
+
+The Chromatic Engine owns the shared color system.
+
+It supports:
+
+- Dynamic color extraction from wallpapers.
+- Manual accent color selection.
+- Light and dark appearance.
+- Theme presets.
+- Consistent colors across shell components and applications.
+
+Color roles should include:
+
+- Background
+- Surface
+- Elevated Surface
+- Primary Text
+- Secondary Text
+- Muted Text
+- Accent
+- Accent Foreground
+- Border
+- Success
+- Warning
+- Error
+
+Components should consume semantic color roles instead of defining
+unrelated hardcoded colors.
+
+### 3.3 Typography
+
+Typography should prioritize readability and compact presentation.
+
+Guidelines:
+
+- Use a consistent font family.
+- Use a clear hierarchy between headings and body text.
+- Avoid unnecessarily large text.
+- Use tabular numbers for system statistics when appropriate.
+- Keep icon and text alignment consistent.
+
+### 3.4 Spacing
+
+Use a consistent spacing scale throughout the interface.
+
+Recommended base scale:
+
+- 4 px: Very small gaps.
+- 8 px: Compact spacing.
+- 12 px: Standard internal spacing.
+- 16 px: Component spacing.
+- 24 px: Section spacing.
+- 32 px: Major layout spacing.
+
+These values are guidelines, not mandatory dimensions for every
+component.
+
+## 4. Desktop Shell
+
+The Desktop Shell is the main visual layer of Yujruu OS.
+
+It is built around Quickshell, Qt 6, and QML.
+
+Its components should remain modular and independently maintainable.
+
+### 4.1 Dock
+
+The Dock is a compact application access and window management surface.
+
+Design direction:
+
+- Horizontal layout positioned at the bottom.
+- Floating appearance.
+- Centered alignment.
+- Translucent background.
+- Subtle blur.
+- Compact application icons.
+- Clear active application indicator.
+- Smooth hover feedback.
+- Running application indicators.
+
+The Dock should not become a large taskbar.
+
+Window previews and application interactions should remain accessible
+without permanently displaying unnecessary information.
+
+Power actions should remain separate from power profiles.
+
+### 4.2 Dynamic Island
+
+The Dynamic Island is a small contextual desktop surface.
+
+It can display:
+
+- Notifications.
+- Media information.
+- Relevant temporary system events.
+- Optional quick controls.
+
+Behavior:
+
+- Remain compact when inactive.
+- Expand when relevant information is available.
+- Support automatic dismissal.
+- Allow the user to hide or configure it.
+- Avoid blocking important screen content.
+
+### 4.3 Quick Settings
+
+Quick Settings provides immediate access to commonly used controls.
+
+Its interface should prioritize frequently used actions and avoid
+duplicating the complete Settings application.
+
+Controls may include:
+
+- Network.
+- Bluetooth.
+- Audio.
+- Brightness.
+- Appearance.
+- Power profile.
+
+Only controls supported by the current system should be displayed.
+
+### 4.4 Session Drawer
+
+The Session Drawer provides access to session-level actions.
+
+Keep session actions visually distinct from performance profiles.
+
+Session actions:
+
+- Sleep.
+- Restart.
+- Shut Down.
+- Log Out.
+
+Power profiles:
+
+- Balanced.
+- Performance.
+- Power Saver.
+
+Actions that can interrupt the current session should have appropriate
+confirmation or clear feedback.
+
+## 5. App Launcher
+
+The App Launcher should be search-first.
+
+Primary design:
+
+- Centered interface.
+- Prominent search input.
+- Keyboard-oriented navigation.
+- Compact search results.
+- Application icons.
+- Clear result descriptions.
+
+The default experience should not be a grid of favorite applications.
+
+Search should support:
+
+- Installed applications.
+- System actions.
+- Available launcher commands.
+- Relevant settings destinations.
+
+A circular launcher can exist as an optional presentation mode.
+It must not replace the default search-focused experience.
+
+## 6. Wallpaper Center
+
+Wallpaper Center is a dedicated full-screen wallpaper browsing
+experience.
+
+### 6.1 Main Presentation
+
+- Full-screen wallpaper preview.
+- Carousel-style wallpaper navigation.
+- Nearby wallpaper previews.
+- Floating horizontal thumbnail strip near the bottom.
+- Smooth movement between wallpapers.
+- Minimal interface elements.
+
+Do not use a conventional sidebar and grid as the primary design.
+
+### 6.2 Interaction
+
+- Arrow keys navigate between wallpapers.
+- Mouse wheel can navigate the carousel.
+- Clicking a wallpaper selects its preview.
+- Enter confirms the selection.
+- Escape cancels and restores the previous wallpaper and colors.
+
+### 6.3 Wallpaper Sources
+
+Support:
+
+- Local wallpapers.
+- Online wallpaper collections.
+- Optional live wallpapers.
+- Wallpaper collections and categories.
+
+Online sources must not prevent local wallpaper browsing from working.
+
+### 6.4 Transitions
+
+Wallpaper changes should use smooth transitions where supported.
+
+Transitions must not cause excessive CPU or GPU usage.
+
+## 7. Settings Application
+
+Settings should be organized into clear categories.
+
+Current categories include:
+
+- Appearance
+- Display
+- Sound
+- Network
+- Bluetooth
+- Keyboard & Mouse
+- Power & Battery
+- Hardware
+- Gaming
+- System
+- About
+
+### 7.1 Settings Layout
+
+- Clear category navigation.
+- Compact content sections.
+- Searchable settings.
+- Consistent controls.
+- Descriptive labels.
+- Useful status information.
+
+Avoid turning every category into a dashboard full of unrelated cards.
+
+### 7.2 Appearance Settings
+
+Appearance settings control shared visual preferences.
+
+They should integrate with the Chromatic Engine.
+
+Users should be able to configure:
+
+- Accent color.
+- Light or dark appearance.
+- Transparency.
+- Blur.
+- Theme presets.
+- Wallpaper-related color behavior.
+- Desktop layout presets.
+
+### 7.3 Background Services
+
+The Background Services page should explain what is running.
+
+For each relevant service, show:
+
+- Service name.
+- Current state.
+- Resource usage when available.
+- Why it exists.
+- Whether it is optional.
+- Available user controls.
+
+Critical dependencies must be protected.
+
+The firewall must remain active by default.
+
+Optional services should not be enabled unnecessarily.
+
+Restore Defaults should provide a predictable way to recover
+the recommended service configuration.
+
+## 8. Home Dashboard
+
+The Home Dashboard is a compact overview of the system.
+
+It should prioritize useful information rather than becoming a
+complete system administration interface.
+
+Possible overview information:
+
+- CPU usage.
+- Memory usage.
+- GPU information when available.
+- Storage summary.
+- Current environment profile.
+- Basic system health.
+
+Detailed hardware inspection belongs in Hardware Center.
+
+The dashboard should provide access to deeper tools without
+duplicating their complete functionality.
+
+## 9. Hardware Center
+
+Hardware Center is a dedicated system information and diagnostics area.
+
+It may organize information into:
+
+- CPU.
+- Memory.
+- GPU.
+- Storage.
+- Motherboard and BIOS.
+- Audio.
+- Network.
+- USB and PCI devices.
+- Cooling and sensors.
+- Boot and system information.
+
+Hardware inspection should be performed on demand where possible.
+
+Unavailable hardware information should be clearly identified instead
+of being presented as an error.
+
+## 10. Environment Profiles
+
+Environment Profiles provide different system configurations for
+different workflows.
+
+### Gaming
+
+Priorities:
+
+- Gaming performance.
+- Reduced unnecessary background activity.
+- Appropriate power configuration.
+- Clear gaming-related controls.
+
+### Development
+
+Priorities:
+
+- Development tools.
+- Terminal accessibility.
+- Development workflow support.
+- Appropriate background services.
+
+### Daily Use
+
+Priorities:
+
+- Balanced resource usage.
+- General desktop functionality.
+- Comfortable everyday interaction.
+
+Switching profiles must be predictable and should not silently remove
+applications or user data.
+
+## 11. Widgets
+
+Widgets should be optional and independently configurable.
+
+Examples:
+
+- Desktop Clock.
+- Weather.
+- Desktop System Monitor.
+
+Guidelines:
+
+- Keep widgets visually lightweight.
+- Avoid unnecessary permanent screen space.
+- Allow users to hide them.
+- Avoid excessive update frequencies.
+- Maintain visual consistency with the desktop.
+
+Widgets should not make the desktop feel crowded.
+
+## 12. Notifications
+
+The notification system should provide clear and useful feedback.
+
+Design requirements:
+
+- Consistent notification appearance.
+- Appropriate placement.
+- Configurable duration.
+- Clear application identity.
+- Notification history.
+- Ability to dismiss notifications.
+
+Notifications should not unnecessarily interrupt full-screen
+applications or gaming sessions.
+
+## 13. Animation and Motion
+
+Motion should communicate state changes and improve navigation.
+
+Preferred behavior:
+
+- Smooth transitions.
+- Consistent animation timing.
+- Subtle hover feedback.
+- Natural opening and closing transitions.
+- No unnecessary continuous animations.
+
+Animation must remain responsive on modest hardware.
+
+Where appropriate, respect reduced-motion preferences.
+
+## 14. Interaction Guidelines
+
+### Mouse
+
+- Interactive areas should have clear hover feedback.
+- Click targets should be comfortable to use.
+- Menus should open predictably.
+- Avoid accidental activation.
+
+### Keyboard
+
+- Important interfaces should support keyboard navigation.
+- Search should be easy to access.
+- Escape should close or cancel temporary interfaces.
+- Enter should confirm appropriate selections.
+- Focus should remain visually identifiable.
+
+### Touch and Input Flexibility
+
+Components should avoid assuming that every interaction is performed
+with a mouse.
+
+## 15. Accessibility
+
+The interface should remain usable for different users and display
+configurations.
+
+Requirements:
+
+- Readable contrast.
+- Clear focus indicators.
+- Understandable labels.
+- Keyboard navigation.
+- Scalable layouts.
+- Avoid communicating important states through color alone.
+- Respect reduced-motion preferences where possible.
+
+## 16. Responsive Layout
+
+The desktop should adapt to different resolutions and monitor sizes.
+
+Guidelines:
+
+- Avoid fixed dimensions where they are not necessary.
+- Keep important content visible.
+- Prevent panels from exceeding screen boundaries.
+- Adapt spacing when available space is limited.
+- Support multiple monitors.
+- Avoid assuming a single display resolution.
+
+## 17. Performance Guidelines
+
+Performance is a design requirement, not an afterthought.
+
+- Avoid unnecessary background polling.
+- Prefer event-driven updates.
+- Avoid repeatedly loading the same resources.
+- Keep QML component trees manageable.
+- Avoid expensive effects when they are not visible.
+- Release resources when temporary interfaces close.
+- Keep system monitoring separate from visual presentation.
+- Do not block the interface with long-running operations.
+
+## 18. Component Architecture
+
+Shared visual components should be reusable.
+
+Potential shared components include:
+
+- Buttons.
+- Icon Buttons.
+- Cards.
+- Menus.
+- Popovers.
+- Sliders.
+- Toggles.
+- Search Fields.
+- Tooltips.
+- Notification Surfaces.
+- Section Headers.
+- Status Indicators.
+
+Each component should have:
+
+- A clear responsibility.
+- Consistent visual behavior.
+- Predictable properties.
+- Minimal dependencies.
+- Appropriate keyboard behavior.
+
+## 19. Design Ownership
+
+The design responsibilities are divided between project subsystems.
+
+| Subsystem | Design Responsibility |
+|---|---|
+| Desktop Shell | Desktop surfaces and shell interaction |
+| Dock | Application and window access |
+| App Launcher | Search and application launching |
+| Wallpaper Center | Wallpaper browsing and selection |
+| Chromatic Engine | Shared colors and theme behavior |
+| Settings | System configuration interface |
+| Hardware Center | Hardware information and diagnostics |
+| Notification System | Notifications and history |
+| System Monitor | Resource information |
+| Environment Profiles | Workflow-related system configurations |
+
+A subsystem should not independently redefine shared visual rules.
+
+## 20. Design Decision Rules
+
+When evaluating a new interface or feature:
+
+1. Does it solve a real user problem?
+2. Does it fit the existing architecture?
+3. Does it duplicate an existing feature?
+4. Can it remain lightweight?
+5. Is it consistent with the visual identity?
+6. Can users configure or disable it when appropriate?
+7. Does it work with keyboard navigation?
+8. Does it behave correctly on different screen sizes?
+
+If a feature adds complexity without meaningful value, it should not
+be included by default.
+
+## 21. Design Status
+
+This document defines the intended design direction.
+
+It does not claim that every described component is already
+implemented.
+
+Implementation status is tracked separately in ROADMAP.md.
+
+Architecture and subsystem responsibilities are documented in
+ARCHITECTURE.md.

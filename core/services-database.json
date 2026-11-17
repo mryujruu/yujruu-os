@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "services": {
+    "NetworkManager.service": {
+      "category": "Essential",
+      "description": "Manages network connections",
+      "reason": "Keeps internet and network connectivity available",
+      "protected": true
+    },
+    "firewalld.service": {
+      "category": "Essential",
+      "description": "System firewall",
+      "reason": "Protects incoming and outgoing network traffic",
+      "protected": true
+    },
+    "dbus-broker.service": {
+      "category": "Essential",
+      "description": "System message bus",
+      "reason": "Allows system components to communicate",
+      "protected": true
+    },
+    "polkit.service": {
+      "category": "Essential",
+      "description": "Authorization manager",
+      "reason": "Handles privileged system actions",
+      "protected": true
+    },
+    "sddm.service": {
+      "category": "Essential",
+      "description": "Display manager",
+      "reason": "Provides graphical login",
+      "protected": true
+    },
+    "systemd-logind.service": {
+      "category": "Essential",
+      "description": "Login manager",
+      "reason": "Manages user sessions and seats",
+      "protected": true
+    },
+    "systemd-udevd.service": {
+      "category": "Essential",
+      "description": "Device manager",
+      "reason": "Detects and manages hardware devices",
+      "protected": true
+    },
+    "avahi-daemon.service": {
+      "category": "Optional",
+      "description": "Local network discovery",
+      "reason": "Discovers devices and services on the local network",
+      "protected": false
+    },
+    "bluetooth.service": {
+      "category": "Optional",
+      "description": "Bluetooth manager",
+      "reason": "Provides Bluetooth connectivity",
+      "protected": false
+    },
+    "cups.service": {
+      "category": "Optional",
+      "description": "Printing service",
+      "reason": "Manages printers and print jobs",
+      "protected": false
+    },
+    "power-profiles-daemon.service": {
+      "category": "System",
+      "description": "Power profile manager",
+      "reason": "Controls system power profiles",
+      "protected": true
+    }
+  }
+}
