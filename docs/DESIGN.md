@@ -200,12 +200,17 @@ Controls may include:
 
 - Network.
 - Bluetooth.
-- Audio.
+- Audio output selection.
+- Microphone controls.
 - Brightness.
 - Appearance.
 - Power profile.
+- Night Light where supported.
+- Airplane Mode where supported.
 
-Only controls supported by the current system should be displayed.
+Only controls supported by the current hardware and system should be displayed.
+
+Detailed configuration remains inside the Settings application.
 
 ### 4.4 Session Drawer
 
@@ -215,6 +220,7 @@ Keep session actions visually distinct from performance profiles.
 
 Session actions:
 
+- Lock Screen.
 - Sleep.
 - Restart.
 - Shut Down.
@@ -229,6 +235,30 @@ Power profiles:
 Actions that can interrupt the current session should have appropriate
 confirmation or clear feedback.
 
+### 4.5 Workspace Overview and Smart Window Layouts
+
+Workspace Overview provides a visual representation of virtual desktops and their windows.
+
+It may include:
+
+- Workspace visualization.
+- Window previews.
+- Workspace switching.
+- Window selection.
+- Clear indication of the active workspace.
+
+Smart Window Layouts provide optional arrangements for organizing windows.
+
+Design requirements:
+
+- Integrate with Hyprland.
+- Keep layouts predictable.
+- Allow keyboard interaction.
+- Avoid unnecessary animations.
+- Never replace the user's normal window-management behavior.
+
+These features should remain lightweight and independently configurable.
+
 ## 5. App Launcher
 
 The App Launcher should be search-first.
@@ -239,8 +269,12 @@ Primary design:
 - Prominent search input.
 - Keyboard-oriented navigation.
 - Compact search results.
-- Application icons.
+- Application icons displayed beside application names.
 - Clear result descriptions.
+- Consistent icon sizing and alignment.
+- Clear visual distinction between selected and unselected results.
+
+Application icons are an essential part of the search results and must not be removed.
 
 The default experience should not be a grid of favorite applications.
 
@@ -275,8 +309,14 @@ Do not use a conventional sidebar and grid as the primary design.
 - Arrow keys navigate between wallpapers.
 - Mouse wheel can navigate the carousel.
 - Clicking a wallpaper selects its preview.
-- Enter confirms the selection.
-- Escape cancels and restores the previous wallpaper and colors.
+- Enter confirms and commits the selection.
+- Escape cancels the temporary preview.
+- Cancellation restores the previously committed wallpaper.
+- Cancellation restores the previous extracted colors, accent color, and appearance state.
+
+Previewing must not permanently save a wallpaper selection.
+
+The previous committed state must remain intact until the user confirms the new selection.
 
 ### 6.3 Wallpaper Sources
 
@@ -284,10 +324,13 @@ Support:
 
 - Local wallpapers.
 - Online wallpaper collections.
+- xLonely as an online wallpaper source.
 - Optional live wallpapers.
 - Wallpaper collections and categories.
 
 Online sources must not prevent local wallpaper browsing from working.
+
+Local wallpaper browsing must remain available when network access is unavailable.
 
 ### 6.4 Transitions
 
@@ -377,8 +420,13 @@ Possible overview information:
 - Storage summary.
 - Current environment profile.
 - Basic system health.
+- Important system notifications.
+
+The dashboard should consume shared System Monitor data rather than implementing its own monitoring engine.
 
 Detailed hardware inspection belongs in Hardware Center.
+
+Yujruu Command Center provides access to important system tools and management actions without turning the Home Dashboard into a crowded control panel.
 
 The dashboard should provide access to deeper tools without
 duplicating their complete functionality.
@@ -439,6 +487,12 @@ Priorities:
 Switching profiles must be predictable and should not silently remove
 applications or user data.
 
+Profile transitions should be reversible where practical.
+
+If a profile transition fails, the Environment Engine should attempt to restore the previous configuration and clearly report any recovery errors.
+
+Profile switching must not silently uninstall applications or delete user files.
+
 ## 11. Widgets
 
 Widgets should be optional and independently configurable.
@@ -448,6 +502,10 @@ Examples:
 - Desktop Clock.
 - Weather.
 - Desktop System Monitor.
+
+The Desktop System Monitor widget must reuse the shared System Monitor data source.
+
+Yujruu Observatory and other monitoring interfaces must also consume the same shared monitoring data instead of creating duplicate monitoring engines.
 
 Guidelines:
 

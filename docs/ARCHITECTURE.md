@@ -41,6 +41,7 @@ Responsible for global desktop interaction and presentation.
 - Quick Settings Panel.
 - Desktop Widgets.
 - Workspace Overview.
+- Smart Window Layouts.
 - Session Drawer.
 
 ## Layer 2 — Yujruu Applications
@@ -171,12 +172,15 @@ Current files:
 Responsibilities:
 
 - Application discovery.
+- Application icon discovery and presentation beside application names.
 - Search.
 - Application launching.
 - Keyboard navigation.
 - Window-related interactions.
 
-The default experience is search-focused.
+The default experience is search-focused, with application icons displayed beside matching application names in search results.
+
+The primary experience must not become a default favorites grid.
 
 Circular presentation is an optional mode, not a replacement for the primary search experience.
 
@@ -202,10 +206,16 @@ Responsibilities:
 
 - Network controls.
 - Bluetooth controls.
-- Audio controls.
+- Audio output selection.
+- Microphone controls.
 - Brightness controls.
+- Appearance controls.
 - Power profile selection.
+- Night Light where supported.
+- Airplane Mode where supported.
 - Supported quick system actions.
+
+Only controls supported by the current hardware and system configuration should be displayed.
 
 Detailed configuration remains inside Settings.
 
@@ -233,7 +243,12 @@ Planned session actions:
 
 Session actions must remain separate from power profiles.
 
-## 4.7 Workspace Overview
+## 4.7 Workspace Overview and Smart Window Layouts
+
+### Workspace Overview
+
+Workspace Overview provides a visual overview of virtual desktops
+and their windows.
 
 Planned functionality:
 
@@ -241,8 +256,24 @@ Planned functionality:
 - Window previews.
 - Workspace switching.
 - Window selection.
+- Keyboard-driven navigation.
+- Hyprland integration.
 
-It should integrate with Hyprland rather than creating an independent window-management system.
+### Smart Window Layouts
+
+Smart Window Layouts provides optional predefined window arrangements.
+
+Planned functionality:
+
+- Optional predefined window arrangements.
+- Smart arrangement suggestions where practical.
+- Hyprland integration.
+- Keyboard-driven layout selection.
+- User control over window placement.
+
+Smart Window Layouts must complement Workspace Overview and Hyprland.
+They must not introduce a competing window manager or unnecessary
+permanent background services.
 
 # 5. Application Architecture
 
@@ -313,7 +344,14 @@ Wallpaper Core applies wallpapers and tracks state.
 
 Chromatic Engine handles wallpaper-derived colors.
 
-Preview cancellation should restore the previous wallpaper and appearance state.
+Wallpaper preview must use a temporary preview-and-commit lifecycle.
+
+- Previewing a wallpaper must not permanently save the selection.
+- Enter or explicit confirmation commits the selected wallpaper.
+- Escape cancels the preview.
+- Cancellation restores the previous wallpaper.
+- Cancellation also restores the previous extracted colors, accent color, and appearance state.
+- The previous committed state must remain intact until confirmation.
 
 ## 5.4 Hardware Center
 
@@ -351,7 +389,11 @@ Planned application functionality:
 - Temperature information.
 - Performance diagnostics.
 
-Desktop monitoring widgets should reuse this logic instead of creating another monitoring engine.
+The System Monitor must be the single shared source of system monitoring data.
+
+Home Dashboard, Desktop System Monitor widgets, Yujruu Observatory, and other consumers must reuse this source instead of creating independent monitoring engines.
+
+Consumers should request only the information they need and use appropriate update intervals.
 
 ## 5.6 Additional Applications
 
@@ -427,6 +469,10 @@ Current file:
 `core/system_monitor.py`
 
 Provides shared system statistics and resource monitoring.
+
+This module is the authoritative shared monitoring source for desktop components and applications.
+
+Other components must reuse its data rather than implementing duplicate collectors.
 
 ## 6.6 Service Management
 
@@ -636,6 +682,14 @@ The Environment Engine manages:
 - Application preferences.
 - Reversible changes.
 
+Profile transitions should be transactional where practical.
+
+The Engine should track the previous configuration and attempt to restore it if a transition fails.
+
+Failed transitions must report errors clearly.
+
+Profile changes must never silently remove installed applications or user data.
+
 Lightweight Mode is a separate optimization mode, not a fourth profile.
 
 # 15. Background Services Architecture
@@ -688,6 +742,8 @@ Performance requirements:
 - Avoid unnecessary resource-heavy effects.
 
 System monitoring should use appropriate update intervals and event-driven data where practical.
+
+All desktop consumers must reuse the shared System Monitor data source instead of running duplicate monitoring collectors.
 
 # 18. Backup and Recovery Architecture
 
@@ -812,6 +868,16 @@ Test:
 ## Release Tests
 
 Test clean installation, upgrades, and system recovery before distributing a release.
+
+## State and Recovery Tests
+
+Test:
+
+- Wallpaper preview cancellation restores the previous wallpaper and appearance state.
+- Wallpaper confirmation persists the selected wallpaper.
+- Failed Environment Profile transitions restore the previous configuration where possible.
+- Recovery procedures actually restore the intended system state.
+- Backup creation and restore verification are tested separately.
 
 # 22. Development Principles
 

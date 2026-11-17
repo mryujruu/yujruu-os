@@ -39,6 +39,7 @@ Components:
 - Quickshell.
 - Desktop Shell.
 - Dock.
+- Smart Window Layouts.
 - App Launcher.
 - Dynamic Island.
 - Quick Settings.
@@ -57,6 +58,7 @@ Components:
 - Settings.
 - Hardware Center.
 - System Monitor.
+- Yujruu Observatory.
 - Clipboard Manager.
 - Screenshot Tool.
 - Wallpaper Center.
@@ -76,6 +78,7 @@ Components:
 - Configuration Manager.
 - IPC Communication.
 - D-Bus Integration.
+- Shared subsystem communication contracts.
 - Hardware Detection.
 - Permission Management.
 - Profile Management.
@@ -100,6 +103,10 @@ Components:
 - Update Service.
 
 Services should be event-driven where possible and avoid unnecessary polling.
+
+The Core Daemon coordinates shared system functionality but must not take ownership of every subsystem's internal logic. Subsystem responsibilities should remain clearly separated.
+
+IPC implementation details remain an explicit engineering decision until the communication requirements and trade-offs have been evaluated. Avoid implementing competing IPC systems.
 
 ## Layer 5 — Linux Desktop Integration
 
@@ -152,6 +159,7 @@ Services should be event-driven where possible and avoid unnecessary polling.
 - [ ] System Actions search.
 - [ ] Keyboard navigation.
 - [ ] Application icon integration.
+- [ ] Display each application's icon beside its name in Launcher search results.
 - [ ] Fast application launching.
 - [ ] Search result ranking.
 - [ ] Circular Launcher as an optional presentation mode.
@@ -218,6 +226,17 @@ Widgets must remain optional and lightweight.
 - [ ] Window selection.
 - [ ] Keyboard navigation.
 - [ ] Smooth transitions.
+
+### Smart Window Layouts
+
+- [ ] Optional predefined window arrangements.
+- [ ] Smart window arrangement suggestions where practical.
+- [ ] Hyprland integration.
+- [ ] Keyboard-driven layout selection.
+- [ ] Preserve user control over window placement.
+- [ ] Lightweight implementation without unnecessary background services.
+
+Smart Window Layouts must complement Workspace Overview and Hyprland rather than introduce a competing window manager.
 
 ## 3.7 Session Drawer
 
@@ -292,6 +311,9 @@ improved rather than replaced without a technical reason.
 - [ ] Escape to cancel.
 - [ ] Restore previous wallpaper when canceled.
 - [ ] Restore previous extracted colors when canceled.
+- [ ] Restore the complete previous appearance state, including accent, palette, and appearance configuration.
+- [ ] Ensure temporary previews are not persisted before confirmation.
+- [ ] Test both successful confirmation and cancellation.
 
 ---
 
@@ -417,8 +439,11 @@ A Linux-native system monitoring experience.
 - [ ] Optional visibility.
 - [ ] Configurable refresh behavior.
 
-The desktop widget should reuse the existing
-core/system_monitor.py functionality.
+The System Monitor must provide one shared source of monitoring data.
+
+The Home Dashboard, Desktop System Monitor widgets, Yujruu Observatory, and other monitoring consumers must reuse this source instead of creating independent monitoring engines.
+
+The existing core/system_monitor.py functionality should be extended rather than duplicated. Monitoring should avoid unnecessary polling and use reasonable refresh intervals.
 
 ## 8.3 Yujruu Observatory
 
@@ -429,8 +454,9 @@ core/system_monitor.py functionality.
 - [ ] Performance diagnostics.
 - [ ] Historical statistics where practical.
 
-This is a Linux-native observability application,
-not a Windows-style Task Manager clone.
+Yujruu Observatory must reuse the shared System Monitor data source rather than implementing another monitoring engine.
+
+This is a Linux-native observability application, not a Windows-style Task Manager clone.
 
 ---
 
@@ -514,6 +540,10 @@ Three primary profiles:
 - [ ] Profile-specific services.
 - [ ] Profile-specific application configuration.
 - [ ] Restore previous profile settings.
+- [ ] Treat profile transitions as reversible operations.
+- [ ] Attempt to restore the previous configuration if a transition fails.
+- [ ] Report transition and recovery errors clearly.
+- [ ] Never silently remove installed applications or user data during profile switching.
 
 Lightweight Mode remains a separate system optimization
 option, not a fourth environment profile.
@@ -547,6 +577,9 @@ option, not a fourth environment profile.
 - [ ] Recovery interface.
 - [ ] Configuration backup.
 - [ ] Settings Backup and Restore.
+- [ ] Verify that restore points can actually be restored.
+- [ ] Test configuration restoration and recovery failure handling.
+- [ ] Preserve user data and clearly report recovery limitations.
 
 ---
 
@@ -689,10 +722,13 @@ where technically possible.
 ## Desktop Testing
 
 - [ ] Dock functionality.
-- [ ] Launcher functionality.
+- [ ] Launcher functionality, including application icons in search results.
 - [ ] Window management.
+- [ ] Workspace Overview and Smart Window Layouts.
 - [ ] Notification integration.
 - [ ] Wallpaper transitions.
+- [ ] Wallpaper preview confirmation and cancellation.
+- [ ] Verify wallpaper cancellation restores the previous appearance state.
 - [ ] Quick Settings.
 - [ ] Desktop Widgets.
 - [ ] Appearance consistency.
@@ -704,6 +740,11 @@ where technically possible.
 - [ ] Service dependencies.
 - [ ] Update reliability.
 - [ ] Recovery testing.
+- [ ] Verify actual restore operations, not only backup creation.
+- [ ] Environment Profile rollback after failed transitions.
+- [ ] Wallpaper preview state restoration.
+- [ ] Shared System Monitor data source consistency.
+- [ ] Core Daemon permission and failure handling.
 - [ ] Btrfs snapshot testing.
 - [ ] Performance testing.
 - [ ] Memory usage testing.
@@ -737,6 +778,7 @@ where technically possible.
 - Notification System.
 - Session Drawer.
 - Workspace Overview.
+- Smart Window Layouts.
 - Desktop Widgets.
 
 ## Phase 3 — Visual Ecosystem
@@ -752,20 +794,25 @@ where technically possible.
 
 - Settings improvements.
 - Hardware Center.
-- System Monitor.
+- System Monitor shared data source.
 - Desktop System Monitor.
+- Yujruu Observatory.
+- Yujruu Command Center.
 - Clipboard Manager.
 - Screenshot Tool.
 - Update Center.
 
 ## Phase 5 — Intelligent Core
 
+- Define IPC requirements and evaluate implementation options.
+- Select and document one consistent IPC approach.
 - Rust Core.
 - Core Daemon.
-- Environment Engine.
+- Configuration Manager and Event Management.
+- Environment Engine with rollback behavior.
 - Service Manager.
 - Diagnostics.
-- Recovery Engine.
+- Recovery Engine and restore verification.
 - Backup Management.
 
 ## Phase 6 — Gaming and Development
@@ -809,6 +856,9 @@ where technically possible.
 10. Prioritize performance and reliability over unnecessary effects.
 11. Test components independently before integration.
 12. Keep the desktop Linux-native and avoid Windows-like design patterns.
+13. Verify rollback and recovery behavior for reversible system changes.
+14. Reuse one shared monitoring data source across all monitoring consumers.
+15. Keep subsystem responsibilities separate from Core Daemon coordination.
 
 ---
 
