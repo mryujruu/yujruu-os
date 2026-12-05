@@ -16,105 +16,176 @@ PanelWindow {
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
+
     focusable: true
     exclusiveZone: -1
     color: "transparent"
 
+    property string enginePath:
+    "/home/yujruu/Projects/yujruu-os/core/wallpaper/wallpaper.py"
+
     property var wallpapers: []
     property int selectedIndex: 0
+
     property string previousWallpaper: ""
+    property string pendingPreview: ""
+
     property bool loading: true
     property bool closing: false
     property bool previewBusy: false
-    property string pendingPreview: ""
+    property bool confirmRequested: false
+    property bool cancelRequested: false
 
-    // DESIGN SETTINGS
-    property color accentColor: "#36D6C5"
-    property real cardSkew: -0.28
-    property int visibleCards: 5
-    property int cardWidth: 290
-    property int cardHeight: 340
-    property int cardSpacing: 190
+    property color accentColor: "#e5b96b"
 
-    property string mascotPath:
-        "/home/yujruu/.config/yujruu-os/assets/slime-headphones.png"
+    property int thumbnailWidth: 142
+    property int thumbnailHeight: 88
+    property int thumbnailSpacing: 19
 
     function selectedPath() {
         if (wallpapers.length === 0)
             return ""
 
-        return wallpapers[selectedIndex].path
+            return wallpapers[selectedIndex].path
     }
 
     function moveSelection(step) {
         if (wallpapers.length === 0 || closing)
             return
 
-        const next = Math.max(
-            0,
-            Math.min(wallpapers.length - 1, selectedIndex + step)
-        )
+            const next = Math.max(
+                0,
+                Math.min(wallpapers.length - 1, selectedIndex + step)
+            )
 
-        if (next === selectedIndex)
-            return
+            if (next === selectedIndex)
+                return
 
-        selectedIndex = next
-        schedulePreview()
+                selectedIndex = next
+                schedulePreview()
     }
 
     function schedulePreview() {
-        if (selectedPath() === "")
+        if (closing || selectedPath() === "")
             return
 
-        pendingPreview = selectedPath()
-        previewDebounce.restart()
+            pendingPreview = selectedPath()
+            previewDebounce.restart()
     }
 
     function startPreview(path) {
-        if (path === "" || closing)
+        if (path === "" || cancelRequested)
             return
 
-        if (previewBusy) {
-            pendingPreview = path
+            if (previewBusy) {
+                pendingPreview = path
+                return
+            }
+
+            previewBusy = true
+            previewWallpaper.imagePath = path
+            previewWallpaper.running = true
+    }
+
+    function finishPreviewQueue(exitCode) {
+        previewBusy = false
+
+        if (cancelRequested) {
+            cancelWallpaper.running = true
             return
         }
 
-        previewBusy = true
-        previewWallpaper.imagePath = path
-        previewWallpaper.running = true
+        if (exitCode !== 0) {
+            console.error("Wallpaper preview failed.")
+
+            if (confirmRequested) {
+                confirmRequested = false
+                closing = false
+            }
+
+            pendingPreview = ""
+            return
+        }
+
+        if (pendingPreview !== "") {
+            const next = pendingPreview
+            pendingPreview = ""
+
+            if (next !== previewWallpaper.imagePath) {
+                startPreview(next)
+                return
+            }
+        }
+
+        if (confirmRequested) {
+            confirmRequested = false
+            commitWallpaper.running = true
+        }
     }
 
     function confirmSelection() {
         if (wallpapers.length === 0 || closing)
             return
 
-        closing = true
-        saveWallpaper.imagePath = selectedPath()
-        saveWallpaper.running = true
+            closing = true
+            confirmRequested = true
+            previewDebounce.stop()
+
+            const path = selectedPath()
+
+            if (previewBusy)
+                pendingPreview = path
+                else
+                    startPreview(path)
     }
 
     function cancelSelection() {
         if (closing)
             return
 
-        closing = true
+            closing = true
+            cancelRequested = true
+            confirmRequested = false
+            pendingPreview = ""
 
-        if (previousWallpaper !== "") {
-            restoreWallpaper.imagePath = previousWallpaper
-            restoreWallpaper.running = true
-        }
+            previewDebounce.stop()
 
-        root.visible = false
+            if (!previewBusy)
+                cancelWallpaper.running = true
     }
 
-    function refreshCache() {
+    function loadWallpapers() {
         loading = true
-        cacheWallpapers.running = true
+        loadStatus.running = true
+    }
+
+    function addWallpaper(path) {
+        if (!path)
+            return
+
+            for (let i = 0; i < wallpapers.length; i++) {
+                if (wallpapers[i].path === path) {
+                    selectedIndex = i
+                    schedulePreview()
+                    return
+                }
+            }
+
+            const name = path.substring(path.lastIndexOf("/") + 1)
+
+            wallpapers = wallpapers.concat([{
+                "path": path,
+                "thumbnail": path,
+                "name": name
+            }])
+
+            selectedIndex = wallpapers.length - 1
+            schedulePreview()
     }
 
     Component.onCompleted: {
-        loadStatus.running = true
         keyboardTarget.forceActiveFocus()
+        loadWallpapers()
     }
 
     Process {
@@ -122,7 +193,7 @@ PanelWindow {
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/wallpaper/wallpaper.py",
+            root.enginePath,
             "status"
         ]
 
@@ -130,23 +201,27 @@ PanelWindow {
             onStreamFinished: {
                 try {
                     const data = JSON.parse(text)
-                    root.previousWallpaper =
-                        data.currentWallpaper || ""
+                    root.previousWallpaper = data.currentWallpaper || ""
                 } catch (error) {
-                    console.error("Status error:", error)
+                    console.error("Wallpaper status error:", error)
                 }
 
-                cacheWallpapers.running = true
+                loadCache.running = true
             }
+        }
+
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                loadCache.running = true
         }
     }
 
     Process {
-        id: cacheWallpapers
+        id: loadCache
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/wallpaper/wallpaper.py",
+            root.enginePath,
             "cache"
         ]
 
@@ -154,7 +229,6 @@ PanelWindow {
             onStreamFinished: {
                 try {
                     root.wallpapers = JSON.parse(text)
-
                     root.selectedIndex = 0
 
                     for (let i = 0; i < root.wallpapers.length; i++) {
@@ -162,7 +236,7 @@ PanelWindow {
                             root.previousWallpaper) {
                             root.selectedIndex = i
                             break
-                        }
+                            }
                     }
 
                     root.loading = false
@@ -176,6 +250,11 @@ PanelWindow {
                 }
             }
         }
+
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                root.loading = false
+        }
     }
 
     Process {
@@ -184,57 +263,50 @@ PanelWindow {
         property string imagePath: ""
 
         command: [
-            "awww", "img",
-            "--transition-type", "fade",
-            "--transition-duration", "1.2",
+            "python",
+            root.enginePath,
+            "preview",
             imagePath
         ]
 
-        onExited: (exitCode, exitStatus) => {
-            root.previewBusy = false
+        onExited: (exitCode) => {
+            root.finishPreviewQueue(exitCode)
+        }
+    }
 
-            if (root.pendingPreview !== "") {
-                const next = root.pendingPreview
-                root.pendingPreview = ""
+    Process {
+        id: commitWallpaper
 
-                if (next !== imagePath)
-                    root.startPreview(next)
+        command: [
+            "python",
+            root.enginePath,
+            "commit"
+        ]
+
+        onExited: (exitCode) => {
+            if (exitCode === 0) {
+                Qt.quit()
+            } else {
+                console.error("Could not commit wallpaper.")
+                root.closing = false
             }
         }
     }
 
     Process {
-        id: restoreWallpaper
-
-        property string imagePath: ""
-
-        command: [
-            "awww", "img",
-            "--transition-type", "fade",
-            "--transition-duration", "1.2",
-            imagePath
-        ]
-    }
-
-    Process {
-        id: saveWallpaper
-
-        property string imagePath: ""
+        id: cancelWallpaper
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/wallpaper/wallpaper.py",
-            "apply",
-            imagePath
+            root.enginePath,
+            "cancel"
         ]
 
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0) {
-                root.visible = false
-            } else {
-                root.closing = false
-                console.error("Could not apply wallpaper")
-            }
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                console.warn("Wallpaper rollback returned an error.")
+
+                Qt.quit()
         }
     }
 
@@ -250,14 +322,18 @@ PanelWindow {
         fileMode: FileDialog.OpenFile
 
         onAccepted: {
-            root.refreshCache()
+            const path = decodeURIComponent(
+                selectedFile.toString().replace("file://", "")
+            )
+
+            root.addWallpaper(path)
         }
     }
 
     Timer {
         id: previewDebounce
 
-        interval: 120
+        interval: 140
         repeat: false
 
         onTriggered: {
@@ -267,11 +343,14 @@ PanelWindow {
 
     Item {
         id: scene
+
         anchors.fill: parent
+
+        // Subtle cinematic overlay
 
         Rectangle {
             anchors.fill: parent
-            color: "#A9080D18"
+            color: "#16000000"
         }
 
         Rectangle {
@@ -280,44 +359,22 @@ PanelWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: "#25000000"
+                    color: "#35000000"
                 }
 
                 GradientStop {
-                    position: 0.5
-                    color: "#08000000"
+                    position: 0.45
+                    color: "#00000000"
                 }
 
                 GradientStop {
                     position: 1
-                    color: "#C9000000"
+                    color: "#99000000"
                 }
             }
         }
 
-        // BACKGROUND INDEX
-
-        Text {
-            anchors.centerIn: parent
-
-            anchors.verticalCenterOffset: -5
-
-            text: root.wallpapers.length > 0
-                ? ("0" + (root.selectedIndex + 1)).slice(-2)
-                : "00"
-
-            color: root.accentColor
-
-            opacity: 0.13
-
-            font.pixelSize: 245
-            font.weight: Font.Black
-            font.letterSpacing: -15
-
-            z: 0
-        }
-
-        // KEYBOARD INPUT
+        // Keyboard navigation
 
         Item {
             id: keyboardTarget
@@ -328,27 +385,20 @@ PanelWindow {
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Right ||
                     event.key === Qt.Key_Down) {
-
                     root.moveSelection(1)
                     event.accepted = true
-
-                } else if (event.key === Qt.Key_Left ||
-                           event.key === Qt.Key_Up) {
-
-                    root.moveSelection(-1)
-                    event.accepted = true
-
-                } else if (event.key === Qt.Key_Return ||
-                           event.key === Qt.Key_Enter) {
-
-                    root.confirmSelection()
-                    event.accepted = true
-
-                } else if (event.key === Qt.Key_Escape) {
-
-                    root.cancelSelection()
-                    event.accepted = true
-                }
+                    } else if (event.key === Qt.Key_Left ||
+                        event.key === Qt.Key_Up) {
+                        root.moveSelection(-1)
+                        event.accepted = true
+                        } else if (event.key === Qt.Key_Return ||
+                            event.key === Qt.Key_Enter) {
+                            root.confirmSelection()
+                            event.accepted = true
+                            } else if (event.key === Qt.Key_Escape) {
+                                root.cancelSelection()
+                                event.accepted = true
+                            }
             }
         }
 
@@ -360,397 +410,483 @@ PanelWindow {
             }
         }
 
-        // HEADER
+        // Minimal top label
 
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.12
+            anchors.top: parent.top
+            anchors.topMargin: 42
 
-            spacing: 10
-            z: 20
+            spacing: 7
+            z: 5
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
 
-                text: "YUJRUU OS  /  PERSONALIZATION"
+                text: "W A L L P A P E R S"
+
+                color: "#DFFFFFFF"
+
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+                font.letterSpacing: 4
+            }
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+
+                width: 30
+                height: 2
+                radius: 2
 
                 color: root.accentColor
-                font.pixelSize: 11
-                font.letterSpacing: 4
-                font.weight: Font.Bold
+                opacity: 0.85
             }
+        }
+
+        // Selected wallpaper information
+
+        Column {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: carouselBackground.top
+            anchors.bottomMargin: 24
+
+            spacing: 7
+            z: 5
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 text: root.loading
-                    ? "Preparing wallpapers"
-                    : "Choose your atmosphere"
+                ? "Preparing collection..."
+                : root.wallpapers.length > 0
+                ? root.wallpapers[root.selectedIndex].name
+                : "No wallpapers found"
 
-                color: "#F1F4FA"
-                font.pixelSize: 27
-                font.weight: Font.DemiBold
+                color: "#FFFFFF"
+
+                font.pixelSize: 17
+                font.weight: Font.Medium
+
+                elide: Text.ElideMiddle
+                width: Math.min(root.width - 60, 500)
+                horizontalAlignment: Text.AlignHCenter
             }
-
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-
-                text: root.wallpapers.length + " WALLPAPERS AVAILABLE"
-
-                color: "#82909F"
-                font.pixelSize: 10
-                font.letterSpacing: 2
-            }
-        }
-
-        // CAROUSEL
-
-        Item {
-            id: carousel
-
-            width: parent.width
-            height: 430
-
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: 15
-
-            clip: false
-            z: 10
-
-            Repeater {
-                model: root.wallpapers.length
-
-                delegate: Item {
-                    id: card
-
-                    required property int index
-
-                    property int distance:
-                        index - root.selectedIndex
-
-                    property bool isSelected:
-                        distance === 0
-
-                    width: root.cardWidth
-                    height: root.cardHeight
-
-                    x: carousel.width / 2
-                       - width / 2
-                       + distance * root.cardSpacing
-
-                    y: 35 + (isSelected ? -8 : 18)
-
-                    z: 100 - Math.abs(distance)
-
-                    scale: isSelected ? 1.08 : 0.88
-
-                    opacity: Math.abs(distance) > 2
-                        ? 0
-                        : (isSelected ? 1 : 0.68)
-
-                    visible: Math.abs(distance) <= 2
-
-                    Behavior on x {
-                        NumberAnimation {
-                            duration: 480
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: 480
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: 480
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 350
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
-                    // SHADOW
-
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.topMargin: 12
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-
-                        radius: 14
-                        color: "#A0000000"
-
-                        transform: Matrix4x4 {
-                            matrix: Qt.matrix4x4(
-                                1, root.cardSkew, 0, 0,
-                                0, 1, 0, 0,
-                                0, 0, 1, 0,
-                                0, 0, 0, 1
-                            )
-                        }
-                    }
-
-                    // WALLPAPER CARD
-
-                    Rectangle {
-                        id: cardSurface
-
-                        anchors.fill: parent
-
-                        color: "#171E29"
-                        radius: 14
-
-                        clip: true
-
-                        transform: Matrix4x4 {
-                            matrix: Qt.matrix4x4(
-                                1, root.cardSkew, 0, 0,
-                                0, 1, 0, 0,
-                                0, 0, 1, 0,
-                                0, 0, 0, 1
-                            )
-                        }
-
-                        border.width: card.isSelected ? 2 : 1
-
-                        border.color: card.isSelected
-                            ? root.accentColor
-                            : "#55FFFFFF"
-
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 3
-
-                            source: "file://" +
-                                root.wallpapers[card.index].thumbnail
-
-                            fillMode: Image.PreserveAspectCrop
-
-                            asynchronous: true
-                            cache: true
-                            smooth: true
-                        }
-
-                        // DARK IMAGE OVERLAY
-
-                        Rectangle {
-                            anchors.fill: parent
-
-                            color: card.isSelected
-                                ? "#08000000"
-                                : "#50000000"
-                        }
-
-                        // BOTTOM GRADIENT
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-
-                            height: 85
-
-                            gradient: Gradient {
-                                GradientStop {
-                                    position: 0
-                                    color: "#00000000"
-                                }
-
-                                GradientStop {
-                                    position: 1
-                                    color: "#E8000000"
-                                }
-                            }
-                        }
-
-                        // IMAGE NAME
-
-                        Text {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-
-                            anchors.margins: 16
-
-                            text: root.wallpapers[card.index].name
-
-                            color: "#FFFFFF"
-
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-
-                            elide: Text.ElideMiddle
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-
-                            cursorShape: Qt.PointingHandCursor
-
-                            onClicked: {
-                                if (card.index === root.selectedIndex) {
-                                    root.confirmSelection()
-                                } else {
-                                    root.selectedIndex = card.index
-                                    root.schedulePreview()
-                                    keyboardTarget.forceActiveFocus()
-                                }
-                            }
-                        }
-                    }
-
-                    // SELECTED GLOW
-
-                    Rectangle {
-                        anchors.fill: parent
-
-                        color: "transparent"
-                        radius: 14
-
-                        border.width: card.isSelected ? 2 : 0
-                        border.color: root.accentColor
-
-                        opacity: card.isSelected ? 0.9 : 0
-
-                        transform: Matrix4x4 {
-                            matrix: Qt.matrix4x4(
-                                1, root.cardSkew, 0, 0,
-                                0, 1, 0, 0,
-                                0, 0, 1, 0,
-                                0, 0, 0, 1
-                            )
-                        }
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 300
-                            }
-                        }
-                    }
-                }
-            }
-
-            // OPTIONAL MASCOT
-
-            Image {
-                id: mascot
-
-                source: "file://" + root.mascotPath
-
-                width: 85
-                height: 85
-
-                x: carousel.width / 2 - width / 2
-                y: -48
-
-                z: 200
-
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-
-                visible: status === Image.Ready
-
-                SequentialAnimation on y {
-                    running: mascot.visible
-                    loops: Animation.Infinite
-
-                    NumberAnimation {
-                        to: -58
-                        duration: 1000
-                        easing.type: Easing.InOutSine
-                    }
-
-                    NumberAnimation {
-                        to: -48
-                        duration: 1000
-                        easing.type: Easing.InOutSine
-                    }
-                }
-            }
-        }
-
-        // FOOTER
-
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-
-            anchors.bottomMargin: 75
-
-            spacing: 20
-            z: 30
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 text: root.wallpapers.length > 0
-                    ? (root.selectedIndex + 1)
-                      + "  /  " + root.wallpapers.length
-                    : "NO WALLPAPERS"
+                ? (root.selectedIndex + 1) + "  /  " +
+                root.wallpapers.length
+                : "EMPTY COLLECTION"
 
-                color: root.accentColor
+                color: "#B8FFFFFF"
 
-                font.pixelSize: 13
-                font.weight: Font.Bold
-                font.letterSpacing: 3
+                font.pixelSize: 9
+                font.letterSpacing: 2
+            }
+        }
+
+        // Floating wallpaper carousel
+
+        Rectangle {
+            id: carouselBackground
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 75
+
+            width: Math.min(parent.width - 36, 850)
+            height: 132
+
+            radius: 25
+
+            color: "#A8171B24"
+
+            border.width: 1
+            border.color: "#30FFFFFF"
+
+            z: 10
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+
+                radius: 24
+                color: "transparent"
+
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: "#19FFFFFF"
+                    }
+
+                    GradientStop {
+                        position: 1
+                        color: "#03000000"
+                    }
+                }
             }
 
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
+            Item {
+                id: carousel
 
-                spacing: 35
+                anchors.fill: parent
+                anchors.leftMargin: 48
+                anchors.rightMargin: 48
 
-                Text {
-                    text: "←  →   NAVIGATE"
-                    color: "#BBC5D3"
-                    font.pixelSize: 11
-                    font.letterSpacing: 1
-                }
+                clip: true
 
-                Text {
-                    text: "ENTER   APPLY"
-                    color: "#FFFFFF"
-                    font.pixelSize: 11
-                    font.weight: Font.Bold
-                    font.letterSpacing: 1
-                }
+                Repeater {
+                    model: root.wallpapers.length
 
-                Text {
-                    text: "ESC   CANCEL"
-                    color: "#BBC5D3"
-                    font.pixelSize: 11
-                    font.letterSpacing: 1
-                }
+                    delegate: Item {
+                        id: thumbnailCard
 
-                Text {
-                    text: "+ ADD WALLPAPER"
+                        required property int index
 
-                    color: root.accentColor
+                        property int distance:
+                        index - root.selectedIndex
 
-                    font.pixelSize: 11
-                    font.weight: Font.Bold
-                    font.letterSpacing: 1
+                        property bool selected:
+                        distance === 0
 
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -12
+                        width: root.thumbnailWidth
+                        height: root.thumbnailHeight
 
-                        cursorShape: Qt.PointingHandCursor
+                        x: carousel.width / 2
+                        - width / 2
+                        + distance * (
+                            root.thumbnailWidth +
+                            root.thumbnailSpacing
+                        )
 
-                        onClicked: {
-                            wallpaperFileDialog.open()
+                        y: (carousel.height - height) / 2
+
+                        z: 100 - Math.abs(distance)
+
+                        scale: selected ? 1.08 : 0.88
+
+                        opacity: Math.abs(distance) > 3
+                        ? 0
+                        : selected ? 1 : 0.58
+
+                        visible: Math.abs(distance) <= 3
+
+                        Behavior on x {
+                            NumberAnimation {
+                                duration: 430
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: 380
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 280
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+
+                            radius: 13
+                            color: "#151922"
+
+                            border.width: thumbnailCard.selected ? 2 : 1
+
+                            border.color: thumbnailCard.selected
+                            ? root.accentColor
+                            : "#38FFFFFF"
+
+                            clip: true
+
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 3
+
+                                source: "file://" +
+                                root.wallpapers[thumbnailCard.index].thumbnail
+
+                                fillMode: Image.PreserveAspectCrop
+
+                                asynchronous: true
+                                cache: true
+                                smooth: true
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 11
+
+                                color: thumbnailCard.selected
+                                ? "#05000000"
+                                : "#45000000"
+                            }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+
+                                height: 31
+
+                                gradient: Gradient {
+                                    GradientStop {
+                                        position: 0
+                                        color: "#00000000"
+                                    }
+
+                                    GradientStop {
+                                        position: 1
+                                        color: "#B8000000"
+                                    }
+                                }
+                            }
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                anchors.bottomMargin: 7
+
+                                text: root.wallpapers[thumbnailCard.index].name
+
+                                color: "#FFFFFF"
+
+                                font.pixelSize: 9
+                                font.weight: Font.Medium
+
+                                elide: Text.ElideMiddle
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+
+                                cursorShape: Qt.PointingHandCursor
+
+                                onClicked: {
+                                    if (thumbnailCard.index ===
+                                        root.selectedIndex) {
+                                        root.confirmSelection()
+                                        } else {
+                                            root.selectedIndex =
+                                            thumbnailCard.index
+
+                                            root.schedulePreview()
+                                            keyboardTarget.forceActiveFocus()
+                                        }
+                                }
+                            }
                         }
                     }
                 }
+            }
+
+            // Previous wallpaper
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: 11
+
+                width: 29
+                height: 29
+                radius: 15
+
+                color: "#20FFFFFF"
+
+                Text {
+                    anchors.centerIn: parent
+
+                    text: "‹"
+                    color: "#FFFFFF"
+                    font.pixelSize: 23
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+
+                    onClicked: root.moveSelection(-1)
+                }
+            }
+
+            // Next wallpaper
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: 11
+
+                width: 29
+                height: 29
+                radius: 15
+
+                color: "#20FFFFFF"
+
+                Text {
+                    anchors.centerIn: parent
+
+                    text: "›"
+                    color: "#FFFFFF"
+                    font.pixelSize: 23
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+
+                    onClicked: root.moveSelection(1)
+                }
+            }
+        }
+
+        // Bottom controls
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 27
+
+            spacing: 23
+            z: 20
+
+            Text {
+                text: "←  →"
+                color: "#FFFFFF"
+
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+
+                opacity: 0.8
+            }
+
+            Text {
+                text: "SELECT"
+                color: "#FFFFFF"
+
+                font.pixelSize: 9
+                font.letterSpacing: 1
+                opacity: 0.65
+            }
+
+            Rectangle {
+                width: 1
+                height: 12
+                color: "#55FFFFFF"
+            }
+
+            Text {
+                text: "ENTER  APPLY"
+
+                color: root.accentColor
+
+                font.pixelSize: 9
+                font.weight: Font.Bold
+                font.letterSpacing: 1
+            }
+
+            Rectangle {
+                width: 1
+                height: 12
+                color: "#55FFFFFF"
+            }
+
+            Text {
+                text: "ESC  CANCEL"
+
+                color: "#D0FFFFFF"
+
+                font.pixelSize: 9
+                font.letterSpacing: 1
+            }
+
+            Rectangle {
+                width: 1
+                height: 12
+                color: "#55FFFFFF"
+            }
+
+            Text {
+                text: "+ ADD"
+
+                color: root.accentColor
+
+                font.pixelSize: 9
+                font.weight: Font.Bold
+                font.letterSpacing: 1
+
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -10
+
+                    cursorShape: Qt.PointingHandCursor
+
+                    onClicked: wallpaperFileDialog.open()
+                }
+            }
+        }
+
+        // Loading indicator
+
+        Rectangle {
+            anchors.centerIn: parent
+
+            width: 180
+            height: 42
+
+            radius: 14
+
+            color: "#D9161C27"
+
+            visible: root.loading
+            z: 100
+
+            Text {
+                anchors.centerIn: parent
+
+                text: "Loading collection..."
+
+                color: "#FFFFFF"
+                font.pixelSize: 11
+            }
+        }
+
+        // Applying / restoring indicator
+
+        Rectangle {
+            anchors.centerIn: parent
+
+            width: 190
+            height: 44
+
+            radius: 14
+
+            color: "#E0161C27"
+
+            visible: root.closing
+            z: 110
+
+            Text {
+                anchors.centerIn: parent
+
+                text: root.cancelRequested
+                ? "Restoring wallpaper..."
+                : "Applying wallpaper..."
+
+                color: "#FFFFFF"
+                font.pixelSize: 11
             }
         }
     }

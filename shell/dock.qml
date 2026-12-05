@@ -1,3 +1,4 @@
+
 import Quickshell
 import QtQuick
 import Qt5Compat.GraphicalEffects
@@ -8,14 +9,28 @@ PanelWindow {
 
     anchors {
         left: true
-        top: true
+        right: true
         bottom: true
     }
 
-    margins.left: 12
-    width: (powerMenuOpen || previewVisible) ? 340 : 76
+    height: 460
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
+    mask: Region {
+        Region { item: dockSurface }
+        Region {
+            x: previewCard.x
+            y: previewCard.y
+            width: previewCard.width
+            height: previewCard.visible ? previewCard.height : 0
+        }
+        Region {
+            x: powerMenu.x
+            y: powerMenu.y
+            width: powerMenu.width
+            height: powerMenu.visible ? powerMenu.height : 0
+        }
+    }
 
     property var runningWindows: []
 
@@ -26,21 +41,55 @@ PanelWindow {
     property string previewAppClass: ""
     property string previewSelectedAddress: ""
     property bool previewVisible: false
-    property bool previewHovering: false
     property bool iconHovering: false
     property bool cardHovering: false
     property int previewImageRevision: 0
 
+    // Appearance
     property bool isLight: false
     property color accentColor: "#91a9ff"
     property real transparency: 0.95
     property real blurAmount: 20
 
-    property color dockBackground: isLight
-        ? Qt.rgba(1, 1, 1, transparency * 0.92)
-        : Qt.rgba(0.067, 0.09, 0.13, transparency * 0.92)
+    // Chromatic Engine
+    property var chromaticPalette: ({})
+    property bool chromaticEnabled: false
 
-    property color iconColor: isLight ? "#263044" : "#e8edfa"
+    property color effectiveAccentColor:
+    !isLight && chromaticEnabled && chromaticPalette.accent
+    ? chromaticPalette.accent
+    : accentColor
+
+    property color dockBackground:
+    !isLight && chromaticEnabled && chromaticPalette.surface
+    ? Qt.rgba(
+        Qt.color(chromaticPalette.surface).r,
+              Qt.color(chromaticPalette.surface).g,
+              Qt.color(chromaticPalette.surface).b,
+              transparency * 0.92
+    )
+    : isLight
+    ? Qt.rgba(1, 1, 1, transparency * 0.92)
+    : Qt.rgba(0.067, 0.09, 0.13, transparency * 0.92)
+
+    property color iconColor:
+    !isLight && chromaticEnabled && chromaticPalette.text
+    ? chromaticPalette.text
+    : isLight ? "#263044" : "#e8edfa"
+
+    property color borderColor:
+    isLight
+    ? "#30000000"
+    : Qt.rgba(
+        iconColor.r,
+        iconColor.g,
+        iconColor.b,
+        0.20
+    )
+
+    // --------------------------------------------------
+    // HELPERS
+    // --------------------------------------------------
 
     function safeAddress(address) {
         return String(address).replace(/[^a-zA-Z0-9_-]/g, "_")
@@ -48,8 +97,8 @@ PanelWindow {
 
     function previewImage(address) {
         return "file:///tmp/yujruu-dock-previews/"
-            + safeAddress(address)
-            + ".png?rev=" + previewImageRevision
+        + safeAddress(address)
+        + ".png?rev=" + previewImageRevision
     }
 
     function getAppIcon(appClass) {
@@ -57,22 +106,32 @@ PanelWindow {
 
         if (name.includes("brave"))
             return "brave-browser-nightly.svg"
-        if (name.includes("firefox"))
-            return "firefox.svg"
-        if (name.includes("discord"))
-            return "discord.svg"
-        if (name.includes("spotify"))
-            return "spotify-client.svg"
-        if (name.includes("foot") || name.includes("kitty"))
-            return "foot.svg"
-        if (name.includes("thunar"))
-            return "thunar.svg"
-        if (name.includes("dolphin"))
-            return "files.svg"
-        if (name.includes("settings"))
-            return "settings.svg"
 
-        return "home.svg"
+            if (name.includes("firefox"))
+                return "firefox.svg"
+
+                if (name.includes("discord"))
+                    return "discord.svg"
+
+                    if (name.includes("spotify"))
+                        return "spotify-client.svg"
+
+                        if (name.includes("foot") || name.includes("kitty"))
+                            return "foot.svg"
+
+                            if (name.includes("thunar"))
+                                return "thunar.svg"
+
+                                if (name.includes("dolphin"))
+                                    return "files.svg"
+
+                                    if (name.includes("kate"))
+                                        return "settings.svg"
+
+                                        if (name.includes("settings"))
+                                            return "settings.svg"
+
+                                            return "home.svg"
     }
 
     function getRunningApps() {
@@ -94,9 +153,9 @@ PanelWindow {
                     class: win.class,
                     address: win.address,
                     icon: getAppIcon(win.class),
-                    focusHistoryID: win.focusHistoryID,
-                    windowCount: 1,
-                    windows: [win]
+                          focusHistoryID: win.focusHistoryID,
+                          windowCount: 1,
+                          windows: [win]
                 })
             } else {
                 apps[found].windowCount++
@@ -135,17 +194,16 @@ PanelWindow {
         if (!address)
             return
 
-        Quickshell.execDetached([
-            "hyprctl",
-            "dispatch",
-            "hl.dsp.focus({ window = 'address:" + address + "' })"
-        ])
+            Quickshell.execDetached([
+                "hyprctl",
+                "dispatch",
+                "focuswindow",
+                "address:" + address
+            ])
     }
 
     function updatePreviewHover() {
-        previewHovering = iconHovering || cardHovering
-
-        if (previewHovering) {
+        if (iconHovering || cardHovering) {
             hidePreviewTimer.stop()
         } else {
             showPreviewTimer.stop()
@@ -154,13 +212,14 @@ PanelWindow {
     }
 
     function openPreview(appClass, address) {
+        powerMenuOpen = false
+
         previewAppClass = appClass
         previewSelectedAddress = address
-        previewVisible = false
-
         iconHovering = true
-        updatePreviewHover()
+
         showPreviewTimer.restart()
+        updatePreviewHover()
     }
 
     function switchPreviewWindow(direction) {
@@ -169,46 +228,58 @@ PanelWindow {
         if (windows.length < 2)
             return
 
-        var currentIndex = -1
+            var currentIndex = -1
 
-        for (var i = 0; i < windows.length; i++) {
-            if (windows[i].address === previewSelectedAddress) {
-                currentIndex = i
-                break
+            for (var i = 0; i < windows.length; i++) {
+                if (windows[i].address === previewSelectedAddress) {
+                    currentIndex = i
+                    break
+                }
             }
-        }
 
-        if (currentIndex === -1)
-            currentIndex = 0
+            if (currentIndex === -1)
+                currentIndex = 0
 
-        if (direction > 0)
-            currentIndex = (currentIndex + 1) % windows.length
-        else
-            currentIndex = (currentIndex - 1 + windows.length) % windows.length
+                if (direction > 0) {
+                    currentIndex = (currentIndex + 1) % windows.length
+                } else {
+                    currentIndex = (currentIndex - 1 + windows.length) % windows.length
+                }
 
-        previewSelectedAddress = windows[currentIndex].address
-        focusWindow(previewSelectedAddress)
+                previewSelectedAddress = windows[currentIndex].address
+                focusWindow(previewSelectedAddress)
     }
 
     function executePowerAction() {
-        switch (root.selectedAction) {
-        case "sleep":
-            Quickshell.execDetached(["systemctl", "suspend"])
-            break
-        case "restart":
-            Quickshell.execDetached(["systemctl", "reboot"])
-            break
-        case "shutdown":
-            Quickshell.execDetached(["systemctl", "poweroff"])
-            break
-        case "logout":
-            Quickshell.execDetached(["hyprctl", "dispatch", "exit"])
-            break
+        switch (selectedAction) {
+            case "sleep":
+                Quickshell.execDetached(["systemctl", "suspend"])
+                break
+
+            case "restart":
+                Quickshell.execDetached(["systemctl", "reboot"])
+                break
+
+            case "shutdown":
+                Quickshell.execDetached(["systemctl", "poweroff"])
+                break
+
+            case "logout":
+                Quickshell.execDetached([
+                    "hyprctl",
+                    "dispatch",
+                    "exit"
+                ])
+                break
         }
 
-        root.powerMenuOpen = false
-        root.selectedAction = ""
+        powerMenuOpen = false
+        selectedAction = ""
     }
+
+    // --------------------------------------------------
+    // PREVIEW TIMERS
+    // --------------------------------------------------
 
     Timer {
         id: showPreviewTimer
@@ -228,7 +299,6 @@ PanelWindow {
 
         onTriggered: {
             if (!root.iconHovering && !root.cardHovering) {
-                root.previewHovering = false
                 root.previewVisible = false
                 root.previewAppClass = ""
                 root.previewSelectedAddress = ""
@@ -236,9 +306,14 @@ PanelWindow {
         }
     }
 
+    // --------------------------------------------------
+    // APPEARANCE READER
+    // --------------------------------------------------
+
     FileView {
         id: appearanceFile
-        path: "/home/yujruu/Projects/yujruu-os/core/appearance.json"
+
+        path: "/home/yujruu/.config/yujruu-os/appearance.json"
         watchChanges: true
 
         onLoaded: {
@@ -247,12 +322,28 @@ PanelWindow {
 
                 if (typeof settings.isLight === "boolean")
                     root.isLight = settings.isLight
-                if (typeof settings.accentColor === "string")
-                    root.accentColor = settings.accentColor
-                if (typeof settings.transparency === "number")
-                    root.transparency = settings.transparency
-                if (typeof settings.blurAmount === "number")
-                    root.blurAmount = settings.blurAmount
+
+                    if (typeof settings.accentColor === "string")
+                        root.accentColor = settings.accentColor
+
+                        if (typeof settings.transparency === "number")
+                            root.transparency = settings.transparency
+
+                            if (typeof settings.blurAmount === "number")
+                                root.blurAmount = settings.blurAmount
+
+                                if (settings.chromatic &&
+                                    typeof settings.chromatic === "object") {
+
+                                    root.chromaticPalette = settings.chromatic
+                                    root.chromaticEnabled =
+                                    settings.chromatic.enabled === true
+
+                                    } else {
+                                        root.chromaticPalette = ({})
+                                        root.chromaticEnabled = false
+                                    }
+
             } catch (error) {
                 console.error("Dock appearance error:", error)
             }
@@ -260,6 +351,10 @@ PanelWindow {
 
         onFileChanged: reload()
     }
+
+    // --------------------------------------------------
+    // WINDOW SCANNER
+    // --------------------------------------------------
 
     Process {
         id: windowScanner
@@ -275,8 +370,12 @@ PanelWindow {
             onStreamFinished: {
                 try {
                     var result = JSON.parse(text)
+
                     if (Array.isArray(result))
                         root.runningWindows = result
+                        else
+                            console.error("Dock scanner returned invalid data")
+
                 } catch (error) {
                     console.error("Dock scan error:", error)
                 }
@@ -298,7 +397,10 @@ PanelWindow {
         }
     }
 
-    // Capture screenshots only while the preview is visible.
+    // --------------------------------------------------
+    // WINDOW PREVIEW CAPTURE
+    // --------------------------------------------------
+
     Process {
         id: previewCapture
 
@@ -317,16 +419,18 @@ PanelWindow {
 
     Timer {
         id: previewCaptureTimer
+
         interval: 1100
         repeat: true
         running: root.previewVisible
 
         onTriggered: {
             if (root.previewVisible
-                    && root.previewAppClass !== ""
-                    && !previewCapture.running) {
+                && root.previewAppClass !== ""
+                && !previewCapture.running) {
+
                 previewCapture.running = true
-            }
+                }
         }
     }
 
@@ -334,16 +438,364 @@ PanelWindow {
         windowScanner.running = true
     }
 
-    // Main Dock
+    // ==================================================
+    // MAIN HORIZONTAL DOCK
+    // ==================================================
+
     Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
-        x: 8
-        width: 60
-        height: 360
-        radius: 30
+        id: dockSurface
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 18
+
+        width: Math.min(
+            root.width - 32,
+            Math.max(240, root.getRunningApps().length * 56 + 144)
+        )
+
+        height: 62
+        radius: 31
+
         color: root.dockBackground
+        border.color: root.borderColor
+        border.width: 1
 
         layer.enabled: true
+
+        layer.effect: DropShadow {
+            transparentBorder: true
+            horizontalOffset: 0
+            verticalOffset: 5
+            radius: 22
+            samples: 45
+            color: "#66000000"
+        }
+
+        Behavior on width {
+            NumberAnimation {
+                duration: 240
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Flickable {
+            anchors.fill: parent
+            anchors.margins: 10
+
+            clip: true
+            interactive: contentWidth > width
+
+            contentWidth: appRow.width
+            contentHeight: height
+
+            boundsBehavior: Flickable.StopAtBounds
+
+            Row {
+                id: appRow
+
+                width: childrenRect.width
+                height: parent.height
+
+                spacing: 8
+
+                Repeater {
+                    model: root.getRunningApps()
+
+                    delegate: Rectangle {
+                        required property var modelData
+
+                        property bool hovered: false
+
+                        width: 40
+                        height: 40
+
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        radius: 17
+
+                        color: modelData.focusHistoryID === 0
+                        ? Qt.rgba(
+                            root.effectiveAccentColor.r,
+                            root.effectiveAccentColor.g,
+                            root.effectiveAccentColor.b,
+                            0.25
+                        )
+                        : hovered
+                        ? Qt.rgba(
+                            root.effectiveAccentColor.r,
+                            root.effectiveAccentColor.g,
+                            root.effectiveAccentColor.b,
+                            0.13
+                        )
+                        : "transparent"
+
+                        border.color: modelData.focusHistoryID === 0
+                        ? root.effectiveAccentColor
+                        : hovered
+                        ? Qt.rgba(
+                            root.effectiveAccentColor.r,
+                            root.effectiveAccentColor.g,
+                            root.effectiveAccentColor.b,
+                            0.35
+                        )
+                        : "transparent"
+
+                        border.width:
+                        modelData.focusHistoryID === 0 || hovered ? 1 : 0
+
+                        scale: modelData.focusHistoryID === 0
+                        ? 1.07
+                        : hovered ? 1.12 : 1.0
+
+                        Behavior on color {
+                            ColorAnimation { duration: 160 }
+                        }
+
+                        Behavior on border.color {
+                            ColorAnimation { duration: 160 }
+                        }
+
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: 180
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Image {
+                            anchors.centerIn: parent
+
+                            width: 27
+                            height: 27
+
+                            source: Qt.resolvedUrl(
+                                "assets/icons/" + modelData.icon
+                            )
+
+                            sourceSize: Qt.size(64, 64)
+                            smooth: true
+                        }
+
+                        // Running indicator
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: -5
+
+                            width: modelData.focusHistoryID === 0 ? 13 : 5
+                            height: 4
+                            radius: 2
+
+                            color: root.effectiveAccentColor
+
+                            Behavior on width {
+                                NumberAnimation { duration: 160 }
+                            }
+                        }
+
+                        // Multiple windows counter
+                        Rectangle {
+                            visible: modelData.windowCount > 1
+
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.rightMargin: -4
+                            anchors.topMargin: -4
+
+                            width: 16
+                            height: 16
+                            radius: 8
+
+                            color: root.effectiveAccentColor
+
+                            Text {
+                                anchors.centerIn: parent
+
+                                text: modelData.windowCount
+                                color: "#10131a"
+
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+
+                            onEntered: {
+                                parent.hovered = true
+
+                                root.openPreview(
+                                    modelData.class,
+                                    modelData.address
+                                )
+                            }
+
+                            onExited: {
+                                parent.hovered = false
+                                root.iconHovering = false
+                                root.updatePreviewHover()
+                            }
+
+                            onClicked: {
+                                root.focusWindow(modelData.address)
+                            }
+
+                            onWheel: function(wheel) {
+                                root.previewAppClass = modelData.class
+
+                                if (root.previewSelectedAddress === "")
+                                    root.previewSelectedAddress =
+                                    modelData.address
+
+                                    root.switchPreviewWindow(
+                                        wheel.angleDelta.y
+                                    )
+
+                                    wheel.accepted = true
+                            }
+                        }
+                    }
+                }
+
+                // Divider
+                Rectangle {
+                    width: 1
+                    height: 30
+
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    color: root.iconColor
+                    opacity: 0.16
+                }
+
+                // SETTINGS BUTTON
+                Rectangle {
+                    width: 40
+                    height: 40
+                    anchors.verticalCenter: parent.verticalCenter
+                    radius: 17
+                    color: settingsMouse.containsMouse ? Qt.rgba(root.effectiveAccentColor.r, root.effectiveAccentColor.g, root.effectiveAccentColor.b, 0.16) : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "⚙"
+                        color: root.iconColor
+                        font.pixelSize: 23
+                    }
+
+                    MouseArea {
+                        id: settingsMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: Quickshell.execDetached(["qs", "-p", "/home/yujruu/Projects/yujruu-os/apps/settings/main.qml", "-d"])
+                    }
+                }
+
+                // POWER BUTTON
+                Rectangle {
+                    width: 40
+                    height: 40
+
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    radius: 17
+
+                    color: root.powerMenuOpen
+                    ? Qt.rgba(
+                        root.effectiveAccentColor.r,
+                        root.effectiveAccentColor.g,
+                        root.effectiveAccentColor.b,
+                        0.25
+                    )
+                    : "transparent"
+
+                    border.color: root.powerMenuOpen
+                    ? root.effectiveAccentColor
+                    : "transparent"
+
+                    border.width: 1
+
+                    Image {
+                        id: powerIcon
+
+                        anchors.centerIn: parent
+
+                        width: 24
+                        height: 24
+
+                        source: Qt.resolvedUrl(
+                            "assets/icons/power.svg"
+                        )
+
+                        sourceSize: Qt.size(64, 64)
+                        visible: false
+                    }
+
+                    ColorOverlay {
+                        anchors.centerIn: parent
+
+                        width: 24
+                        height: 24
+
+                        source: powerIcon
+                        color: root.iconColor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+
+                        onClicked: {
+                            root.previewVisible = false
+                            root.previewAppClass = ""
+                            root.iconHovering = false
+                            root.cardHovering = false
+
+                            root.powerMenuOpen = !root.powerMenuOpen
+                            root.selectedAction = ""
+                        }
+                    }
+
+                    Behavior on color {
+                        ColorAnimation { duration: 160 }
+                    }
+                }
+            }
+        }
+    }
+
+    // ==================================================
+    // WINDOW PREVIEW CARD
+    // ==================================================
+
+    Rectangle {
+        id: previewCard
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: dockSurface.top
+        anchors.bottomMargin: 16
+
+        width: 310
+
+        height: Math.min(
+            310,
+            72 + Math.min(root.getPreviewWindows().length, 2) * 105
+        )
+
+        radius: 22
+
+        visible: root.previewVisible
+        && root.previewAppClass !== ""
+        && root.getPreviewWindows().length > 0
+
+        color: root.dockBackground
+        border.color: root.borderColor
+        border.width: 1
+
+        layer.enabled: true
+
         layer.effect: DropShadow {
             transparentBorder: true
             horizontalOffset: 0
@@ -353,224 +805,39 @@ PanelWindow {
             color: "#55000000"
         }
 
-        border.color: root.isLight ? "#30000000" : "#35ffffff"
-        border.width: 1
-
-        Column {
-            anchors.centerIn: parent
-            spacing: 12
-
-            Repeater {
-                model: root.getRunningApps()
-
-                delegate: Rectangle {
-                    required property var modelData
-                    property bool hovered: false
-
-                    width: 46
-                    height: 46
-                    radius: 16
-
-                    color: modelData.focusHistoryID === 0
-                        ? Qt.rgba(root.accentColor.r,
-                                  root.accentColor.g,
-                                  root.accentColor.b, 0.25)
-                        : hovered
-                            ? Qt.rgba(root.accentColor.r,
-                                      root.accentColor.g,
-                                      root.accentColor.b, 0.12)
-                            : "transparent"
-
-                    border.color: modelData.focusHistoryID === 0
-                        ? root.accentColor
-                        : hovered
-                            ? Qt.rgba(root.accentColor.r,
-                                      root.accentColor.g,
-                                      root.accentColor.b, 0.35)
-                            : "transparent"
-
-                    border.width: modelData.focusHistoryID === 0 || hovered ? 1 : 0
-
-                    scale: modelData.focusHistoryID === 0
-                        ? 1.06 : hovered ? 1.10 : 1.0
-
-                    Behavior on color {
-                        ColorAnimation { duration: 160 }
-                    }
-
-                    Behavior on border.color {
-                        ColorAnimation { duration: 160 }
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: 180
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
-                    Image {
-                        anchors.centerIn: parent
-                        width: 26
-                        height: 26
-                        source: Qt.resolvedUrl("assets/icons/" + modelData.icon)
-                        sourceSize: Qt.size(64, 64)
-                        smooth: true
-                    }
-
-                    Rectangle {
-                        width: 4
-                        height: 4
-                        radius: 2
-                        color: root.accentColor
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    Rectangle {
-                        visible: modelData.windowCount > 1
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.rightMargin: -3
-                        anchors.topMargin: -3
-                        width: 15
-                        height: 15
-                        radius: 7.5
-                        color: root.accentColor
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: modelData.windowCount
-                            color: "#10131a"
-                            font.pixelSize: 9
-                            font.bold: true
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-
-                        onEntered: {
-                            parent.hovered = true
-                            root.openPreview(modelData.class, modelData.address)
-                        }
-
-                        onExited: {
-                            parent.hovered = false
-                            root.iconHovering = false
-                            root.updatePreviewHover()
-                        }
-
-                        onClicked: root.focusWindow(modelData.address)
-
-                        onWheel: function(wheel) {
-                            root.previewAppClass = modelData.class
-
-                            if (root.previewSelectedAddress === "")
-                                root.previewSelectedAddress = modelData.address
-
-                            root.switchPreviewWindow(wheel.angleDelta.y)
-                            wheel.accepted = true
-                        }
-                    }
-                }
-            }
-
-            // Power Button
-            Rectangle {
-                width: 46
-                height: 46
-                radius: 16
-                color: root.powerMenuOpen
-                    ? Qt.rgba(root.accentColor.r,
-                              root.accentColor.g,
-                              root.accentColor.b, 0.25)
-                    : "transparent"
-
-                Image {
-                    id: powerIcon
-                    anchors.centerIn: parent
-                    width: 23
-                    height: 23
-                    source: Qt.resolvedUrl("assets/icons/power.svg")
-                    sourceSize: Qt.size(64, 64)
-                    visible: false
-                }
-
-                ColorOverlay {
-                    anchors.centerIn: parent
-                    width: 23
-                    height: 23
-                    source: powerIcon
-                    color: root.iconColor
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        root.powerMenuOpen = !root.powerMenuOpen
-                        root.selectedAction = ""
-                    }
-                }
-            }
-        }
-    }
-
-    // Window Preview Card
-    Rectangle {
-        id: previewCard
-        x: 82
-        anchors.verticalCenter: parent.verticalCenter
-        width: 244
-
-        height: Math.min(
-            360,
-            86 + Math.min(root.getPreviewWindows().length, 2) * 140
-        )
-
-        radius: 22
-
-        visible: root.previewVisible
-            && root.previewAppClass !== ""
-            && root.getPreviewWindows().length > 0
-
-        color: root.dockBackground
-        border.color: root.isLight ? "#30000000" : "#35ffffff"
-        border.width: 1
-
-        layer.enabled: true
-        layer.effect: DropShadow {
-            transparentBorder: true
-            horizontalOffset: 0
-            verticalOffset: 4
-            radius: 16
-            samples: 33
-            color: "#55000000"
-        }
-
         Column {
             anchors.fill: parent
             anchors.margins: 12
-            spacing: 9
+
+            spacing: 8
 
             Row {
                 width: parent.width
                 spacing: 8
 
                 Text {
-                    width: parent.width - 40
+                    width: parent.width - 90
+
                     text: root.previewAppClass
+
                     color: root.iconColor
+
                     font.pixelSize: 15
                     font.bold: true
+
                     elide: Text.ElideRight
                 }
 
                 Text {
+                    width: 82
+
                     text: root.getPreviewWindows().length + " windows"
-                    color: root.accentColor
+
+                    color: root.effectiveAccentColor
+
                     font.pixelSize: 10
+
+                    horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
             }
@@ -578,22 +845,27 @@ PanelWindow {
             Rectangle {
                 width: parent.width
                 height: 1
+
                 color: root.iconColor
                 opacity: 0.12
             }
 
             Flickable {
                 width: parent.width
-                height: parent.height - 48
+                height: parent.height - 45
+
                 clip: true
+
                 contentWidth: width
                 contentHeight: previewRows.height
+
                 boundsBehavior: Flickable.StopAtBounds
 
                 Column {
                     id: previewRows
+
                     width: parent.width
-                    spacing: 9
+                    spacing: 7
 
                     Repeater {
                         model: root.getPreviewWindows()
@@ -602,33 +874,44 @@ PanelWindow {
                             required property var modelData
 
                             width: previewRows.width
-                            height: 134
-                            radius: 11
+                            height: 94
+
+                            radius: 12
 
                             color: root.previewSelectedAddress === modelData.address
-                                ? Qt.rgba(root.accentColor.r,
-                                          root.accentColor.g,
-                                          root.accentColor.b, 0.20)
-                                : "transparent"
+                            ? Qt.rgba(
+                                root.effectiveAccentColor.r,
+                                root.effectiveAccentColor.g,
+                                root.effectiveAccentColor.b,
+                                0.18
+                            )
+                            : "transparent"
 
-                            border.color: root.previewSelectedAddress === modelData.address
-                                ? root.accentColor : "transparent"
+                            border.color:
+                            root.previewSelectedAddress === modelData.address
+                            ? root.effectiveAccentColor
+                            : "transparent"
+
                             border.width: 1
 
-                            Column {
+                            Row {
                                 anchors.fill: parent
-                                anchors.margins: 5
-                                spacing: 4
+                                anchors.margins: 7
+
+                                spacing: 10
 
                                 Image {
                                     id: previewThumbnail
 
                                     width: 112
-                                    height: 112
-                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    height: 78
+
+                                    anchors.verticalCenter: parent.verticalCenter
 
                                     source: root.previewImage(modelData.address)
+
                                     sourceSize: Qt.size(240, 240)
+
                                     fillMode: Image.PreserveAspectCrop
                                     cache: false
                                     asynchronous: true
@@ -636,7 +919,9 @@ PanelWindow {
 
                                     Rectangle {
                                         anchors.fill: parent
+
                                         radius: 9
+
                                         color: "transparent"
                                         border.color: "#30ffffff"
                                         border.width: 1
@@ -644,42 +929,68 @@ PanelWindow {
 
                                     Rectangle {
                                         anchors.fill: parent
+
                                         radius: 9
+
                                         color: root.dockBackground
-                                        visible: previewThumbnail.status !== Image.Ready
+
+                                        visible:
+                                        previewThumbnail.status !== Image.Ready
+
                                         opacity: 0.96
 
                                         Text {
                                             anchors.centerIn: parent
-                                            text: previewThumbnail.status === Image.Loading
-                                                ? "Loading preview..."
-                                                : "Preview unavailable"
+
+                                            text:
+                                            previewThumbnail.status === Image.Loading
+                                            ? "Loading..."
+                                            : "Preview unavailable"
+
                                             color: root.iconColor
-                                            font.pixelSize: 10
+                                            font.pixelSize: 9
                                         }
                                     }
                                 }
 
-                                Text {
-                                    width: parent.width
-                                    text: modelData.title || "Untitled window"
-                                    color: root.iconColor
-                                    font.pixelSize: 10
-                                    font.bold: root.previewSelectedAddress === modelData.address
-                                    elide: Text.ElideRight
+                                Item {
+                                    width: parent.width - 125
+                                    height: parent.height
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+
+                                        width: parent.width
+
+                                        text: modelData.title || "Untitled window"
+
+                                        color: root.iconColor
+
+                                        font.pixelSize: 11
+                                        font.bold:
+                                        root.previewSelectedAddress === modelData.address
+
+                                        wrapMode: Text.Wrap
+                                        elide: Text.ElideRight
+                                        maximumLineCount: 3
+                                    }
                                 }
                             }
 
                             MouseArea {
                                 anchors.fill: parent
+
                                 hoverEnabled: true
 
                                 onEntered: {
-                                    root.previewSelectedAddress = modelData.address
+                                    root.previewSelectedAddress =
+                                    modelData.address
                                 }
 
                                 onClicked: {
-                                    root.previewSelectedAddress = modelData.address
+                                    root.previewSelectedAddress =
+                                    modelData.address
+
                                     root.focusWindow(modelData.address)
                                 }
                             }
@@ -695,54 +1006,70 @@ PanelWindow {
                 root.updatePreviewHover()
             }
         }
-
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.NoButton
-            hoverEnabled: false
-            z: -1
-
-            onWheel: function(wheel) {
-                root.switchPreviewWindow(wheel.angleDelta.y)
-                wheel.accepted = true
-            }
-        }
     }
 
-    // Power Menu
+    // ==================================================
+    // POWER MENU
+    // ==================================================
+
     Rectangle {
-        x: 82
-        anchors.verticalCenter: parent.verticalCenter
-        width: 230
-        height: 360
-        radius: 24
+        id: powerMenu
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: dockSurface.top
+        anchors.bottomMargin: 16
+
+        width: 238
+        height: 340
+
+        radius: 23
+
         visible: root.powerMenuOpen
+
         color: root.dockBackground
-        border.color: root.isLight ? "#30000000" : "#35ffffff"
+
+        border.color: root.borderColor
         border.width: 1
+
+        layer.enabled: true
+
+        layer.effect: DropShadow {
+            transparentBorder: true
+            horizontalOffset: 0
+            verticalOffset: 4
+            radius: 18
+            samples: 37
+            color: "#55000000"
+        }
 
         Column {
             anchors.fill: parent
-            anchors.margins: 16
+            anchors.margins: 15
+
             spacing: 9
 
             Text {
                 text: "Power Menu"
+
                 color: root.iconColor
+
                 font.pixelSize: 19
                 font.bold: true
             }
 
             Text {
                 text: "Choose an action"
+
                 color: root.iconColor
                 opacity: 0.6
+
                 font.pixelSize: 12
             }
 
             Rectangle {
                 width: parent.width
                 height: 1
+
                 color: root.iconColor
                 opacity: 0.12
             }
@@ -757,48 +1084,69 @@ PanelWindow {
 
                 delegate: Rectangle {
                     required property var modelData
-                    width: 198
-                    height: 43
+
+                    width: 206
+                    height: 42
+
                     radius: 12
 
                     color: root.selectedAction === modelData.action
-                        ? Qt.rgba(root.accentColor.r,
-                                  root.accentColor.g,
-                                  root.accentColor.b, 0.22)
-                        : "transparent"
+                    ? Qt.rgba(
+                        root.effectiveAccentColor.r,
+                        root.effectiveAccentColor.g,
+                        root.effectiveAccentColor.b,
+                        0.22
+                    )
+                    : "transparent"
 
-                    border.color: root.selectedAction === modelData.action
-                        ? root.accentColor : "transparent"
+                    border.color:
+                    root.selectedAction === modelData.action
+                    ? root.effectiveAccentColor
+                    : "transparent"
+
                     border.width: 1
 
                     Row {
                         anchors.fill: parent
+
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
+
                         spacing: 12
 
                         Text {
                             width: 24
                             height: parent.height
+
                             text: modelData.symbol
-                            color: root.accentColor
+
+                            color: root.effectiveAccentColor
+
                             font.pixelSize: 17
+
                             verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: Text.AlignHCenter
                         }
 
                         Text {
                             height: parent.height
+
                             text: modelData.label
+
                             color: root.iconColor
+
                             font.pixelSize: 14
+
                             verticalAlignment: Text.AlignVCenter
                         }
                     }
 
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: root.selectedAction = modelData.action
+
+                        onClicked: {
+                            root.selectedAction = modelData.action
+                        }
                     }
                 }
             }
@@ -812,20 +1160,30 @@ PanelWindow {
                 spacing: 8
 
                 Rectangle {
-                    width: 96
+                    width: 99
                     height: 38
+
                     radius: 11
-                    color: "#35ffffff"
+
+                    color: Qt.rgba(
+                        root.iconColor.r,
+                        root.iconColor.g,
+                        root.iconColor.b,
+                        0.12
+                    )
 
                     Text {
                         anchors.centerIn: parent
+
                         text: "Cancel"
+
                         color: root.iconColor
                         font.pixelSize: 12
                     }
 
                     MouseArea {
                         anchors.fill: parent
+
                         onClicked: {
                             root.selectedAction = ""
                             root.powerMenuOpen = false
@@ -834,24 +1192,33 @@ PanelWindow {
                 }
 
                 Rectangle {
-                    width: 96
+                    width: 99
                     height: 38
+
                     radius: 11
+
                     color: root.selectedAction !== ""
-                        ? root.accentColor : "#55808080"
+                    ? root.effectiveAccentColor
+                    : "#55808080"
+
                     opacity: root.selectedAction !== "" ? 1 : 0.5
 
                     Text {
                         anchors.centerIn: parent
+
                         text: "Confirm"
+
                         color: "#ffffff"
+
                         font.pixelSize: 12
                         font.bold: true
                     }
 
                     MouseArea {
                         anchors.fill: parent
+
                         enabled: root.selectedAction !== ""
+
                         onClicked: root.executePowerAction()
                     }
                 }

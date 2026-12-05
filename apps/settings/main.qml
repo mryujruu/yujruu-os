@@ -21,6 +21,10 @@ FloatingWindow {
     property real blurAmount: 20
     property int currentPage: 0
 
+    // CHROMATIC ENGINE
+    property var chromaticPalette: ({})
+    property bool chromaticEnabled: false
+
     // POWER PROFILES
     property string currentProfile: "balanced"
     property string pendingProfile: ""
@@ -30,8 +34,8 @@ FloatingWindow {
     property string serviceFilter: "All"
     property string serviceSearch: ""
     property bool servicesLoading: false
-property string pendingService: ""
-property string pendingAction: ""
+    property string pendingService: ""
+    property string pendingAction: ""
 
     function refreshServices() {
         if (!servicesReader.running) {
@@ -39,7 +43,6 @@ property string pendingAction: ""
             servicesReader.running = true
         }
     }
-
 
     function refreshProfile() {
         profileReader.running = true
@@ -49,8 +52,8 @@ property string pendingAction: ""
         if (root.currentProfile === profile)
             return
 
-        root.pendingProfile = profile
-        profileSetter.running = true
+            root.pendingProfile = profile
+            profileSetter.running = true
     }
 
     // SINGLE INSTANCE IPC
@@ -69,17 +72,37 @@ property string pendingAction: ""
         }
     }
 
+
     // COLORS
-    property color backgroundBaseColor: isLight ? "#edf1f8" : "#0b0d12"
-    property color sidebarBaseColor: isLight ? "#f8faff" : "#111722"
-    property color cardBaseColor: isLight ? "#ffffff" : "#151d2b"
-    property color mainTextColor: isLight ? "#202738" : "#f4f6fb"
-    property color secondaryTextColor: isLight ? "#68748a" : "#a0aabd"
+    // Deep Dark palette — independent from Chromatic wallpaper colors.
+
+    property color backgroundBaseColor: isLight ? "#edf1f8" : "#09090B"
+    property color sidebarBaseColor: isLight ? "#f8faff" : "#101014"
+    property color cardBaseColor: isLight ? "#ffffff" : "#18181D"
+    property color mainTextColor: isLight ? "#202738" : "#F4F4F5"
+    property color secondaryTextColor: isLight ? "#68748a" : "#A1A1AA"
     property color accent: accentColor
 
-    property color backgroundSurfaceColor: Qt.rgba(backgroundBaseColor.r, backgroundBaseColor.g, backgroundBaseColor.b, transparency)
-    property color sidebarSurfaceColor: Qt.rgba(sidebarBaseColor.r, sidebarBaseColor.g, sidebarBaseColor.b, transparency)
-    property color cardSurfaceColor: Qt.rgba(cardBaseColor.r, cardBaseColor.g, cardBaseColor.b, transparency)
+    property color backgroundSurfaceColor: Qt.rgba(
+        backgroundBaseColor.r,
+        backgroundBaseColor.g,
+        backgroundBaseColor.b,
+        transparency
+    )
+
+    property color sidebarSurfaceColor: Qt.rgba(
+        sidebarBaseColor.r,
+        sidebarBaseColor.g,
+        sidebarBaseColor.b,
+        transparency
+    )
+
+    property color cardSurfaceColor: Qt.rgba(
+        cardBaseColor.r,
+        cardBaseColor.g,
+        cardBaseColor.b,
+        transparency
+    )
 
     function loadAppearance(rawText) {
         try {
@@ -90,17 +113,25 @@ property string pendingAction: ""
             if (typeof data.isLight === "boolean")
                 root.isLight = data.isLight
 
-            if (typeof data.accentColor === "string")
-                root.accentColor = data.accentColor
+                if (typeof data.accentColor === "string")
+                    root.accentColor = data.accentColor
 
-            if (typeof data.transparency === "number")
-                root.transparency = data.transparency
+                    if (typeof data.transparency === "number")
+                        root.transparency = data.transparency
 
-            if (typeof data.blurAmount === "number")
-                root.blurAmount = data.blurAmount
+                        if (typeof data.blurAmount === "number")
+                            root.blurAmount = data.blurAmount
 
-            root.loadingAppearance = false
-            blurApplyTimer.restart()
+                            if (data.chromatic && typeof data.chromatic === "object") {
+                                root.chromaticPalette = data.chromatic
+                                root.chromaticEnabled = data.chromatic.enabled === true
+                            } else {
+                                root.chromaticPalette = ({})
+                                root.chromaticEnabled = false
+                            }
+
+                            root.loadingAppearance = false
+                            blurApplyTimer.restart()
 
         } catch (error) {
             root.loadingAppearance = false
@@ -110,7 +141,7 @@ property string pendingAction: ""
 
     FileView {
         id: appearanceFile
-        path: "/home/yujruu/Projects/yujruu-os/core/appearance.json"
+        path: "/home/yujruu/.config/yujruu-os/appearance.json"
         watchChanges: true
         onLoaded: root.loadAppearance(text())
         onFileChanged: reload()
@@ -191,12 +222,9 @@ property string pendingAction: ""
     // READ CURRENT POWER PROFILE
     Process {
         id: profileReader
-
         command: ["powerprofilesctl", "get"]
 
         stdout: StdioCollector {
-            id: profileOutput
-
             onStreamFinished: {
                 const profile = text.trim()
 
@@ -204,7 +232,7 @@ property string pendingAction: ""
                     profile === "performance" ||
                     profile === "power-saver") {
                     root.currentProfile = profile
-                }
+                    }
             }
         }
     }
@@ -225,11 +253,12 @@ property string pendingAction: ""
         }
     }
 
-Component.onCompleted: {
+    Component.onCompleted: {
         root.refreshProfile()
         root.refreshServices()
     }
 
+    // BACKGROUND SERVICES READER
     Process {
         id: servicesReader
 
@@ -260,48 +289,101 @@ Component.onCompleted: {
     }
 
 
-Process {
-    id: serviceController
+    // BACKGROUND SERVICES CONTROLLER
+    Process {
+        id: serviceController
 
-    onExited: {
-        root.pendingService = ""
-        root.pendingAction = ""
-        root.refreshServices()
+        stdout: StdioCollector {
+            id: serviceControllerStdout
+        }
+
+        stderr: StdioCollector {
+            id: serviceControllerStderr
+        }
+
+        onExited: (exitCode) => {
+            const service = root.pendingService
+            const action = root.pendingAction
+
+            if (exitCode === 0) {
+                root.serviceResultMessage =
+                (action === "start" ? "Started " : "Stopped ")
+                + service + " successfully."
+            } else {
+                const errorText = serviceControllerStderr.text.trim()
+                || serviceControllerStdout.text.trim()
+
+                root.serviceResultMessage =
+                "Failed to " + action + " " + service + ".\n\n"
+                + (errorText || "Process exited with code " + exitCode)
+            }
+
+            root.pendingService = ""
+            root.pendingAction = ""
+
+            root.refreshServices()
+            serviceResultDialog.open()
+        }
     }
-}
-Dialog {
-    id: serviceConfirmDialog
-    title: "Confirm Service Action"
-    modal: true
-    anchors.centerIn: parent
 
-    standardButtons: Dialog.Yes | Dialog.No
+    // SERVICE CONFIRMATION
+    Dialog {
+        id: serviceConfirmDialog
+        title: "Confirm Service Action"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Yes | Dialog.No
 
-    Label {
-        text: "Are you sure you want to " +
-              root.pendingAction + " " +
-              root.pendingService + "?"
-        wrapMode: Text.Wrap
+        Label {
+            text: "Are you sure you want to "
+            + root.pendingAction + " "
+            + root.pendingService + "?"
+
+            wrapMode: Text.Wrap
+            color: root.mainTextColor
+        }
+
+        onAccepted: {
+            serviceController.command = [
+                "pkexec",
+                "/usr/bin/python",
+                "/home/yujruu/Projects/yujruu-os/core/service_control.py",
+                root.pendingAction,
+                root.pendingService
+            ]
+
+            serviceController.running = true
+        }
     }
 
-    onAccepted: {
-        serviceController.command = [
-            "pkexec",
-            "/usr/bin/python",
-            "/home/yujruu/Projects/yujruu-os/core/service_control.py",
-            root.pendingAction,
-            root.pendingService
-        ]
-        serviceController.running = true
+    // SERVICE OPERATION RESULT
+    Dialog {
+        id: serviceResultDialog
+        title: "Service Operation Result"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok
+
+        Label {
+            text: root.serviceResultMessage
+            wrapMode: Text.Wrap
+            color: root.mainTextColor
+        }
     }
-}
-// MAIN WINDOW
+
+
+    // MAIN WINDOW
     Rectangle {
         anchors.fill: parent
         radius: 18
         color: root.backgroundSurfaceColor
         border.width: 1
-        border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.2)
+        border.color: Qt.rgba(
+            root.accent.r,
+            root.accent.g,
+            root.accent.b,
+            0.2
+        )
 
         Row {
             anchors.fill: parent
@@ -352,8 +434,8 @@ Dialog {
                             radius: 10
 
                             color: root.currentPage === index
-                                ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.14)
-                                : "transparent"
+                            ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.14)
+                            : "transparent"
 
                             Rectangle {
                                 width: 3
@@ -370,7 +452,9 @@ Dialog {
                                 anchors.left: parent.left
                                 anchors.leftMargin: 14
                                 text: modelData
-                                color: root.currentPage === index ? root.accent : root.mainTextColor
+                                color: root.currentPage === index
+                                ? root.accent
+                                : root.mainTextColor
                                 font.pixelSize: 14
                                 font.bold: root.currentPage === index
                             }
@@ -436,7 +520,12 @@ Dialog {
                             radius: 14
                             color: root.cardSurfaceColor
                             border.width: 1
-                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
 
                             Column {
                                 anchors.fill: parent
@@ -467,8 +556,13 @@ Dialog {
                                             radius: 10
 
                                             color: root.isLight === modelData.light
-                                                ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
-                                                : Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.06)
+                                            ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
+                                            : Qt.rgba(
+                                                root.secondaryTextColor.r,
+                                                root.secondaryTextColor.g,
+                                                root.secondaryTextColor.b,
+                                                0.06
+                                            )
 
                                             border.width: root.isLight === modelData.light ? 1 : 0
                                             border.color: root.accent
@@ -479,13 +573,17 @@ Dialog {
 
                                                 Text {
                                                     text: modelData.symbol
-                                                    color: root.isLight === modelData.light ? root.accent : root.secondaryTextColor
+                                                    color: root.isLight === modelData.light
+                                                    ? root.accent
+                                                    : root.secondaryTextColor
                                                     font.pixelSize: 17
                                                 }
 
                                                 Text {
                                                     text: modelData.label
-                                                    color: root.isLight === modelData.light ? root.accent : root.mainTextColor
+                                                    color: root.isLight === modelData.light
+                                                    ? root.accent
+                                                    : root.mainTextColor
                                                     font.pixelSize: 13
                                                     font.bold: root.isLight === modelData.light
                                                 }
@@ -515,7 +613,12 @@ Dialog {
                             radius: 14
                             color: root.cardSurfaceColor
                             border.width: 1
-                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
 
                             Column {
                                 anchors.fill: parent
@@ -533,10 +636,18 @@ Dialog {
                                     spacing: 12
 
                                     Repeater {
-                                        model: ["#91a9ff", "#ff6699", "#36d6c5", "#e5b96b", "#bd93f9", "#50fa7b"]
+                                        model: [
+                                            "#91a9ff",
+                                            "#ff6699",
+                                            "#36d6c5",
+                                            "#e5b96b",
+                                            "#bd93f9",
+                                            "#50fa7b"
+                                        ]
 
                                         delegate: Rectangle {
                                             required property string modelData
+
                                             width: 32
                                             height: 32
                                             radius: 16
@@ -570,7 +681,12 @@ Dialog {
                             radius: 14
                             color: root.cardSurfaceColor
                             border.width: 1
-                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
 
                             Column {
                                 anchors.fill: parent
@@ -609,7 +725,12 @@ Dialog {
                             radius: 14
                             color: root.cardSurfaceColor
                             border.width: 1
-                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
 
                             Column {
                                 anchors.fill: parent
@@ -690,7 +811,12 @@ Dialog {
                                 radius: 12
                                 color: root.cardSurfaceColor
                                 border.width: 1
-                                border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.25)
+                                border.color: Qt.rgba(
+                                    root.accent.r,
+                                    root.accent.g,
+                                    root.accent.b,
+                                    0.25
+                                )
 
                                 Row {
                                     anchors.fill: parent
@@ -707,7 +833,8 @@ Dialog {
 
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: "Active profile: " + root.currentProfile.replace("-", " ")
+                                        text: "Active profile: " +
+                                        root.currentProfile.replace("-", " ")
                                         color: root.mainTextColor
                                         font.pixelSize: 14
                                         font.bold: true
@@ -745,13 +872,18 @@ Dialog {
                                     radius: 14
 
                                     color: root.currentProfile === modelData.profile
-                                        ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.12)
-                                        : root.cardSurfaceColor
+                                    ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.12)
+                                    : root.cardSurfaceColor
 
-                                    border.width: root.currentProfile === modelData.profile ? 1 : 1
+                                    border.width: 1
                                     border.color: root.currentProfile === modelData.profile
-                                        ? root.accent
-                                        : Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                                    ? root.accent
+                                    : Qt.rgba(
+                                        root.secondaryTextColor.r,
+                                        root.secondaryTextColor.g,
+                                        root.secondaryTextColor.b,
+                                        0.12
+                                    )
 
                                     Row {
                                         anchors.fill: parent
@@ -790,11 +922,11 @@ Dialog {
                                         Text {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: root.currentProfile === modelData.profile
-                                                ? "ACTIVE"
-                                                : "SELECT"
+                                            ? "ACTIVE"
+                                            : "SELECT"
                                             color: root.currentProfile === modelData.profile
-                                                ? root.accent
-                                                : root.secondaryTextColor
+                                            ? root.accent
+                                            : root.secondaryTextColor
                                             font.pixelSize: 10
                                             font.bold: true
                                         }
@@ -811,9 +943,7 @@ Dialog {
                                     }
 
                                     Behavior on color {
-                                        ColorAnimation {
-                                            duration: 160
-                                        }
+                                        ColorAnimation { duration: 160 }
                                     }
                                 }
                             }
@@ -827,235 +957,276 @@ Dialog {
                             }
                         }
 
+                        // BACKGROUND SERVICES
+                        Column {
+                            width: contentColumn.width
+                            spacing: 16
+                            visible: root.currentPage === 2
 
-    // BACKGROUND SERVICES PAGE SECTION
-    Column {
-        width: contentColumn.width
-        spacing: 16
-        visible: root.currentPage === 2
+                            Rectangle {
+                                width: parent.width
+                                height: 1
+                                color: Qt.rgba(
+                                    root.secondaryTextColor.r,
+                                    root.secondaryTextColor.g,
+                                    root.secondaryTextColor.b,
+                                    0.2
+                                )
+                            }
 
-        Rectangle {
-            width: parent.width
-            height: 1
-            color: Qt.rgba(1, 1, 1, 0.10)
-        }
+                            Text {
+                                text: "Background Services"
+                                color: root.mainTextColor
+                                font.pixelSize: 21
+                                font.bold: true
+                            }
 
-        Text {
-            text: "Background Services"
-            color: root.isLight ? "#202027" : "#f2f2f7"
-            font.pixelSize: 21
-            font.bold: true
-        }
+                            Text {
+                                text: "View currently running system services."
+                                color: root.secondaryTextColor
+                                font.pixelSize: 13
+                            }
 
-        Text {
-            text: "View currently running system services."
-            color: root.isLight ? "#777780" : "#9999a5"
-            font.pixelSize: 13
-        }
+                            Row {
+                                width: parent.width
+                                spacing: 12
 
-        Row {
-            width: parent.width
-            spacing: 12
+                                Rectangle {
+                                    width: 130
+                                    height: 38
+                                    radius: 10
+                                    color: root.accentColor
 
-            Rectangle {
-                width: 130
-                height: 38
-                radius: 10
-                color: root.accentColor
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Refresh"
+                                        color: "#17171c"
+                                        font.bold: true
+                                    }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: "Refresh"
-                    color: "#17171c"
-                    font.bold: true
-                }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.refreshServices()
+                                    }
+                                }
 
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: root.refreshServices()
-                }
-            }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: root.backgroundServices.length +
+                                    " running services"
+                                    color: root.secondaryTextColor
+                                    font.pixelSize: 13
+                                }
+                            }
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.backgroundServices.length + " running services"
-                color: root.isLight ? "#777780" : "#9999a5"
-                font.pixelSize: 13
-            }
-        }
+                            Text {
+                                visible: root.servicesLoading
+                                text: "Loading services..."
+                                color: root.secondaryTextColor
+                            }
 
-        Text {
-            visible: root.servicesLoading
-            text: "Loading services..."
-            color: root.isLight ? "#777780" : "#9999a5"
-        }
+                            Row {
+                                width: parent.width
+                                spacing: 7
 
-        Row {
-            width: parent.width
-            spacing: 7
+                                Repeater {
+                                    model: [
+                                        "All",
+                                        "Essential",
+                                        "System",
+                                        "Optional",
+                                        "User Session"
+                                    ]
 
-            Repeater {
-                model: ["All", "Essential", "System", "Optional", "User Session"]
+                                    delegate: Rectangle {
+                                        required property string modelData
 
-                delegate: Rectangle {
-                    required property string modelData
+                                        width: modelData === "User Session" ? 112 : 88
+                                        height: 34
+                                        radius: 9
 
-                    width: modelData === "User Session" ? 112 : 88
-                    height: 34
-                    radius: 9
-                    color: root.serviceFilter === modelData
-                        ? root.accentColor
-                        : Qt.rgba(1, 1, 1, 0.07)
+                                        color: root.serviceFilter === modelData
+                                        ? root.accentColor
+                                        : Qt.rgba(
+                                            root.secondaryTextColor.r,
+                                            root.secondaryTextColor.g,
+                                            root.secondaryTextColor.b,
+                                            0.08
+                                        )
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData
-                        font.pixelSize: 10
-                        font.bold: true
-                        color: root.serviceFilter === modelData
-                            ? "#17171c"
-                            : root.mainTextColor
-                    }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            color: root.serviceFilter === modelData
+                                            ? "#17171c"
+                                            : root.mainTextColor
+                                        }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.serviceFilter = modelData
-                    }
-                }
-            }
-        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.serviceFilter = modelData
+                                        }
+                                    }
+                                }
+                            }
 
-        TextField {
-            width: parent.width
-            height: 40
-            placeholderText: "Search services..."
-            text: root.serviceSearch
-            onTextChanged: root.serviceSearch = text
-            color: root.mainTextColor
-            placeholderTextColor: root.secondaryTextColor
-            font.pixelSize: 13
-            background: Rectangle {
-                radius: 10
-                color: root.cardSurfaceColor
-                border.width: 1
-                border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.2)
-            }
-        }
+                            TextField {
+                                width: parent.width
+                                height: 40
+                                placeholderText: "Search services..."
+                                text: root.serviceSearch
+                                onTextChanged: root.serviceSearch = text
+                                color: root.mainTextColor
+                                placeholderTextColor: root.secondaryTextColor
+                                font.pixelSize: 13
 
-        Repeater {
-            model: root.backgroundServices.filter(function(service) {
-                if (root.serviceFilter !== "All" && service.category !== root.serviceFilter)
-                    return false
+                                background: Rectangle {
+                                    radius: 10
+                                    color: root.cardSurfaceColor
+                                    border.width: 1
+                                    border.color: Qt.rgba(
+                                        root.secondaryTextColor.r,
+                                        root.secondaryTextColor.g,
+                                        root.secondaryTextColor.b,
+                                        0.2
+                                    )
+                                }
+                            }
 
-                var matchesCategory = root.serviceFilter === "All" ||
-                                      service.category === root.serviceFilter
-                var query = root.serviceSearch.trim().toLowerCase()
-                var matchesSearch = service.name.toLowerCase().includes(query) ||
-                                    service.description.toLowerCase().includes(query)
-                return matchesCategory && matchesSearch
-            })
+                            Repeater {
+                                model: root.backgroundServices.filter(function(service) {
+                                    if (root.serviceFilter !== "All" &&
+                                        service.category !== root.serviceFilter)
+                                        return false
 
-            delegate: Rectangle {
-                width: parent.width
-                height: 148
-                radius: 12
-                color: root.isLight
-                    ? "#eeeeF3"
-                    : Qt.rgba(1, 1, 1, 0.055)
+                                        var query = root.serviceSearch.trim().toLowerCase()
 
-                Column {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 28
-                    spacing: 5
+                                        var matchesSearch =
+                                        service.name.toLowerCase().includes(query) ||
+                                        service.description.toLowerCase().includes(query)
 
-                    Text {
-                        width: parent.width
-                        text: modelData.name
-                        color: root.isLight ? "#25252d" : "#f2f2f7"
-                        font.pixelSize: 13
-                        font.bold: true
-                        elide: Text.ElideRight
-                    }
+                                        return matchesSearch
+                                })
 
-                    Text {
-                        width: parent.width
-                        text: modelData.description
-                        color: root.isLight ? "#777780" : "#9999a5"
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
+                                delegate: Rectangle {
+                                    width: parent.width
+                                    height: 148
+                                    radius: 12
 
-                    Text {
-                        width: parent.width
-                        text: modelData.category + "  •  " + modelData.reason
-                        color: root.accentColor
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
+                                    color: root.cardSurfaceColor
 
-                    Text {
-                        width: parent.width
-                        text: modelData.protected
-                              ? "Protected • System changes restricted"
-                              : "Not Protected • Optional service"
-                        color: root.secondaryTextColor
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
+                                    border.width: 1
+                                    border.color: Qt.rgba(
+                                        root.secondaryTextColor.r,
+                                        root.secondaryTextColor.g,
+                                        root.secondaryTextColor.b,
+                                        0.1
+                                    )
 
-                    Text {
-                        width: parent.width
-                        text: "CPU: " +
-                              (modelData.cpuPercent === null ? "N/A" : modelData.cpuPercent + "%") +
-                              "    RAM: " + modelData.memoryMB + " MB" +
-                              "    Tasks: " + modelData.tasks
-                        color: root.accentColor
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
+                                    Column {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 14
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 28
+                                        spacing: 5
 
-   }
-Row {
-    spacing: 8
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.name
+                                            color: root.mainTextColor
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                        }
 
-    visible: modelData.category === "Optional" &&
-             modelData.protected === false
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.description
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                        }
 
-    Rectangle {
-        width: 76
-        height: 27
-        radius: 7
-        color: root.accentColor
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.category + "  •  " +
+                                            modelData.reason
+                                            color: root.accentColor
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                        }
 
-        Text {
-            anchors.centerIn: parent
-            text: modelData.status === "active" ? "Stop" : "Start"
-            color: "#17171c"
-            font.pixelSize: 11
-            font.bold: true
-        }
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.protected
+                                            ? "Protected • System changes restricted"
+                                            : "Not Protected • Optional service"
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
 
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
+                                        Text {
+                                            width: parent.width
+                                            text: "CPU: " +
+                                            (modelData.cpuPercent === null
+                                            ? "N/A"
+                                            : modelData.cpuPercent + "%") +
+                                            "    RAM: " + modelData.memoryMB +
+                                            " MB    Tasks: " + modelData.tasks
+                                            color: root.accentColor
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                        }
 
-            onClicked: {
-                root.pendingService = modelData.name
-                root.pendingAction =
-                    modelData.status === "active" ? "stop" : "start"
-                serviceConfirmDialog.open()
-            }
-        }
-    }
-}
-                }
-            }
-        }
-    }
+                                        Row {
+                                            spacing: 8
 
-    // ABOUT PAGE
+                                            visible: modelData.category === "Optional" &&
+                                            modelData.protected === false
+
+                                            Rectangle {
+                                                width: 76
+                                                height: 27
+                                                radius: 7
+                                                color: root.accentColor
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: modelData.status === "active"
+                                                    ? "Stop"
+                                                    : "Start"
+                                                    color: "#17171c"
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+
+                                                    onClicked: {
+                                                        root.pendingService = modelData.name
+                                                        root.pendingAction =
+                                                        modelData.status === "active"
+                                                        ? "stop"
+                                                        : "start"
+
+                                                        serviceConfirmDialog.open()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ABOUT PAGE
                         Column {
                             visible: root.currentPage === 3
                             width: parent.width

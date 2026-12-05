@@ -2,181 +2,352 @@
 #!/usr/bin/env python3
 
 import argparse
-import colorsys
 import hashlib
+import importlib.util
 import json
 import subprocess
 import sys
+
 from pathlib import Path
+from datetime import datetime, timezone
 
 from PIL import Image, ImageOps
 
+
+# --------------------------------------------------
+# Core Imports
+# --------------------------------------------------
+
+try:
+    from ..paths import (
+        WALLPAPERS_DIR,
+        DATA_DIR,
+        CACHE_DIR as YUJRUU_CACHE_DIR,
+        ensure_user_directories,
+    )
+    from .. import appearance
+
+except ImportError:
+    CORE_DIR = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(CORE_DIR))
+
+    from paths import (
+        WALLPAPERS_DIR,
+        DATA_DIR,
+        CACHE_DIR as YUJRUU_CACHE_DIR,
+        ensure_user_directories,
+    )
+    import appearance
+
+
+# --------------------------------------------------
+# Chromatic Engine Import
+# --------------------------------------------------
+
+CHROMATIC_FILE = Path(__file__).with_name("chromatic.py")
+
+spec = importlib.util.spec_from_file_location(
+    "yujruu_chromatic",
+    CHROMATIC_FILE,
+)
+
+if spec is None or spec.loader is None:
+    raise ImportError(
+        f"Cannot load Chromatic Engine: {CHROMATIC_FILE}"
+    )
+
+chromatic_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(chromatic_module)
+
+extract_palette = chromatic_module.extract_palette
+
+
+# --------------------------------------------------
+# Paths
+# --------------------------------------------------
+
 ROOT = Path(__file__).resolve().parents[2]
 
-WALLPAPER_DIR = ROOT / "wallpapers"
-STATE_FILE = ROOT / "core" / "wallpaper" / "state.json"
-APPEARANCE_FILE = ROOT / "core" / "appearance.json"
+WALLPAPER_DATA_DIR = DATA_DIR / "wallpaper"
 
-CACHE_DIR = Path.home() / ".cache" / "yujruu-os" / "wallpapers"
+STATE_FILE = WALLPAPER_DATA_DIR / "state.json"
+PREVIEW_FILE = WALLPAPER_DATA_DIR / "preview.json"
+
+LEGACY_STATE_FILE = ROOT / "core" / "wallpaper" / "state.json"
+
+CACHE_DIR = YUJRUU_CACHE_DIR / "wallpapers"
 MANIFEST_FILE = CACHE_DIR / "manifest.json"
 
-SUPPORTED = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
+SUPPORTED = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".bmp",
+    ".gif",
+}
+
 THUMB_SIZE = (640, 420)
 
 
+DEFAULT_STATE = {
+    "currentWallpaper": None,
+    "source": "local",
+    "mode": "static",
+}
+
+
+# --------------------------------------------------
+# JSON Operations
+# --------------------------------------------------
+
 def load_json(path, default):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
+        return json.loads(
+            path.read_text(encoding="utf-8")
+        )
+
+    except (OSError, json.JSONDecodeError):
         return default.copy()
 
 
 def save_json(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(
-        json.dumps(data, indent=4),
-        encoding="utf-8"
+    path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
     )
-    temp.replace(path)
 
+    temp = path.with_suffix(
+        path.suffix + ".tmp"
+    )
+
+    try:
+        temp.write_text(
+            json.dumps(data, indent=4),
+            encoding="utf-8",
+        )
+
+        temp.replace(path)
+
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+# --------------------------------------------------
+# State
+# --------------------------------------------------
 
 def load_state():
-    return load_json(STATE_FILE, {
-        "currentWallpaper": None,
-        "source": "local",
-        "mode": "static"
-    })
+    ensure_user_directories()
+
+    if STATE_FILE.exists():
+        return load_json(
+            STATE_FILE,
+            DEFAULT_STATE,
+        )
+
+    if LEGACY_STATE_FILE.exists():
+        state = load_json(
+            LEGACY_STATE_FILE,
+            DEFAULT_STATE,
+        )
+
+        save_json(
+            STATE_FILE,
+            state,
+        )
+
+        return state
+
+    return DEFAULT_STATE.copy()
 
 
 def save_state(state):
-    save_json(STATE_FILE, state)
+    save_json(
+        STATE_FILE,
+        state,
+    )
 
 
-def extract_accent_color(image_path):
-    """Extract a suitable accent color from a wallpaper."""
+def load_preview():
+    if not PREVIEW_FILE.exists():
+        return None
 
-    with Image.open(image_path) as source:
-        source.seek(0)
+    preview = load_json(
+        PREVIEW_FILE,
+        {},
+    )
 
-        image = ImageOps.exif_transpose(source)
-        image.thumbnail((120, 120))
-        image = image.convert("RGB")
+    if not isinstance(preview, dict):
+        return None
 
-        quantized = image.quantize(
-            colors=16,
-            method=Image.Quantize.MEDIANCUT
+    if not preview.get("active"):
+        return None
+
+    return preview
+
+
+def clear_preview():
+    try:
+        PREVIEW_FILE.unlink(
+            missing_ok=True
         )
 
-        palette = quantized.getpalette()
-        color_counts = quantized.getcolors(120 * 120)
-
-        if not palette or not color_counts:
-            raise ValueError("Could not extract image colors.")
-
-        candidates = []
-
-        for count, color_index in color_counts:
-            offset = color_index * 3
-
-            r, g, b = palette[offset:offset + 3]
-
-            red = r / 255
-            green = g / 255
-            blue = b / 255
-
-            hue, saturation, brightness = colorsys.rgb_to_hsv(
-                red, green, blue
-            )
-
-            # Avoid colors that are too dark, too bright,
-            # or almost completely gray.
-            if saturation < 0.22:
-                continue
-
-            if brightness < 0.22 or brightness > 0.92:
-                continue
-
-            frequency = count / (120 * 120)
-
-            brightness_score = 1 - abs(brightness - 0.58)
-
-            score = (
-                saturation * 0.55
-                + frequency * 0.25
-                + brightness_score * 0.20
-            )
-
-            candidates.append((score, r, g, b))
-
-        if candidates:
-            _, r, g, b = max(candidates, key=lambda item: item[0])
-        else:
-            # Fallback: use the most common color.
-            count, color_index = max(color_counts)
-            offset = color_index * 3
-            r, g, b = palette[offset:offset + 3]
-
-        return f"#{r:02x}{g:02x}{b:02x}"
+    except OSError as error:
+        print(
+            f"Preview cleanup warning: {error}",
+            file=sys.stderr,
+        )
 
 
-def update_accent_color(image_path):
-    try:
-        color = extract_accent_color(image_path)
+# --------------------------------------------------
+# Wallpaper Discovery
+# --------------------------------------------------
 
-        appearance = load_json(APPEARANCE_FILE, {
-            "accentColor": "#91a9ff",
-            "isLight": False,
-            "transparency": 0.95,
-            "blurAmount": 20
-        })
-
-        appearance["accentColor"] = color
-
-        save_json(APPEARANCE_FILE, appearance)
-
-        print(f"Accent color updated: {color}")
-        return color
-
-    except Exception as error:
-        print(f"Color extraction warning: {error}", file=sys.stderr)
-        return None
+def wallpaper_directories():
+    return [
+        WALLPAPERS_DIR,
+        Path.home() / "Pictures" / "Wallpapers",
+        Path.home() / "Pictures",
+        Path.home() / "Downloads",
+    ]
 
 
 def find_wallpapers():
-    folders = [
-        WALLPAPER_DIR,
-        Path.home() / "Pictures" / "Wallpapers",
-        Path.home() / "Pictures",
-        Path.home() / "Downloads"
-    ]
-
     found = {}
 
-    for folder in folders:
+    for folder in wallpaper_directories():
         if not folder.exists():
             continue
 
         try:
             for file in folder.iterdir():
-                if file.is_file() and file.suffix.lower() in SUPPORTED:
-                    found[str(file.resolve())] = file.resolve()
+                if (
+                    file.is_file()
+                    and file.suffix.lower() in SUPPORTED
+                ):
+                    resolved = file.resolve()
+                    found[str(resolved)] = resolved
+
         except OSError:
             continue
 
-    return sorted(found.values(), key=lambda item: item.name.lower())
+    return sorted(
+        found.values(),
+        key=lambda item: item.name.lower(),
+    )
 
+
+# --------------------------------------------------
+# Chromatic Engine
+# --------------------------------------------------
+
+def update_chromatic_palette(image_path):
+    try:
+        image = Path(
+            image_path
+        ).expanduser().resolve()
+
+        palette = extract_palette(image)
+
+        if not isinstance(palette, dict):
+            raise ValueError(
+                "Chromatic Engine returned invalid palette data."
+            )
+
+        required_colors = (
+            "accent",
+            "secondary",
+            "background",
+            "surface",
+            "text",
+            "muted",
+            "colors",
+        )
+
+        for key in required_colors:
+            if key not in palette:
+                raise ValueError(
+                    f"Missing palette value: {key}"
+                )
+
+        chromatic_settings = {
+            "enabled": True,
+            "autoExtract": True,
+            "accent": palette["accent"],
+            "secondary": palette["secondary"],
+            "background": palette["background"],
+            "surface": palette["surface"],
+            "text": palette["text"],
+            "muted": palette["muted"],
+            "colors": palette["colors"],
+            "sourceWallpaper": str(image),
+            "generatedAt": palette.get(
+                "generatedAt",
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        }
+
+        appearance.save({
+            "accentColor": palette["accent"],
+            "chromatic": chromatic_settings,
+        })
+
+        print(
+            "Chromatic palette updated: "
+            f"{palette['accent']}"
+        )
+
+        return palette
+
+    except Exception as error:
+        print(
+            f"Chromatic Engine warning: {error}",
+            file=sys.stderr,
+        )
+
+        return None
+
+
+# Backwards-compatible function name.
+def update_accent_color(image_path):
+    palette = update_chromatic_palette(
+        image_path
+    )
+
+    if palette:
+        return palette.get("accent")
+
+    return None
+
+
+# --------------------------------------------------
+# Thumbnail Cache
+# --------------------------------------------------
 
 def cache_key(image_path):
     stat = image_path.stat()
-    raw = f"{image_path}:{stat.st_mtime_ns}:{stat.st_size}"
-    return hashlib.sha256(raw.encode()).hexdigest()
+
+    raw = (
+        f"{image_path}:"
+        f"{stat.st_mtime_ns}:"
+        f"{stat.st_size}"
+    )
+
+    return hashlib.sha256(
+        raw.encode()
+    ).hexdigest()
 
 
 def create_thumbnail(image_path):
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    CACHE_DIR.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
     key = cache_key(image_path)
+
     output = CACHE_DIR / f"{key}.jpg"
 
     if output.exists():
@@ -186,20 +357,23 @@ def create_thumbnail(image_path):
         with Image.open(image_path) as source:
             source.seek(0)
 
-            image = ImageOps.exif_transpose(source)
+            image = ImageOps.exif_transpose(
+                source
+            )
+
             image = image.convert("RGB")
 
             image = ImageOps.fit(
                 image,
                 THUMB_SIZE,
-                method=Image.Resampling.LANCZOS
+                method=Image.Resampling.LANCZOS,
             )
 
             image.save(
                 output,
                 "JPEG",
                 quality=85,
-                optimize=True
+                optimize=True,
             )
 
         return output
@@ -207,112 +381,519 @@ def create_thumbnail(image_path):
     except Exception as error:
         print(
             f"Thumbnail error: {image_path}: {error}",
-            file=sys.stderr
+            file=sys.stderr,
         )
+
         return None
 
 
 def generate_cache():
     wallpapers = find_wallpapers()
+
     manifest = []
 
-    for index, image in enumerate(wallpapers, 1):
+    for index, image in enumerate(
+        wallpapers,
+        1,
+    ):
         thumbnail = create_thumbnail(image)
 
         manifest.append({
             "index": index,
             "path": str(image),
-            "thumbnail": str(thumbnail) if thumbnail else str(image),
-            "name": image.name
+            "thumbnail": (
+                str(thumbnail)
+                if thumbnail
+                else str(image)
+            ),
+            "name": image.name,
+            "extension": image.suffix.lower(),
         })
 
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    save_json(MANIFEST_FILE, manifest)
-
-    print(json.dumps(manifest, indent=4))
-
-
-def apply_wallpaper(path):
-    image = Path(path).expanduser().resolve()
-
-    if not image.is_file() or image.suffix.lower() not in SUPPORTED:
-        print("Error: Invalid wallpaper.")
-        return False
-
-    try:
-        subprocess.run([
-            "awww", "img",
-            "--transition-type", "fade",
-            "--transition-duration", "2",
-            str(image)
-        ], check=True)
-
-    except (FileNotFoundError, subprocess.CalledProcessError):
-        print("Error: awww failed. Check if its daemon is running.")
-        return False
-
-    state = load_state()
-
-    state["currentWallpaper"] = str(image)
-    state["source"] = "local"
-    state["mode"] = (
-        "live" if image.suffix.lower() == ".gif" else "static"
+    save_json(
+        MANIFEST_FILE,
+        manifest,
     )
 
-    save_state(state)
+    print(
+        json.dumps(
+            manifest,
+            indent=4,
+        )
+    )
 
-    print(f"Wallpaper applied: {image.name}")
 
-    update_accent_color(image)
+# --------------------------------------------------
+# Applying Wallpapers
+# --------------------------------------------------
 
-    return True
+def run_awww(image_path):
+    image = Path(
+        image_path
+    ).expanduser().resolve()
 
+    if not image.is_file():
+        raise FileNotFoundError(
+            f"Wallpaper does not exist: {image}"
+        )
+
+    if image.suffix.lower() not in SUPPORTED:
+        raise ValueError(
+            "Unsupported wallpaper format."
+        )
+
+    try:
+        result = subprocess.run(
+            [
+                "awww",
+                "img",
+                "--transition-type",
+                "fade",
+                "--transition-duration",
+                "2",
+                str(image),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    except FileNotFoundError:
+        raise RuntimeError(
+            "awww is not installed."
+        )
+
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(
+            "awww timed out while applying wallpaper."
+        )
+
+    if result.returncode != 0:
+        raise RuntimeError(
+            result.stderr.strip()
+            or "awww failed to apply wallpaper."
+        )
+
+    return image
+
+
+def apply_wallpaper(path, update_colors=True):
+    try:
+        image = run_awww(path)
+
+        if update_colors:
+            update_chromatic_palette(image)
+
+        state = {
+            "currentWallpaper": str(image),
+            "source": "local",
+            "mode": "static",
+            "updatedAt": datetime.now(
+                timezone.utc
+            ).isoformat(),
+        }
+
+        save_state(state)
+
+        print(
+            f"Wallpaper applied: {image.name}"
+        )
+
+        return True
+
+    except Exception as error:
+        print(
+            f"Wallpaper error: {error}",
+            file=sys.stderr,
+        )
+
+        return False
+
+
+# --------------------------------------------------
+# Preview System
+# --------------------------------------------------
+
+def preview_wallpaper(path):
+    image = Path(
+        path
+    ).expanduser().resolve()
+
+    if not image.is_file():
+        print(
+            "Error: Wallpaper does not exist.",
+            file=sys.stderr,
+        )
+        return False
+
+    if image.suffix.lower() not in SUPPORTED:
+        print(
+            "Error: Unsupported wallpaper format.",
+            file=sys.stderr,
+        )
+        return False
+
+    existing_preview = load_preview()
+
+    # Capture the currently visible appearance.
+    current_appearance = appearance.load()
+
+    if existing_preview:
+        try:
+            original_state = existing_preview[
+                "previousState"
+            ]
+
+            original_appearance = existing_preview[
+                "previousAppearance"
+            ]
+
+        except KeyError:
+            print(
+                "Error: Existing preview data is incomplete.",
+                file=sys.stderr,
+            )
+            return False
+
+    else:
+        original_state = load_state()
+        original_appearance = current_appearance
+
+    preview_data = {
+        "active": True,
+        "previewWallpaper": str(image),
+        "previousState": original_state,
+        "previousAppearance": original_appearance,
+        "startedAt": datetime.now(
+            timezone.utc
+        ).isoformat(),
+    }
+
+    try:
+        # Save rollback information before changing anything.
+        save_json(
+            PREVIEW_FILE,
+            preview_data,
+        )
+
+        run_awww(image)
+
+        update_chromatic_palette(image)
+
+        print(
+            f"Previewing: {image.name}"
+        )
+
+        return True
+
+    except Exception as error:
+        print(
+            f"Preview error: {error}",
+            file=sys.stderr,
+        )
+
+        try:
+            if existing_preview:
+                # Restore the last successful preview.
+                previous_wallpaper = Path(
+                    existing_preview["previewWallpaper"]
+                ).expanduser()
+
+                if previous_wallpaper.is_file():
+                    run_awww(previous_wallpaper)
+
+                # Restore the appearance of that preview.
+                appearance.write_config(
+                    current_appearance
+                )
+
+                # Restore the previous successful preview metadata.
+                save_json(
+                    PREVIEW_FILE,
+                    existing_preview,
+                )
+
+            else:
+                # Restore the original desktop wallpaper.
+                previous_wallpaper = original_state.get(
+                    "currentWallpaper"
+                )
+
+                if previous_wallpaper:
+                    previous_wallpaper = Path(
+                        previous_wallpaper
+                    ).expanduser()
+
+                    if previous_wallpaper.is_file():
+                        run_awww(previous_wallpaper)
+
+                # Restore the original appearance configuration.
+                appearance.write_config(
+                    original_appearance
+                )
+
+                # Restore the original wallpaper state.
+                save_state(original_state)
+
+                clear_preview()
+
+        except Exception as rollback_error:
+            print(
+                f"Preview rollback warning: {rollback_error}",
+                file=sys.stderr,
+            )
+
+        return False
+
+
+def commit_preview():
+    preview = load_preview()
+
+    if not preview:
+        print(
+            "No active wallpaper preview."
+        )
+        return False
+
+    image = Path(
+        preview["previewWallpaper"]
+    )
+
+    if not image.is_file():
+        print(
+            "Preview wallpaper no longer exists."
+        )
+        return False
+
+    state = {
+        "currentWallpaper": str(image),
+        "source": "local",
+        "mode": "static",
+        "updatedAt": datetime.now(
+            timezone.utc
+        ).isoformat(),
+    }
+
+    try:
+        save_state(state)
+
+        clear_preview()
+
+        print(
+            f"Wallpaper confirmed: {image.name}"
+        )
+
+        return True
+
+    except Exception as error:
+        print(
+            f"Commit error: {error}",
+            file=sys.stderr,
+        )
+
+        return False
+
+
+def cancel_preview():
+    preview = load_preview()
+
+    if not preview:
+        print(
+            "No active wallpaper preview."
+        )
+        return False
+
+    previous_state = preview[
+        "previousState"
+    ]
+
+    previous_appearance = preview[
+        "previousAppearance"
+    ]
+
+    previous_wallpaper = previous_state.get(
+        "currentWallpaper"
+    )
+
+    try:
+        # Restore the previous wallpaper.
+        if previous_wallpaper:
+            previous_wallpaper = Path(
+                previous_wallpaper
+            ).expanduser()
+
+            if previous_wallpaper.is_file():
+                run_awww(previous_wallpaper)
+
+            else:
+                raise FileNotFoundError(
+                    f"Previous wallpaper no longer exists: {previous_wallpaper}"
+                )
+
+        # Restore the exact previous appearance configuration.
+        appearance.write_config(
+            previous_appearance
+        )
+
+        # Restore the previous wallpaper state.
+        save_state(previous_state)
+
+        clear_preview()
+
+        print(
+            "Wallpaper preview cancelled."
+        )
+
+        return True
+
+    except Exception as error:
+        print(
+            f"Rollback error: {error}",
+            file=sys.stderr,
+        )
+
+        return False
+
+
+# --------------------------------------------------
+# CLI
+# --------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Yujruu OS Wallpaper Core"
+        description="Yujruu OS Wallpaper Engine"
     )
 
     commands = parser.add_subparsers(
         dest="command",
-        required=True
+        required=True,
     )
 
     commands.add_parser("list")
     commands.add_parser("status")
     commands.add_parser("cache")
+    commands.add_parser("preview-status")
 
-    apply_parser = commands.add_parser("apply")
+    apply_parser = commands.add_parser(
+        "apply"
+    )
     apply_parser.add_argument("path")
 
-    palette_parser = commands.add_parser("palette")
+    preview_parser = commands.add_parser(
+        "preview"
+    )
+    preview_parser.add_argument("path")
+
+    commands.add_parser("commit")
+    commands.add_parser("cancel")
+
+    palette_parser = commands.add_parser(
+        "palette"
+    )
     palette_parser.add_argument("path")
 
     args = parser.parse_args()
 
     if args.command == "list":
-        for index, image in enumerate(find_wallpapers(), 1):
-            print(f"{index}. {image}")
+        for index, image in enumerate(
+            find_wallpapers(),
+            1,
+        ):
+            print(
+                f"{index}. {image}"
+            )
 
     elif args.command == "status":
-        print(json.dumps(load_state(), indent=4))
+        print(
+            json.dumps(
+                load_state(),
+                indent=4,
+            )
+        )
 
     elif args.command == "cache":
         generate_cache()
 
+    elif args.command == "preview":
+        sys.exit(
+            0 if preview_wallpaper(args.path) else 1
+        )
+
+    elif args.command == "commit":
+        sys.exit(
+            0 if commit_preview() else 1
+        )
+
+    elif args.command == "cancel":
+        sys.exit(
+            0 if cancel_preview() else 1
+        )
+
+    elif args.command == "preview-status":
+        preview = load_preview()
+
+        print(
+            json.dumps(
+                preview or {"active": False},
+                indent=4,
+            )
+        )
+
     elif args.command == "apply":
-        sys.exit(0 if apply_wallpaper(args.path) else 1)
+        # Clear the preview only after successful application.
+        applied = apply_wallpaper(args.path)
+
+        if applied:
+            clear_preview()
+
+        sys.exit(
+            0 if applied else 1
+        )
 
     elif args.command == "palette":
-        image = Path(args.path).expanduser().resolve()
+        image = Path(
+            args.path
+        ).expanduser().resolve()
 
         if not image.is_file():
-            print("Error: Image does not exist.")
+            print(
+                "Error: Image does not exist.",
+                file=sys.stderr,
+            )
             sys.exit(1)
 
-        color = update_accent_color(image)
-        sys.exit(0 if color else 1)
+        palette = update_chromatic_palette(
+            image
+        )
+
+        if palette:
+            print(
+                json.dumps(
+                    palette,
+                    indent=4,
+                )
+            )
+
+            sys.exit(0)
+
+        sys.exit(1)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+
+    except KeyboardInterrupt:
+        print(
+            "\nOperation cancelled.",
+            file=sys.stderr,
+        )
+        sys.exit(130)
+
+    except Exception as error:
+        print(
+            f"Error: {error}",
+            file=sys.stderr,
+        )
+        sys.exit(1)

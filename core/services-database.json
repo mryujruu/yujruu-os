@@ -1,3 +1,4 @@
+
 {
   "version": 1,
   "services": {
@@ -65,6 +66,18 @@
       "category": "System",
       "description": "Power profile manager",
       "reason": "Controls system power profiles",
+      "protected": true
+    },
+    "rtkit-daemon.service": {
+      "category": "System",
+      "description": "Realtime scheduling service",
+      "reason": "Supports low-latency audio by managing realtime scheduling permissions",
+      "protected": true
+    },
+    "upower.service": {
+      "category": "System",
+      "description": "Power and battery manager",
+      "reason": "Provides power and battery information to desktop applications",
       "protected": true
     }
   }

@@ -17,11 +17,35 @@ FloatingWindow {
     property real transparency: 0.95
     property real blurAmount: 20
 
-    property color backgroundColor: isLight ? "#edf1f8" : "#111318"
-    property color surfaceColor: isLight ? "#ffffff" : "#191c24"
-    property color cardColor: isLight ? "#f3f5fa" : "#222631"
-    property color mainTextColor: isLight ? "#202738" : "#ffffff"
-    property color secondaryTextColor: isLight ? "#657087" : "#a0a6b5"
+    // Chromatic Engine
+    property bool chromaticEnabled: false
+    property var chromaticPalette: ({})
+
+    // Base colors with Chromatic fallback
+    property color backgroundColor: chromaticEnabled
+    && chromaticPalette.background
+    ? chromaticPalette.background
+    : (isLight ? "#edf1f8" : "#111318")
+
+    property color surfaceColor: chromaticEnabled
+    && chromaticPalette.surface
+    ? chromaticPalette.surface
+    : (isLight ? "#ffffff" : "#191c24")
+
+    property color cardColor: chromaticEnabled
+    && chromaticPalette.surface
+    ? chromaticPalette.surface
+    : (isLight ? "#f3f5fa" : "#222631")
+
+    property color mainTextColor: chromaticEnabled
+    && chromaticPalette.text
+    ? chromaticPalette.text
+    : (isLight ? "#202738" : "#ffffff")
+
+    property color secondaryTextColor: chromaticEnabled
+    && chromaticPalette.muted
+    ? chromaticPalette.muted
+    : (isLight ? "#657087" : "#a0a6b5")
 
     property color transparentCardColor: Qt.rgba(
         cardColor.r,
@@ -44,7 +68,7 @@ FloatingWindow {
     FileView {
         id: appearanceFile
 
-        path: "/home/yujruu/Projects/yujruu-os/core/appearance.json"
+        path: "/home/yujruu/.config/yujruu-os/appearance.json"
         watchChanges: true
 
         onLoaded: {
@@ -54,25 +78,43 @@ FloatingWindow {
                 if (typeof data.isLight === "boolean")
                     root.isLight = data.isLight
 
-                if (typeof data.accentColor === "string")
-                    root.accentColor = data.accentColor
+                    if (typeof data.accentColor === "string")
+                        root.accentColor = data.accentColor
 
-                if (typeof data.transparency === "number")
-                    root.transparency = data.transparency
+                        if (typeof data.transparency === "number")
+                            root.transparency = data.transparency
 
-                if (typeof data.blurAmount === "number")
-                    root.blurAmount = data.blurAmount
+                            if (typeof data.blurAmount === "number")
+                                root.blurAmount = data.blurAmount
 
-                console.log("Home appearance updated.")
+                                if (
+                                    data.chromatic
+                                    && data.chromatic.enabled === true
+                                ) {
+                                    root.chromaticPalette = data.chromatic
+                                    root.chromaticEnabled = true
+
+                                    if (typeof data.chromatic.accent === "string")
+                                        root.accentColor = data.chromatic.accent
+                                } else {
+                                    root.chromaticEnabled = false
+                                    root.chromaticPalette = ({})
+                                }
+
+                                console.log(
+                                    "Home appearance updated. Chromatic:",
+                                    root.chromaticEnabled
+                                )
 
             } catch (error) {
-                console.error("Appearance JSON error:", error)
+                console.error(
+                    "Appearance JSON error:",
+                    error
+                )
             }
         }
 
-        onFileChanged: {
-            reload()
-        }
+        onFileChanged: reload()
     }
 
     // Clock
@@ -102,7 +144,10 @@ FloatingWindow {
                 try {
                     root.systemStats = JSON.parse(this.text)
                 } catch (error) {
-                    console.error("System Monitor JSON error:", error)
+                    console.error(
+                        "System Monitor JSON error:",
+                        error
+                    )
                 }
             }
         }
@@ -261,19 +306,19 @@ FloatingWindow {
                                     text: {
                                         if (index === 0) {
                                             return root.systemStats.cpu === null
-                                                ? "Loading..."
-                                                : root.systemStats.cpu + "%"
+                                            ? "Loading..."
+                                            : root.systemStats.cpu + "%"
                                         }
 
                                         if (index === 1) {
                                             return root.systemStats.memory
-                                                ? root.systemStats.memory.usagePercent + "%"
-                                                : "Loading..."
+                                            ? root.systemStats.memory.usagePercent + "%"
+                                            : "Loading..."
                                         }
 
                                         return root.systemStats.storage
-                                            ? root.systemStats.storage.usagePercent + "%"
-                                            : "Loading..."
+                                        ? root.systemStats.storage.usagePercent + "%"
+                                        : "Loading..."
                                     }
 
                                     color: root.accentColor
@@ -286,19 +331,19 @@ FloatingWindow {
                                         if (index === 0)
                                             return "Processor usage"
 
-                                        if (index === 1 && root.systemStats.memory)
-                                            return root.systemStats.memory.usedMB
+                                            if (index === 1 && root.systemStats.memory)
+                                                return root.systemStats.memory.usedMB
                                                 + " / "
                                                 + root.systemStats.memory.totalMB
                                                 + " MB"
 
-                                        if (index === 2 && root.systemStats.storage)
-                                            return root.systemStats.storage.usedGB
-                                                + " / "
-                                                + root.systemStats.storage.totalGB
-                                                + " GB"
+                                                if (index === 2 && root.systemStats.storage)
+                                                    return root.systemStats.storage.usedGB
+                                                    + " / "
+                                                    + root.systemStats.storage.totalGB
+                                                    + " GB"
 
-                                        return "Waiting for data"
+                                                    return "Waiting for data"
                                     }
 
                                     color: root.secondaryTextColor
@@ -330,17 +375,17 @@ FloatingWindow {
                             radius: 14
 
                             color: mouseArea.containsMouse
-                                ? Qt.rgba(
-                                    root.accentColor.r,
-                                    root.accentColor.g,
-                                    root.accentColor.b,
-                                    0.22
-                                )
-                                : root.transparentCardColor
+                            ? Qt.rgba(
+                                root.accentColor.r,
+                                root.accentColor.g,
+                                root.accentColor.b,
+                                0.22
+                            )
+                            : root.transparentCardColor
 
                             border.color: mouseArea.containsMouse
-                                ? root.accentColor
-                                : "transparent"
+                            ? root.accentColor
+                            : "transparent"
 
                             Behavior on color {
                                 ColorAnimation {
@@ -364,18 +409,18 @@ FloatingWindow {
 
                                 onClicked: {
                                     switch (index) {
-                                    case 0:
-                                        settingsProcess.startDetached()
-                                        break
-                                    case 1:
-                                        filesProcess.startDetached()
-                                        break
-                                    case 2:
-                                        terminalProcess.startDetached()
-                                        break
-                                    case 3:
-                                        browserProcess.startDetached()
-                                        break
+                                        case 0:
+                                            settingsProcess.startDetached()
+                                            break
+                                        case 1:
+                                            filesProcess.startDetached()
+                                            break
+                                        case 2:
+                                            terminalProcess.startDetached()
+                                            break
+                                        case 3:
+                                            browserProcess.startDetached()
+                                            break
                                     }
                                 }
                             }
