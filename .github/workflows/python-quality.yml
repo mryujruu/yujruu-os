@@ -45,4 +45,6 @@ jobs:
 
       - name: Parse all QML files
         run: |
-          find . -type f -name '*.qml' -print0 | xargs -0 -r -n1 qmllint --ignore-settings
+          QMLLINT="$(command -v qmllint || printf '/usr/lib/qt6/bin/qmllint')"
+          test -x "$QMLLINT"
+          find . -type f -name '*.qml' -print0 | xargs -0 -r -n1 "$QMLLINT" --ignore-settings
