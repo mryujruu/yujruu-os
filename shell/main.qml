@@ -71,6 +71,7 @@ ShellRoot {
 
     LauncherModule.Launcher {
         id: launcher
+        themeTokens: themeService.tokens
     }
 
     WallpaperModule.WallpaperCenter {
@@ -87,23 +88,28 @@ ShellRoot {
     Components.NotificationCenter {
         id: notificationCenter
         notificationService: notificationService
+        themeTokens: themeService.tokens
     }
 
     Components.WorkspaceOverview {
         id: workspaceOverview
+        themeTokens: themeService.tokens
     }
 
     Components.DesktopWidgets {
         id: widgetsPanel
+        themeTokens: themeService.tokens
     }
 
     Components.SmartLayoutPanel {
         id: smartLayoutPanel
+        themeTokens: themeService.tokens
     }
 
     Components.QuickSettingsPanel {
         id: quickSettings
         notificationService: notificationService
+        themeTokens: themeService.tokens
     }
 
     Connections {
@@ -167,6 +173,7 @@ ShellRoot {
 
                         Components.DynamicIsland {
                             anchors.verticalCenter: parent.verticalCenter
+                            themeTokens: themeService.tokens
                             accentColor: root.accentColor
                             surfaceColor: themeService.tokens["surface.card"] || "#17171d"
                             textColor: themeService.tokens["text.primary"] || "#f3eff5"
@@ -234,6 +241,7 @@ ShellRoot {
             Components.EdgePanel {
                 required property var modelData
                 targetScreen: modelData
+                themeTokens: themeService.tokens
                 onActionRequested: action => root.handleEdgeAction(action)
             }
         }
