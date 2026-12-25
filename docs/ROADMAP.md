@@ -309,6 +309,7 @@ Centralized appearance and color management.
 - [x] Deep Dark, Midnight, Paper, and Chromatic preset definitions.
 - [x] Appearance persistence refreshes the shared semantic token file.
 - [x] Explicit Follow Wallpaper Colors preference; extraction is skipped unless enabled.
+- [x] Manual semantic palette editor for canvas, sidebar, surfaces, text roles, and accent.
 - [~] Per-component contrast and live token propagation require the deferred visual/runtime review.
 
 ## 5.2 Theme Presets
@@ -318,7 +319,8 @@ Centralized appearance and color management.
 - [x] Wallpaper Chromatic accent can take priority when Chromatic is enabled.
 - [x] Preview and shared token generation.
 - [x] Custom theme save, apply, rename, delete, import, and export.
-- [~] Restore-default workflow and runtime file-dialog verification remain.
+- [x] Restore-default appearance workflow with confirmation; custom saved themes are preserved.
+- [~] Runtime file-dialog and visual verification remain.
 
 ## 5.3 Appearance Integration
 
@@ -695,6 +697,8 @@ where technically possible.
 - Complete Chromatic follow mode and built-in/custom theme presets.
 - Integrate semantic tokens across the unified QML desktop.
 - Leave the full Python/QML/Quickshell runtime test pass as the final gate.
+
+Implementation checklist and deferred verification matrix: [Phase 2 Acceptance](PHASE_2_ACCEPTANCE.md).
 
 ## Phase 3 — Settings and Notifications
 
