@@ -445,7 +445,7 @@ PanelWindow {
                         }
                     }
 
-                    Item { LayoutFillHeight: true; width: 1; height: 1 }
+                    Item { width: 1; height: 14 }
 
                     Rectangle {
                         width: parent.width
@@ -512,12 +512,14 @@ PanelWindow {
                 color: "#25232A"
             }
 
-            Column {
-                id: content
+            Item {
                 width: parent.width - sidebar.width - 1
                 height: parent.height
-                padding: 30
-                spacing: 20
+                Column {
+                    id: content
+                    anchors.fill: parent
+                    anchors.margins: 30
+                    spacing: 20
 
                 Row {
                     width: parent.width - 60
@@ -619,7 +621,6 @@ PanelWindow {
                     contentHeight: appGrid.height
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: ScrollBar { }
                     Grid {
                         id: appGrid
                         width: appScroll.width
@@ -720,6 +721,7 @@ PanelWindow {
                     Item { width: Math.max(0, parent.width - 430); height: 1 }
                     Text { text: "YUJRUU OS  ·  DESKTOP"; color: "#66616C"; font.pixelSize: 8; font.letterSpacing: 1.2 }
                 }
+                }
             }
         }
 
@@ -814,6 +816,7 @@ PanelWindow {
                                 }).sort((a,b) => String(a.name).localeCompare(String(b.name)))
                                 delegate: Rectangle {
                                     required property var modelData
+                                    readonly property var appEntry: modelData
                                     width: organizeColumn.width
                                     height: 66
                                     radius: 11
@@ -823,25 +826,25 @@ PanelWindow {
                                         anchors.fill: parent
                                         anchors.margins: 10
                                         spacing: 10
-                                        IconImage { width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter; source: root.iconFor(modelData) }
+                                        IconImage { width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter; source: root.iconFor(appEntry) }
                                         Column {
                                             width: 150
                                             anchors.verticalCenter: parent.verticalCenter
                                             spacing: 3
-                                            Text { width: parent.width; text: modelData.name || modelData.id; color: root.textColor; font.pixelSize: 10; elide: Text.ElideRight }
-                                            Text { width: parent.width; text: modelData.planet || "Other"; color: root.mutedColor; font.pixelSize: 9 }
+                                            Text { width: parent.width; text: appEntry.name || appEntry.id; color: root.textColor; font.pixelSize: 10; elide: Text.ElideRight }
+                                            Text { width: parent.width; text: appEntry.planet || "Other"; color: root.mutedColor; font.pixelSize: 9 }
                                         }
                                         Item { width: Math.max(0, parent.width - 205 - root.planets.length * 66); height: 1 }
                                         Repeater {
                                             model: root.planets
                                             delegate: Rectangle {
-                                                required property var modelData: modelData
+                                                required property var modelData
                                                 width: 62
                                                 height: 30
                                                 radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                color: modelData.name === modelData.planet ? "#29232D" : "#24212A"
-                                                border.color: modelData.name === modelData.planet ? root.accentColor : "#393440"
+                                                color: modelData.name === appEntry.planet ? "#29232D" : "#24212A"
+                                                border.color: modelData.name === appEntry.planet ? root.accentColor : "#393440"
                                                 Text {
                                                     anchors.centerIn: parent
                                                     text: modelData.name
@@ -850,7 +853,7 @@ PanelWindow {
                                                 }
                                                 MouseArea {
                                                     anchors.fill: parent
-                                                    onClicked: root.assignCategory(modelData, modelData.name)
+                                                    onClicked: root.assignCategory(appEntry, modelData.name)
                                                 }
                                             }
                                         }
