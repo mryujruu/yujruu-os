@@ -441,17 +441,11 @@ def download_wallhaven_image(
     if not filename or filename in {".", ".."}:
         raise ValueError("Invalid image filename")
     if wallhaven_id is not None:
-        if not isinstance(wallhaven_id, str) or not wallhaven_id.isalnum() or len(wallhaven_id) > 24:
+        if not isinstance(wallhaven_id, str) or not wallhaven_id.isascii() or not wallhaven_id.isalnum() or len(wallhaven_id) > 24:
             raise ValueError("Invalid Wallhaven image identifier")
     expected_attribution = f"https://wallhaven.cc/w/{wallhaven_id}" if wallhaven_id else None
     if attribution_url is not None:
-        attribution = urllib.parse.urlparse(attribution_url)
-        if (
-            attribution.scheme != "https"
-            or attribution.hostname != "wallhaven.cc"
-            or attribution.path != f"/w/{wallhaven_id}"
-            or not wallhaven_id
-        ):
+        if not wallhaven_id or attribution_url != expected_attribution:
             raise ValueError("Wallpaper attribution URL is invalid")
     else:
         attribution_url = expected_attribution
@@ -505,6 +499,15 @@ def download_wallhaven_image(
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, metadata_target)
+        directory_fd = os.open(destination, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except Exception:
+        target.unlink(missing_ok=True)
+        metadata_target.unlink(missing_ok=True)
+        raise
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
