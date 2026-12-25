@@ -88,6 +88,20 @@ class WallpaperLibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             library.configure_schedule(True, 0, None, self.path)
 
+    def test_transition_policy_is_validated_and_persisted(self):
+        value = library.set_transition("wipe", 3.5, self.path)
+        self.assertEqual(value, {"type": "wipe", "durationSeconds": 3.5})
+        with self.assertRaises(ValueError):
+            library.set_transition("unsupported", 2, self.path)
+        with self.assertRaises(ValueError):
+            library.set_transition("fade", 11, self.path)
+
+    def test_schedule_due_respects_paused_state(self):
+        playlist = library.create_playlist("Rotation", ["/tmp/a.png"], self.path)
+        library.configure_schedule(True, 1, playlist["id"], self.path)
+        library.set_schedule_paused(True, self.path)
+        self.assertFalse(library.schedule_due(datetime.now(timezone.utc) + timedelta(hours=2), self.path))
+
     def test_library_file_is_private_and_atomic(self):
         import stat
         library.create_collection("Private", self.path)
