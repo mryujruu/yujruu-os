@@ -23,12 +23,15 @@ class LauncherCategoryTests(unittest.TestCase):
                     category_manager.allowed_categories()
 
     def test_rejects_unknown_category_before_writing(self):
-        with mock.patch.object(
-            category_manager, "allowed_categories", return_value={"Development"}
+        with (
+            mock.patch.object(category_manager, "allowed_categories", return_value={"Development"}),
+            mock.patch.object(category_manager, "read_assignments") as read_assignments,
+            mock.patch.object(category_manager, "write_assignments") as write_assignments,
+            mock.patch("sys.argv", ["category_manager.py", "app.desktop", "Unknown"]),
         ):
-            with self.assertRaises(ValueError):
-                if "Unknown" not in category_manager.allowed_categories():
-                    raise ValueError("Unknown launcher category: Unknown")
+            self.assertEqual(category_manager.main(), 1)
+            read_assignments.assert_not_called()
+            write_assignments.assert_not_called()
 
 
 if __name__ == "__main__":
