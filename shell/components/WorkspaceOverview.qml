@@ -69,7 +69,7 @@ PanelWindow {
                 }
                 Item { width: Math.max(0, parent.width - 390); height: 1 }
                 Text {
-                    text: Hyprland.monitors.length + " displays  ·  " + Hyprland.workspaces.length + " workspaces"
+                    text: Hyprland.monitors.values.length + " displays  ·  " + Hyprland.workspaces.values.length + " workspaces"
                     color: "#A1A1AA"
                     font.pixelSize: 10
                     anchors.verticalCenter: parent.verticalCenter
@@ -142,6 +142,7 @@ PanelWindow {
                                         model: Hyprland.workspaces.filter(workspace => workspace.monitor && workspace.monitor.name === monitorCard.monitorName)
                                         delegate: Rectangle {
                                             required property var modelData
+                                            id: workspaceCard
                                             width: 250
                                             height: 150
                                             radius: 12
@@ -173,7 +174,7 @@ PanelWindow {
                                                     width: parent.width
                                                     spacing: 4
                                                     Repeater {
-                                                        model: modelData.toplevels
+                                                        model: workspaceCard.modelData.toplevels
                                                         delegate: Rectangle {
                                                             required property var modelData
                                                             width: parent.width
@@ -210,7 +211,7 @@ PanelWindow {
                                                         }
                                                     }
                                                     Text {
-                                                        visible: modelData.toplevels.length === 0
+                                                        visible: workspaceCard.modelData.toplevels.values.length === 0
                                                         text: "Empty workspace"
                                                         color: "#77727D"
                                                         font.pixelSize: 9
