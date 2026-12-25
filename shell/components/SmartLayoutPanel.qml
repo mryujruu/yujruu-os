@@ -6,6 +6,8 @@ import QtQuick
 PanelWindow {
     id: root
 
+    property var themeTokens: ({})
+
     visible: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
@@ -82,7 +84,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         radius: 18
-        color: "#101014"
+        color: root.themeTokens["background.sidebar"] || "#101014"
         border.color: "#453B4A"
         Column {
             anchors.fill: parent
@@ -90,17 +92,17 @@ PanelWindow {
             spacing: 13
             Row {
                 width: parent.width
-                Text { text: "SMART LAYOUTS"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                Text { text: "SMART LAYOUTS"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
                 Item { width: Math.max(0, parent.width - 170); height: 1 }
                 Text {
                     text: "×"
-                    color: "#A1A1AA"
+                    color: root.themeTokens["text.secondary"] || "#A1A1AA"
                     font.pixelSize: 17
                     MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.visible = false }
                 }
             }
-            Text { text: "Choose a window arrangement"; color: "#F4F4F5"; font.pixelSize: 17; font.bold: true }
-            Text { text: root.statusText; color: "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+            Text { text: "Choose a window arrangement"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 17; font.bold: true }
+            Text { text: root.statusText; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
             Repeater {
                 model: [
                     {name: "dwindle", title: "Dwindle", detail: "Tiled windows split into balanced regions."},
@@ -118,15 +120,15 @@ PanelWindow {
                         anchors.leftMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 3
-                        Text { text: modelData.title; color: "#F4F4F5"; font.pixelSize: 11; font.bold: true }
-                        Text { text: modelData.detail; color: "#A1A1AA"; font.pixelSize: 8 }
+                        Text { text: modelData.title; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 11; font.bold: true }
+                        Text { text: modelData.detail; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8 }
                     }
                     Text {
                         anchors.right: parent.right
                         anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.currentLayout === modelData.name ? "ACTIVE" : "APPLY"
-                        color: "#AC8FAB"
+                        color: root.themeTokens["accent.primary"] || "#AC8FAB"
                         font.pixelSize: 8
                         font.bold: true
                     }
@@ -142,7 +144,7 @@ PanelWindow {
                 Text { anchors.centerIn: parent; text: root.previousLayout.length ? "RESTORE PREVIOUS · " + root.previousLayout : "No previous layout saved"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                 MouseArea { anchors.fill: parent; enabled: root.previousLayout.length > 0; onClicked: root.applyLayout(root.previousLayout) }
             }
-            Text { text: "Changes apply to this Hyprland session only; your config files are not edited."; color: "#77727D"; font.pixelSize: 8; wrapMode: Text.WordWrap }
+            Text { text: "Changes apply to this Hyprland session only; your config files are not edited."; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 8; wrapMode: Text.WordWrap }
         }
     }
 }
