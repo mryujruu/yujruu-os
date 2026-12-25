@@ -3,7 +3,9 @@
 
 import json
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -78,23 +80,42 @@ def validate(settings):
 # --------------------------------------------------
 
 def write_config(settings):
+    if not isinstance(settings, dict):
+        raise ValueError("Settings must be a JSON object.")
+
+    validate(settings)
     ensure_user_directories()
 
-    temp_file = APPEARANCE_CONFIG.with_name(
-        APPEARANCE_CONFIG.name + ".tmp"
+    config_dir = APPEARANCE_CONFIG.parent
+    file_descriptor, temporary_path = tempfile.mkstemp(
+        prefix=f".{APPEARANCE_CONFIG.name}.",
+        suffix=".tmp",
+        dir=config_dir,
+        text=True,
     )
 
     try:
-        temp_file.write_text(
-            json.dumps(settings, indent=4),
-            encoding="utf-8",
-        )
+        with os.fdopen(file_descriptor, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump(settings, stream, indent=4)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
 
-        temp_file.replace(APPEARANCE_CONFIG)
+        os.replace(temporary_path, APPEARANCE_CONFIG)
+
+        directory_fd = os.open(
+            config_dir,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
+        )
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
 
     finally:
-        if temp_file.exists():
-            temp_file.unlink()
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 
 def read_config(path):
