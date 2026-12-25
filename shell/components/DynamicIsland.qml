@@ -5,10 +5,11 @@ Item {
     id: root
 
     property bool expanded: false
-    property color accentColor: "#ac8fab"
-    property color surfaceColor: "#17171d"
-    property color textColor: "#f3eff5"
-    property color mutedColor: "#aaa3b0"
+    property var themeTokens: ({})
+    property color accentColor: root.themeTokens["accent.primary"] || "#ac8fab"
+    property color surfaceColor: root.themeTokens["surface.card"] || "#17171d"
+    property color textColor: root.themeTokens["text.primary"] || "#f3eff5"
+    property color mutedColor: root.themeTokens["text.secondary"] || "#aaa3b0"
 
     readonly property var activePlayer: {
         const players = Mpris.players.values;
@@ -47,7 +48,7 @@ Item {
         radius: expanded ? 27 : 29
         color: root.surfaceColor
         border.width: 1
-        border.color: "#3b3540"
+        border.color: root.themeTokens["border.default"] || "#3b3540"
 
         Behavior on radius {
             NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
@@ -84,7 +85,7 @@ Item {
                     width: 38
                     height: 38
                     radius: 12
-                    color: "#29242f"
+                    color: root.themeTokens["surface.elevated"] || "#29242f"
                     anchors.verticalCenter: parent.verticalCenter
                     clip: true
 
