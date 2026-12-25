@@ -166,12 +166,43 @@ def snapshot() -> dict[str, Any]:
 def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description="Yujruu desktop integration adapter")
-    parser.add_argument("command", choices=("snapshot",))
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("snapshot")
+
+    wifi = commands.add_parser("wifi")
+    wifi.add_argument("state", choices=("on", "off"))
+
+    volume = commands.add_parser("audio-volume")
+    volume.add_argument("kind", choices=("output", "input"))
+    volume.add_argument("value", type=float)
+
+    mute = commands.add_parser("audio-mute")
+    mute.add_argument("kind", choices=("output", "input"))
+    mute.add_argument("state", choices=("on", "off"))
+
+    bluetooth = commands.add_parser("bluetooth")
+    bluetooth.add_argument("state", choices=("on", "off"))
+
     args = parser.parse_args()
-    if args.command == "snapshot":
-        print(json.dumps(snapshot(), ensure_ascii=False, indent=2))
+    try:
+        if args.command == "snapshot":
+            result = snapshot()
+        elif args.command == "wifi":
+            result = set_wifi_enabled(args.state == "on")
+        elif args.command == "audio-volume":
+            result = set_audio_volume(args.kind, args.value)
+        elif args.command == "audio-mute":
+            result = set_audio_muted(args.kind, args.state == "on")
+        elif args.command == "bluetooth":
+            result = set_bluetooth_powered(args.state == "on")
+        else:
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
-    return 2
+    except (IntegrationError, ValueError) as error:
+        import sys
+        print(str(error), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
