@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Dialogs
+import "."
 
 PanelWindow {
     id: root
@@ -36,6 +37,7 @@ PanelWindow {
     property bool previewBusy: false
     property bool confirmRequested: false
     property bool cancelRequested: false
+    property bool libraryOpen: false
 
     property color accentColor: "#e5b96b"
 
@@ -842,6 +844,21 @@ PanelWindow {
                     onClicked: wallpaperFileDialog.open()
                 }
             }
+
+            Text {
+                text: "LIBRARY"
+                color: "#FFFFFF"
+                font.pixelSize: 9
+                font.weight: Font.Bold
+                font.letterSpacing: 1
+
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -10
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.libraryOpen = true
+                }
+            }
         }
 
         // Loading indicator
@@ -895,5 +912,15 @@ PanelWindow {
                 font.pixelSize: 11
             }
         }
+    }
+
+
+    WallpaperLibraryPanel {
+        anchors.fill: parent
+        z: 200
+        visible: root.libraryOpen
+        selectedWallpaper: root.selectedPath()
+        onClosed: root.libraryOpen = false
+        onWallpaperImported: (path) => root.addWallpaper(path)
     }
 }
