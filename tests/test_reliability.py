@@ -1,0 +1,62 @@
+import unittest
+from unittest import mock
+
+from core.system import reliability
+
+
+class ReliabilityTests(unittest.TestCase):
+    def test_capabilities_are_explicit(self):
+        with mock.patch.object(reliability.shutil, "which", side_effect=lambda name: "/usr/bin/" + name if name in {"pacman", "systemctl"} else None):
+            result = reliability.capabilities()
+        self.assertTrue(result["pacman"])
+        self.assertTrue(result["systemctl"])
+        self.assertFalse(result["snapper"])
+
+    def test_update_check_reports_no_updates(self):
+        with (
+            mock.patch.object(reliability.shutil, "which", return_value="/usr/bin/checkupdates"),
+            mock.patch.object(reliability, "_run", return_value=(2, "", "")),
+        ):
+            result = reliability.check_updates()
+        self.assertEqual(result["status"], "up-to-date")
+        self.assertEqual(result["count"], 0)
+
+    def test_update_check_reports_available_packages(self):
+        with (
+            mock.patch.object(reliability.shutil, "which", return_value="/usr/bin/checkupdates"),
+            mock.patch.object(reliability, "_run", return_value=(0, "firefox 1 -> 2\nlinux 6 -> 7", "")),
+        ):
+            result = reliability.check_updates()
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["status"], "updates-available")
+
+    def test_update_check_does_not_hide_errors(self):
+        with (
+            mock.patch.object(reliability.shutil, "which", return_value="/usr/bin/checkupdates"),
+            mock.patch.object(reliability, "_run", return_value=(1, "", "database lock")),
+        ):
+            result = reliability.check_updates()
+        self.assertEqual(result["status"], "error")
+        self.assertIn("database lock", result["error"])
+
+    def test_diagnostic_redaction_removes_secrets_and_home_path(self):
+        result = reliability.redact_diagnostics("password=hunter2 file=/home/example/private", "/home/example")
+        self.assertNotIn("hunter2", result)
+        self.assertIn("[REDACTED]", result)
+        self.assertIn("~/private", result)
+
+    def test_diagnostics_skip_missing_commands(self):
+        with mock.patch.object(reliability.shutil, "which", return_value=None):
+            result = reliability.collect_diagnostics()
+        self.assertFalse(result["probes"]["network"]["available"])
+        self.assertEqual(result["probes"]["network"]["output"], "")
+
+    def test_recovery_status_reports_missing_snapper(self):
+        with mock.patch.object(reliability.shutil, "which", return_value=None):
+            result = reliability.recovery_status()
+        self.assertFalse(result["available"])
+        self.assertEqual(result["status"], "unavailable")
+
+
+if __name__ == "__main__":
+    unittest.main()
