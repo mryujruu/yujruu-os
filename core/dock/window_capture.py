@@ -8,7 +8,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-OUTPUT_DIR = Path("/tmp/yujruu-dock-previews")
+def get_output_dir():
+    cache_home = os.environ.get("XDG_CACHE_HOME")
+    if cache_home:
+        candidate = Path(cache_home).expanduser()
+        if candidate.is_absolute():
+            return candidate / "yujruu-os" / "dock-previews"
+    return Path.home() / ".cache" / "yujruu-os" / "dock-previews"
+
+
+OUTPUT_DIR = get_output_dir()
 
 
 def run(command):
