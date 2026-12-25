@@ -37,6 +37,19 @@ Item {
         tokenFile.reload()
     }
 
+    Process {
+        id: tokenInitializer
+        command: ["python3", decodeURIComponent(Qt.resolvedUrl("../../core/theme/tokens.py").toString().replace("file://", "")), "refresh"]
+        onExited: (exitCode) => {
+            if (exitCode === 0)
+                root.reload()
+            else
+                console.warn("Yujruu theme token initialization failed:", exitCode)
+        }
+    }
+
+    Component.onCompleted: tokenInitializer.running = true
+
     FileView {
         id: tokenFile
         path: root.tokenPath
