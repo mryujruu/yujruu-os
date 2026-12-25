@@ -1,6 +1,6 @@
 # Yujruu OS — Feature Audit and Integration Plan
 
-**Audit basis:** repository source on `work/launcher-and-desktop-systems-2026-12-25`, including the current Launcher/Desktop systems implementation and its latest CI run. Runtime status remains separate from source presence.
+**Audit basis:** repository source on `work/wallpaper-chromatic-phase-2-2026-12-25`. This audit includes the Wallpaper Center, wallpaper library/scheduler, Chromatic engine, custom theme presets, and shared semantic-token integration. No Phase 2 tests or runtime checks have been executed on this branch; source implementation and verified runtime behavior remain separate.
 
 This document compares the dotfiles.lol-inspired proposals and previously selected Yujruu OS features with the implementation that actually exists. A roadmap checkbox is not proof of runtime completeness.
 
@@ -10,6 +10,21 @@ This document compares the dotfiles.lol-inspired proposals and previously select
 - **Partial:** a useful foundation exists, but the complete user-facing feature or integration is missing.
 - **Planned:** no implementation was found in the audited repository tree.
 - **Verify:** source exists, but target-session or hardware testing is required before calling it complete.
+
+## Phase 2 delivery status — Wallpaper Center and Chromatic
+
+The Phase 2 implementation branch now contains:
+
+- A transactional local wallpaper picker with preview, confirm, and rollback paths.
+- Persistent collections, playlists, favorites, editable playlist order, missing-file maintenance, and rotation controls.
+- Wallpaper transition type/duration preferences consumed by the awww adapter.
+- Bounded recursive wallpaper discovery and a bounded thumbnail cache.
+- Opt-in SFW Wallhaven search/import with source attribution metadata and non-overwriting destination selection.
+- Chromatic follow-mode preference, with palette extraction skipped unless both Chromatic and follow mode are enabled.
+- Built-in and custom theme preset lifecycle, including save, apply, rename, delete, import, and export.
+- A shared semantic token service wired through the integrated QML desktop surfaces.
+
+**Remaining Phase 2 gate:** tests only after the implementation review is accepted. The required test pass includes Python unit/CLI coverage, QML syntax/import checks, Quickshell runtime behavior, preview rollback, scheduling/quiet-hours, online-source safety, and live theme propagation. None of those tests are claimed as passed here.
 
 ## 1. Desktop shell, panels, and navigation
 
@@ -35,9 +50,9 @@ This document compares the dotfiles.lol-inspired proposals and previously select
 | Shared appearance configuration | `core/appearance.py` and the XDG appearance configuration path exist. | Implemented foundation | Keep one authoritative configuration and preserve extension keys. Atomic/private writes and validation are included in the audit hardening branch. |
 | Manual accent, light/dark, transparency, blur | Settings exposes these controls. | Partial | Preserve; add validation feedback, preview/apply/cancel where appropriate, and consistent application. |
 | Wallpaper color extraction | `core/wallpaper/chromatic.py` extracts a palette; wallpaper preview/apply calls it. | Implemented foundation | Extend the existing Chromatic engine rather than adding another color engine. |
-| Theme presets | `core/theme/tokens.py` defines Deep Dark, Midnight, Paper, and Chromatic token generation with validation. | Partial / Verify | Built-in presets exist in source; custom preset save/import/export, preview, and full QML adoption remain. |
-| Palette roles | `core/theme/tokens.py` generates semantic surface, text, accent, border, and status tokens with contrast checks. | Implemented source / Verify | Migrate remaining QML components to consume shared tokens and validate contrast in the actual UI. |
-| System-wide theme application | Dock consumes some Chromatic values; the shell and all apps do not yet share a complete token system. | Partial | Introduce versioned semantic design tokens and adapters for Qt/QML and supported GTK settings. Never claim every Linux app can be recolored. |
+| Theme presets | `core/theme/tokens.py` defines Deep Dark, Midnight, Paper, and Chromatic token generation; `core/theme/presets.py` adds private custom preset storage and import/export. Settings exposes save/apply/rename/delete/import/export. | Implemented source / Verify | Validate contrast, persistence, file-dialog behavior, and custom-theme lifecycle in the deferred test pass. |
+| Palette roles | `core/theme/tokens.py` generates semantic surface, text, accent, border, and status tokens with contrast checks; `shell/services/ThemeService.qml` distributes the live token map. | Implemented source / Verify | ShellRoot passes tokens to Launcher, custom collections, Dock, Dynamic Island, Edge Panel, notifications, Quick Settings, Workspace Overview, widgets, Smart Layouts, Settings, and Wallpaper Center/library. Verify contrast and visual consistency at runtime. |
+| System-wide theme application | The unified shell owns one ThemeService; all integrated QML surfaces receive the same semantic token map. `core/appearance.py` refreshes the private token file on appearance load/save. | Implemented source / Verify | Validate live file watching and token propagation across all surfaces. GTK and unrelated Linux applications remain outside this QML integration. |
 | Wallpaper-driven theme | Palette extraction is already connected to wallpaper preview/apply. | Partial | Make automatic-follow behavior explicit and separately configurable from wallpaper changes. |
 | Independent visual identity | The hardening branch contains the corrected independent design statement. | Implemented in that branch | Preserve the independent Yujruu identity and avoid external-shell dependencies or visual references. |
 
@@ -53,9 +68,9 @@ This document compares the dotfiles.lol-inspired proposals and previously select
 | Preview / confirm / cancel | QML calls backend preview, commit, and cancel operations. Backend stores rollback data. | Implemented foundation | Keep the transactional flow; strengthen integration tests for failures and interrupted sessions. |
 | Restore wallpaper and appearance | Preview metadata stores prior wallpaper state and prior appearance configuration. | Partial / Verify | Test rollback after each failure point, missing files, process interruption, and restart. Do not mark fully verified based only on storage tests. |
 | Chromatic integration | Preview/apply extracts colors. | Implemented foundation | Make follow mode configurable and ensure rollback restores all palette data. |
-| Collections and playlists | `core/wallpaper/library.py` persists collections and ordered playlists; `WallpaperLibraryPanel.qml` exposes the library UI. | Partial / Verify | Core collection and playlist operations exist; favorites, tags, richer editing, and full UI/runtime coverage remain. |
-| Scheduling | `core/wallpaper/scheduler.py` performs one-shot rotation; the unified shell triggers it on a timer and the library validates schedule state. | Partial / Verify | Basic timed rotation exists; pause/resume, quiet hours, per-monitor scheduling, and target-session reliability tests remain. |
-| Online sources | `core/wallpaper/library.py` provides an opt-in Wallhaven search/import adapter fixed to SFW results and verified image hosts. | Partial / Verify | Provider source exists; licensing metadata review, attribution UX, cache policy, and live network behavior still need validation. |
+| Collections and playlists | `core/wallpaper/library.py` persists collections, ordered playlists, favorites, and scheduling state. The panel exposes create/rename/delete, add/remove, playlist item ordering/removal, favorites, missing-file scan/prune, and schedule controls. | Implemented source / Verify | Verify UI state refresh, empty/deleted scheduled playlist behavior, and end-to-end operation in Quickshell. Tags remain out of scope. |
+| Scheduling | `core/wallpaper/scheduler.py` performs timer-driven rotation; the library supports interval, playlist selection, pause/resume, editable quiet hours, and safe disable behavior. | Implemented source / Verify | Per-monitor scheduling remains out of scope. Validate local-time and overnight quiet-hour boundaries plus scheduler behavior in the target session. |
+| Online sources | `core/wallpaper/library.py` provides opt-in SFW-only Wallhaven search, exact image-host validation, bounded downloads, attribution links, and private source sidecar metadata on import. | Implemented source / Verify | Validate live network behavior and review provider terms/licensing before release; the UI exposes the source attribution link. |
 | xLonely source | Listed in design/roadmap but not verified in backend. | Verify / Planned | Treat as a planned provider until its API, license, and current availability are checked. |
 | Live/video wallpapers | No video playback engine found. GIF file acceptance is not proof of live wallpaper support. | Planned | Defer until static workflow is reliable; optional, capability-detected, and disabled by default. |
 | Per-monitor wallpapers | No complete per-output workflow found. | Planned | Add only after testing output discovery and rollback with Hyprland. |
