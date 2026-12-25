@@ -35,7 +35,9 @@ PanelWindow {
         }
     }
 
-    property var runningWindows: []
+    property var windowService: null
+    readonly property var runningWindows: root.windowService ? root.windowService.windows : []
+    signal settingsRequested()
 
     property string homeDirectory: String(Quickshell.env("HOME") || "")
     property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
@@ -116,7 +118,7 @@ PanelWindow {
     }
 
     function getAppIcon(appClass) {
-        var name = appClass.toLowerCase()
+        var name = String(appClass || "").toLowerCase()
 
         if (name.includes("brave"))
             return "brave-browser-nightly.svg"
@@ -367,51 +369,6 @@ PanelWindow {
     }
 
     // --------------------------------------------------
-    // WINDOW SCANNER
-    // --------------------------------------------------
-
-    Process {
-        id: windowScanner
-
-        command: [
-            "python",
-            root.projectFile("../core/dock/window_scanner.py")
-        ]
-
-        running: false
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var result = JSON.parse(text)
-
-                    if (Array.isArray(result))
-                        root.runningWindows = result
-                        else
-                            console.error("Dock scanner returned invalid data")
-
-                } catch (error) {
-                    console.error("Dock scan error:", error)
-                }
-            }
-        }
-
-        onExited: scanTimer.start()
-    }
-
-    Timer {
-        id: scanTimer
-        interval: 1200
-        repeat: true
-        running: true
-
-        onTriggered: {
-            if (!windowScanner.running)
-                windowScanner.running = true
-        }
-    }
-
-    // --------------------------------------------------
     // WINDOW PREVIEW CAPTURE
     // --------------------------------------------------
 
@@ -419,7 +376,7 @@ PanelWindow {
         id: previewCapture
 
         command: [
-            "python",
+            "python3",
             root.projectFile("../core/dock/window_capture.py"),
             root.previewAppClass
         ]
@@ -704,7 +661,7 @@ PanelWindow {
                         id: settingsMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: Quickshell.execDetached(["qs", "-p", root.projectFile("../apps/settings/main.qml"), "-d"])
+                        onClicked: root.settingsRequested()
                     }
                 }
 
