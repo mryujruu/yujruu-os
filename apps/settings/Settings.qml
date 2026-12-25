@@ -839,6 +839,54 @@ FloatingWindow {
                             }
                         }
 
+                        // CHROMATIC FOLLOW MODE
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 82
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                            Row {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 12
+                                Column {
+                                    width: parent.width - 130
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 4
+                                    Text { text: "Follow Wallpaper Colors"; color: root.mainTextColor; font.pixelSize: 14; font.bold: true }
+                                    Text { text: "Update Chromatic colors when a new wallpaper is applied."; color: root.secondaryTextColor; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                                }
+                                Rectangle {
+                                    width: 112; height: 36; radius: 9
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: root.chromaticPalette.autoExtract === true ? root.accent : "#29232D"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: root.chromaticPalette.autoExtract === true ? "FOLLOW ON" : "FOLLOW OFF"
+                                        color: root.chromaticPalette.autoExtract === true ? "#17141A" : "#E8E4EA"
+                                        font.pixelSize: 8
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: {
+                                            const enabled = root.chromaticPalette.autoExtract !== true
+                                            root.chromaticPalette = Object.assign({}, root.chromaticPalette, {autoExtract: enabled})
+                                            if (enabled && !root.chromaticEnabled) {
+                                                root.themePreset = "chromatic"
+                                                root.chromaticEnabled = true
+                                                root.isLight = false
+                                            }
+                                            root.saveTimer.restart()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         // CUSTOM THEME LIBRARY
                         Rectangle {
                             visible: root.currentPage === 0
