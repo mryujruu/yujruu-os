@@ -250,7 +250,8 @@ FloatingWindow {
                 try {
                     root.customThemes = JSON.parse(text)
                 } catch (error) {
-                    root.customThemeMessage = "Could not load custom themes"
+                    root.pendingCustomThemeAction = "manage"
+                    root.customThemeMessage = "Could not read custom theme response"
                     console.warn("Custom themes:", error)
                 }
             }
@@ -263,12 +264,13 @@ FloatingWindow {
             onStreamFinished: {
                 try {
                     const result = JSON.parse(text)
+                    const action = root.pendingCustomThemeAction
                     if (result.deleted && result.deleted.toLowerCase() === root.selectedCustomThemeName.toLowerCase())
                         root.selectedCustomThemeName = ""
-                    if (root.pendingCustomThemeAction === "apply" && result.colors)
+                    if (action === "apply" && result.colors)
                         root.applyCustomTheme(result)
                     root.pendingCustomThemeAction = "manage"
-                    root.customThemeMessage = result.name ? (root.pendingCustomThemeAction === "apply" ? "Applied " + result.name : "Saved " + result.name) : "Theme action completed"
+                    root.customThemeMessage = result.name ? (action === "apply" ? "Applied " + result.name : "Saved " + result.name) : "Theme action completed"
                 } catch (error) {
                     root.customThemeMessage = "Theme action completed"
                 }
