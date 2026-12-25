@@ -48,6 +48,22 @@ Item {
         root.runCommand(["playlist-move", playlist.id, String(index), String(target)], "playlist-move")
     }
 
+    function removePlaylistItem(index) {
+        const playlist = root.playlistForId(root.selectedPlaylistId)
+        if (!playlist || index < 0 || index >= playlist.items.length) return
+        const items = playlist.items.slice()
+        items.splice(index, 1)
+        root.runCommand(["playlist-set", playlist.id].concat(items), "playlist-set")
+    }
+
+    function removeCurrentFromCollection(id) {
+        if (!root.selectedWallpaper) {
+            root.statusText = "Select a wallpaper first"
+            return
+        }
+        root.runCommand(["collection-remove", id, root.selectedWallpaper], "collection-remove")
+    }
+
     function runCommand(args, action) {
         if (libraryAction.running) return
         pendingAction = action
@@ -346,11 +362,18 @@ Item {
                                                 }
                                             }
                                             Rectangle {
-                                                width: 88; height: 32; radius: 8
+                                                width: 78; height: 32; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: root.themeTokens["accent.subtle"] || "#29232D"
-                                                Text { anchors.centerIn: parent; text: "ADD CURRENT"; color: "#DDD5E0"; font.pixelSize: 7; font.bold: true }
+                                                Text { anchors.centerIn: parent; text: "ADD"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.addCurrentToCollection(modelData.id) }
+                                            }
+                                            Rectangle {
+                                                width: 78; height: 32; radius: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: "#24212A"
+                                                Text { anchors.centerIn: parent; text: "REMOVE"; color: "#D49A9A"; font.pixelSize: 8; font.bold: true }
+                                                MouseArea { anchors.fill: parent; onClicked: root.removeCurrentFromCollection(modelData.id) }
                                             }
                                             Rectangle {
                                                 width: 62; height: 32; radius: 8
@@ -474,12 +497,12 @@ Item {
                         }
                         Column {
                             width: parent.width
-                            height: 125
+                            height: 105
                             spacing: 6
                             Text { text: "PLAYLIST ORDER"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.1 }
                             Flickable {
                                 width: parent.width
-                                height: 100
+                                height: 80
                                 contentWidth: width
                                 contentHeight: selectedOrderList.implicitHeight
                                 clip: true
@@ -512,7 +535,17 @@ Item {
                                                     width: 38; height: 24; anchors.verticalCenter: parent.verticalCenter; radius: 6
                                                     color: "#29232D"
                                                     Text { anchors.centerIn: parent; text: "↓"; color: "#DDD5E0"; font.pixelSize: 11 }
-                                                    MouseArea { anchors.fill: parent; enabled: index < selectedOrderList.children.length - 1; onClicked: root.movePlaylistItem(index, 1) }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        enabled: root.playlistForId(root.selectedPlaylistId) && index < root.playlistForId(root.selectedPlaylistId).items.length - 1
+                                                        onClicked: root.movePlaylistItem(index, 1)
+                                                    }
+                                                }
+                                                Rectangle {
+                                                    width: 42; height: 24; anchors.verticalCenter: parent.verticalCenter; radius: 6
+                                                    color: "#3A2529"
+                                                    Text { anchors.centerIn: parent; text: "×"; color: "#E5B8B8"; font.pixelSize: 12 }
+                                                    MouseArea { anchors.fill: parent; onClicked: root.removePlaylistItem(index) }
                                                 }
                                             }
                                         }
