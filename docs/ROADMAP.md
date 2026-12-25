@@ -260,27 +260,26 @@ with the Chromatic Engine.
 - [x] Create ordered playlists and update playlist contents.
 - [x] Configure automatic rotation intervals and playlist selection.
 - [x] Timer-driven scheduler worker integrated into the unified shell.
-- [~] Rename/reorder UI, missing-file recovery, and end-to-end scheduling tests remain.
+- [x] Rename collections and playlists; reorder and remove playlist items.
+- [x] Favorites, missing-file scan/prune, and safe cleanup of invalid scheduled playlists.
+- [x] Editable quiet hours, pause/resume, and schedule disable controls.
+- [~] End-to-end scheduling and file-recovery behavior still require the deferred test pass.
 
 ## 4.3 Wallpaper Engine
 
-- [ ] Static wallpapers.
+- [x] Static wallpaper discovery, preview, application, and persistence.
 - [ ] Live wallpapers.
 - [ ] Live wallpaper previews.
-- [ ] Wallpaper source management.
-- [ ] Wallpaper application.
-- [ ] Wallpaper persistence.
-- [ ] Wallpaper transition configuration.
+- [x] Opt-in Wallhaven source management with SFW-only search and verified image hosts.
+- [x] Wallpaper application and persistence through the existing backend.
+- [x] Configurable wallpaper transition type and duration.
 
 ## 4.4 Smooth Wallpaper Transitions
 
-- [x] Initial awww integration.
-- [x] Basic fade transition.
-- [ ] Improve transition smoothness.
-- [ ] Configurable transition duration.
-- [ ] Additional transition styles.
-- [ ] Consistent color updates during transitions.
-- [ ] Avoid unnecessary wallpaper reloading.
+- [x] awww integration with configurable transition type and duration.
+- [x] Supported transition presets exposed in Wallpaper Library.
+- [x] Chromatic updates respect the explicit follow-wallpaper preference.
+- [~] Transition smoothness, visual timing, and reload behavior require target-session validation.
 
 The existing awww-based transition implementation should be
 improved rather than replaced without a technical reason.
@@ -308,26 +307,28 @@ Centralized appearance and color management.
 - [x] Semantic token engine for backgrounds, surfaces, text, accents, borders, focus, and status roles.
 - [x] Contrast-aware foreground selection and validation.
 - [x] Deep Dark, Midnight, Paper, and Chromatic preset definitions.
-- [~] Appearance persistence refreshes semantic tokens; complete consumption by every shell/app component remains.
-- [ ] Automatic-follow preference, manual semantic editing, and per-component contrast audit.
+- [x] Appearance persistence refreshes the shared semantic token file.
+- [x] Explicit Follow Wallpaper Colors preference; extraction is skipped unless enabled.
+- [~] Per-component contrast and live token propagation require the deferred visual/runtime review.
 
 ## 5.2 Theme Presets
 
 - [x] Built-in Deep Dark, Midnight, Paper, and Chromatic presets.
 - [x] Preset selection persisted through the existing appearance configuration.
 - [x] Wallpaper Chromatic accent can take priority when Chromatic is enabled.
-- [~] Preview and shared token generation exist; all QML consumers still need conversion to semantic tokens.
-- [ ] Custom theme save/rename/delete/import/export and restore-default workflow.
+- [x] Preview and shared token generation.
+- [x] Custom theme save, apply, rename, delete, import, and export.
+- [~] Restore-default workflow and runtime file-dialog verification remain.
 
 ## 5.3 Appearance Integration
 
-- [ ] Shell theme integration.
-- [ ] Settings theme integration.
-- [ ] Launcher theme integration.
-- [ ] Dock theme integration.
-- [ ] Notification theme integration.
-- [ ] Quick Settings theme integration.
-- [ ] Consistent blur and transparency.
+- [x] Shell and top-bar theme integration.
+- [x] Settings and custom theme library integration.
+- [x] Launcher and custom collections integration.
+- [x] Dock and Dynamic Island integration.
+- [x] Edge Panel, Notification Center, Quick Settings, Workspace Overview, widgets, and Smart Layouts integration.
+- [x] Wallpaper Center and Wallpaper Library integration.
+- [~] Consistent blur/transparency and live runtime visual review remain.
 
 ---
 
@@ -678,83 +679,66 @@ where technically possible.
 
 # 20. Development Phases
 
-## Phase 1 — Core Desktop
+## Phase 1 — Desktop Stabilization
 
-- Stabilize Quickshell integration.
-- Complete Dock.
-- Complete App Launcher.
-- Establish Desktop Shell architecture.
-- Standardize appearance configuration.
+- Stabilize Quickshell integration and shell lifecycle.
+- Complete Dock and App Launcher foundations.
+- Establish the unified Desktop Shell architecture.
+- Standardize appearance configuration and core panel ownership.
+- Finish source-level integration review before the deferred runtime test pass.
 
-## Phase 2 — Desktop Experience
+## Phase 2 — Wallpaper Center and Chromatic
 
-- Dynamic Island.
-- Quick Settings.
-- Notification System.
-- Session Drawer.
-- Workspace Overview.
-- Smart Window Layouts.
-- Desktop Widgets.
+- Complete the local wallpaper browser and transactional preview/apply/rollback.
+- Complete collections, playlists, favorites, maintenance, and scheduling.
+- Complete transition configuration and safe online source handling.
+- Complete Chromatic follow mode and built-in/custom theme presets.
+- Integrate semantic tokens across the unified QML desktop.
+- Leave the full Python/QML/Quickshell runtime test pass as the final gate.
 
-## Phase 3 — Visual Ecosystem
+## Phase 3 — Settings and Notifications
 
-- Wallpaper Center.
-- Wallpaper Collections.
-- Smooth Wallpaper Transitions.
-- Chromatic Engine.
-- Theme Presets.
-- Desktop Layout Presets.
+- Complete Settings pages and capability-aware controls.
+- Finish Notification Center behavior, preferences, and popup presentation.
+- Integrate notification events with the Dynamic Island.
+- Add explicit user-facing failure and permission feedback.
 
-## Phase 4 — System Applications
+## Phase 4 — Advanced Desktop Experience
 
-- Settings improvements.
-- Hardware Center.
-- System Monitor shared data source.
-- Desktop System Monitor.
-- Yujruu Observatory.
-- Yujruu Command Center.
-- Clipboard Manager.
-- Screenshot Tool.
-- Update Center.
+- Finish Dynamic Island, Quick Settings, Session Drawer, Workspace Overview, and Smart Layouts.
+- Complete optional Desktop Widgets and desktop layout presets.
+- Add keyboard accessibility, reduced-motion behavior, and multi-monitor polish.
 
-## Phase 5 — Intelligent Core
+## Phase 5 — System Reliability and Recovery
 
-- Define IPC requirements and evaluate implementation options.
-- Select and document one consistent IPC approach.
-- Python Core Services and documented interfaces.
-- Core Daemon.
-- Rust evaluation only if justified by profiling.
-- Configuration Manager and Event Management.
-- Environment Engine with rollback behavior.
-- Service Manager.
-- Diagnostics.
-- Recovery Engine and restore verification.
-- Backup Management.
+- Complete diagnostics and privacy-safe export.
+- Implement safe update coordination.
+- Complete backup and restore workflows.
+- Verify Btrfs/Snapper snapshot creation and restoration.
+- Validate recovery behavior after interrupted or failed operations.
 
-## Phase 6 — Hybrid Gaming and Development Tooling
+## Phase 6 — Core Architecture and Experience Modes
 
-- Hybrid Gaming Mode with reversible settings ownership.
-- Optional developer toolsets and workspace presets.
-- Per-setting lightweight optimizations.
-- Performance integration.
-- Developer tooling.
+- Define IPC requirements and select one consistent approach.
+- Build documented Python Core Services and shared event contracts.
+- Implement the Core Daemon only where coordination is required.
+- Implement Full Experience Switch and reversible Hybrid Gaming Mode.
+- Evaluate Rust only when profiling demonstrates a concrete need.
 
-## Phase 7 — Distribution
+## Phase 7 — Applications, Performance, and Security
 
-- Archiso configuration.
-- Calamares integration.
-- GRUB and SDDM configuration.
-- Installation testing.
-- Hardware compatibility testing.
+- Complete Hardware Center and shared System Monitor consumers.
+- Complete Observatory, Command Center, Clipboard Manager, and Screenshot Tool.
+- Establish performance baselines and optimize measured bottlenecks.
+- Complete permission, privacy, and security reviews.
+- Add optional developer toolsets and workspace presets.
 
-## Phase 8 — Release
+## Phase 8 — Distribution and ISO
 
-- System stabilization.
-- Performance optimization.
-- Security review.
-- Documentation.
-- ISO testing.
-- Yujruu OS 1.0.
+- Complete Archiso configuration and package manifests.
+- Integrate Calamares, GRUB, and SDDM.
+- Test clean installation, upgrades, hardware compatibility, and rollback.
+- Publish installation, recovery, and release documentation.
 
 ---
 
