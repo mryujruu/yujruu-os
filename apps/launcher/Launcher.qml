@@ -9,6 +9,7 @@ PanelWindow {
     id: root
 
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    screen: targetScreen
     implicitWidth: targetScreen ? targetScreen.width : 1280
     implicitHeight: targetScreen ? targetScreen.height : 900
     visible: false
