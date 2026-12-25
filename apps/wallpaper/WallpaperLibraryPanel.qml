@@ -34,6 +34,20 @@ Item {
             libraryReader.running = true
     }
 
+    function playlistForId(id) {
+        const entries = root.libraryData.playlists || []
+        for (let i = 0; i < entries.length; i++)
+            if (entries[i].id === id) return entries[i]
+        return null
+    }
+
+    function movePlaylistItem(index, delta) {
+        const playlist = root.playlistForId(root.selectedPlaylistId)
+        const target = index + delta
+        if (!playlist || target < 0 || target >= playlist.items.length) return
+        root.runCommand(["playlist-move", playlist.id, String(index), String(target)], "playlist-move")
+    }
+
     function runCommand(args, action) {
         if (libraryAction.running) return
         pendingAction = action
@@ -99,8 +113,8 @@ Item {
                     root.intervalHours = root.libraryData.schedule.intervalHours || 24
                     root.transitionType = root.libraryData.transition.type || "fade"
                     root.transitionDuration = Math.round(root.libraryData.transition.durationSeconds || 2)
-                    if (!root.selectedPlaylistId && root.libraryData.playlists.length)
-                        root.selectedPlaylistId = root.libraryData.playlists[0].id
+                    if (!root.playlistForId(root.selectedPlaylistId))
+                        root.selectedPlaylistId = root.libraryData.playlists.length ? root.libraryData.playlists[0].id : ""
                     root.statusText = "Wallpaper library ready"
                 } catch (error) {
                     root.statusText = "Could not load wallpaper library"
@@ -398,7 +412,7 @@ Item {
                         }
                         Flickable {
                             width: parent.width
-                            height: parent.height - 60
+                            height: Math.max(120, parent.height - 195)
                             contentWidth: width
                             contentHeight: playlistList.implicitHeight
                             clip: true
@@ -452,6 +466,54 @@ Item {
                                                 color: "#3A2529"
                                                 Text { anchors.centerIn: parent; text: "DELETE"; color: "#E5B8B8"; font.pixelSize: 7; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.runCommand(["playlist-delete", modelData.id], "playlist-delete") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Column {
+                            width: parent.width
+                            height: 125
+                            spacing: 6
+                            Text { text: "PLAYLIST ORDER"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.1 }
+                            Flickable {
+                                width: parent.width
+                                height: 100
+                                contentWidth: width
+                                contentHeight: selectedOrderList.implicitHeight
+                                clip: true
+                                Column {
+                                    id: selectedOrderList
+                                    width: parent.width
+                                    spacing: 4
+                                    Repeater {
+                                        model: root.playlistForId(root.selectedPlaylistId) ? root.playlistForId(root.selectedPlaylistId).items : []
+                                        delegate: Rectangle {
+                                            required property string modelData
+                                            required property int index
+                                            width: selectedOrderList.width
+                                            height: 30
+                                            radius: 7
+                                            color: root.themeTokens["surface.card"] || "#1B1A20"
+                                            Row {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 8
+                                                anchors.rightMargin: 5
+                                                spacing: 5
+                                                Text { width: parent.width - 100; anchors.verticalCenter: parent.verticalCenter; text: (index + 1) + ". " + modelData.split("/").pop(); color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 8; elide: Text.ElideMiddle }
+                                                Rectangle {
+                                                    width: 38; height: 24; anchors.verticalCenter: parent.verticalCenter; radius: 6
+                                                    color: "#29232D"
+                                                    Text { anchors.centerIn: parent; text: "↑"; color: "#DDD5E0"; font.pixelSize: 11 }
+                                                    MouseArea { anchors.fill: parent; enabled: index > 0; onClicked: root.movePlaylistItem(index, -1) }
+                                                }
+                                                Rectangle {
+                                                    width: 38; height: 24; anchors.verticalCenter: parent.verticalCenter; radius: 6
+                                                    color: "#29232D"
+                                                    Text { anchors.centerIn: parent; text: "↓"; color: "#DDD5E0"; font.pixelSize: 11 }
+                                                    MouseArea { anchors.fill: parent; enabled: index < selectedOrderList.children.length - 1; onClicked: root.movePlaylistItem(index, 1) }
+                                                }
                                             }
                                         }
                                     }
@@ -529,7 +591,18 @@ Item {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: root.runCommand(["schedule-pause", root.libraryData.schedule && root.libraryData.schedule.paused ? "off" : "on"], "schedule-pause")
+                                    enabled: root.libraryData.schedule && root.libraryData.schedule.enabled
+                                    onClicked: root.runCommand(["schedule-pause", root.libraryData.schedule.paused ? "off" : "on"], "schedule-pause")
+                                }
+                            }
+                            Rectangle {
+                                width: 112; height: 40; radius: 10
+                                color: "#3A2529"
+                                Text { anchors.centerIn: parent; text: "DISABLE"; color: "#E5B8B8"; font.pixelSize: 9; font.bold: true }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: root.libraryData.schedule && root.libraryData.schedule.enabled
+                                    onClicked: root.runCommand(["schedule-set", "--interval-hours", String(root.intervalHours)], "schedule-disable")
                                 }
                             }
                         }
@@ -546,7 +619,7 @@ Item {
                         Row {
                             spacing: 8
                             Rectangle {
-                                width: 110; height: 38; radius: 9
+                                width: 100; height: 38; radius: 9
                                 color: root.libraryData.schedule && root.libraryData.schedule.quietHours && root.libraryData.schedule.quietHours.enabled ? "#385344" : "#24212A"
                                 Text { anchors.centerIn: parent; text: root.libraryData.schedule && root.libraryData.schedule.quietHours && root.libraryData.schedule.quietHours.enabled ? "QUIET ON" : "QUIET OFF"; color: "#E7E1E9"; font.pixelSize: 8; font.bold: true }
                                 MouseArea {
@@ -558,9 +631,20 @@ Item {
                                     }
                                 }
                             }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: (root.libraryData.schedule.quietHours || {}).start || "22:00"; color: "#DDD5E0"; font.pixelSize: 10 }
+                            Rectangle {
+                                width: 68; height: 38; radius: 8; color: "#1A191F"
+                                TextInput { id: quietStart; anchors.fill: parent; anchors.margins: 5; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter; color: "#DDD5E0"; font.pixelSize: 10; text: (root.libraryData.schedule.quietHours || {}).start || "22:00"; inputMask: "99:99" }
+                            }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 10 }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: (root.libraryData.schedule.quietHours || {}).end || "08:00"; color: "#DDD5E0"; font.pixelSize: 10 }
+                            Rectangle {
+                                width: 68; height: 38; radius: 8; color: "#1A191F"
+                                TextInput { id: quietEnd; anchors.fill: parent; anchors.margins: 5; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter; color: "#DDD5E0"; font.pixelSize: 10; text: (root.libraryData.schedule.quietHours || {}).end || "08:00"; inputMask: "99:99" }
+                            }
+                            Rectangle {
+                                width: 72; height: 38; radius: 8; color: root.themeTokens["accent.subtle"] || "#29232D"
+                                Text { anchors.centerIn: parent; text: "SAVE"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
+                                MouseArea { anchors.fill: parent; onClicked: root.runCommand(["quiet-hours", root.libraryData.schedule.quietHours && root.libraryData.schedule.quietHours.enabled ? "--enabled" : "--disabled", "--start", quietStart.text, "--end", quietEnd.text], "quiet-hours") }
+                            }
                         }
                         Text { text: "Quiet hours use local system time."; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 9; wrapMode: Text.WordWrap }
                         Rectangle { width: parent.width; height: 1; color: root.themeTokens["border.default"] || "#302C36" }
