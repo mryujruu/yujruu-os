@@ -10,7 +10,6 @@ PanelWindow {
     property var notificationService
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
-    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     implicitWidth: 430
     implicitHeight: targetScreen ? targetScreen.height : 900
     visible: false
