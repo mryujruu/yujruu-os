@@ -65,6 +65,20 @@ FloatingWindow {
         customPaletteDraft = currentThemeColors()
     }
 
+    function restoreDefaultAppearance() {
+        root.loadingAppearance = true
+        root.isLight = false
+        root.accentColor = "#AC8FAB"
+        root.themePreset = "deep-dark"
+        root.transparency = 0.95
+        root.blurAmount = 20
+        root.chromaticPalette = ({})
+        root.chromaticEnabled = false
+        root.loadingAppearance = false
+        root.refreshPaletteDraft()
+        root.saveTimer.restart()
+    }
+
     function applyPaletteDraft() {
         const name = root.customThemeName.trim() || "Custom Palette"
         root.runCustomTheme(["save", name, JSON.stringify(root.customPaletteDraft)], "apply")
@@ -298,6 +312,20 @@ FloatingWindow {
         nameFilters: ["Yujruu theme files (*.json)"]
         fileMode: FileDialog.SaveFile
         onAccepted: root.runCustomTheme(["export", root.selectedCustomThemeName, decodeURIComponent(selectedFile.toString().replace("file://", ""))])
+    }
+
+    Dialog {
+        id: restoreAppearanceDialog
+        title: "Restore Default Appearance"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Yes | Dialog.No
+        Label {
+            text: "Restore Deep Dark, the default accent, transparency, and blur? Your saved custom themes will not be deleted."
+            wrapMode: Text.WordWrap
+            color: root.mainTextColor
+        }
+        onAccepted: root.restoreDefaultAppearance()
     }
 
     Process {
@@ -1034,6 +1062,11 @@ FloatingWindow {
                                         width: 90; height: 30; radius: 7; color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.08)
                                         Text { anchors.centerIn: parent; text: "EXPORT SELECTED"; color: root.mainTextColor; font.pixelSize: 8; font.bold: true }
                                         MouseArea { anchors.fill: parent; enabled: root.selectedCustomThemeName.length > 0; onClicked: themeExportDialog.open() }
+                                    }
+                                    Rectangle {
+                                        width: 112; height: 30; radius: 7; color: "#3A2529"
+                                        Text { anchors.centerIn: parent; text: "RESET DEFAULT"; color: "#E5B8B8"; font.pixelSize: 8; font.bold: true }
+                                        MouseArea { anchors.fill: parent; onClicked: restoreAppearanceDialog.open() }
                                     }
                                 }
                                 Flickable {
