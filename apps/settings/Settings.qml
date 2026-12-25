@@ -36,6 +36,49 @@ FloatingWindow {
     // CHROMATIC ENGINE
     property var chromaticPalette: ({})
     property bool chromaticEnabled: false
+    property var customThemes: []
+    property string customThemeName: ""
+    property string selectedCustomThemeName: ""
+    property string customThemeMessage: ""
+
+    function refreshCustomThemes() {
+        if (!customThemeReader.running)
+            customThemeReader.running = true
+    }
+
+    function runCustomTheme(args) {
+        if (customThemeAction.running) return
+        customThemeAction.command = ["python3", root.projectFile("../../core/theme/presets.py")].concat(args)
+        customThemeAction.running = true
+    }
+
+    function applyCustomTheme(item) {
+        if (!item || !item.colors) return
+        root.loadingAppearance = true
+        root.themePreset = "chromatic"
+        root.isLight = false
+        root.chromaticEnabled = true
+        root.chromaticPalette = Object.assign({}, item.colors, {enabled: true, autoExtract: false})
+        root.accentColor = item.colors.accent
+        root.loadingAppearance = false
+        saveTimer.restart()
+        customThemeMessage = "Applied " + item.name
+    }
+
+    function currentThemeColors() {
+        const hex = value => String(value).toUpperCase().slice(-7)
+        const palette = root.chromaticPalette || ({})
+        return {
+            background: palette.background || hex(root.backgroundBaseColor),
+            sidebar: palette.sidebar || hex(root.sidebarBaseColor),
+            surface: palette.surface || hex(root.cardBaseColor),
+            elevated: palette.elevated || hex(root.cardBaseColor),
+            text: palette.text || hex(root.mainTextColor),
+            secondary: palette.secondary || hex(root.secondaryTextColor),
+            muted: palette.muted || hex(root.secondaryTextColor),
+            accent: root.accentColor
+        }
+    }
 
     // POWER PROFILES
     property string currentProfile: "balanced"
@@ -172,8 +215,62 @@ FloatingWindow {
         id: appearanceFile
         path: root.configHome + "/yujruu-os/appearance.json"
         watchChanges: true
-        onLoaded: root.loadAppearance(text())
+        onLoaded: {
+            root.loadAppearance(text())
+            root.refreshCustomThemes()
+        }
         onFileChanged: reload()
+    }
+
+    Process {
+        id: customThemeReader
+        command: ["python3", root.projectFile("../../core/theme/presets.py"), "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.customThemes = JSON.parse(text)
+                } catch (error) {
+                    root.customThemeMessage = "Could not load custom themes"
+                    console.warn("Custom themes:", error)
+                }
+            }
+        }
+    }
+
+    Process {
+        id: customThemeAction
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text)
+                    root.customThemeMessage = result.name ? "Saved " + result.name : "Theme action completed"
+                } catch (error) {
+                    root.customThemeMessage = "Theme action completed"
+                }
+            }
+        }
+        onExited: (exitCode) => {
+            if (exitCode === 0)
+                root.refreshCustomThemes()
+            else
+                root.customThemeMessage = "Theme action failed — check the selected file and theme name"
+        }
+    }
+
+    FileDialog {
+        id: themeImportDialog
+        title: "Import Yujruu Theme"
+        nameFilters: ["Yujruu theme files (*.json)"]
+        fileMode: FileDialog.OpenFile
+        onAccepted: root.runCustomTheme(["import", decodeURIComponent(selectedFile.toString().replace("file://", ""))])
+    }
+
+    FileDialog {
+        id: themeExportDialog
+        title: "Export Yujruu Theme"
+        nameFilters: ["Yujruu theme files (*.json)"]
+        fileMode: FileDialog.SaveFile
+        onAccepted: root.runCustomTheme(["export", root.selectedCustomThemeName, decodeURIComponent(selectedFile.toString().replace("file://", ""))])
     }
 
     Process {
@@ -732,6 +829,99 @@ FloatingWindow {
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        // CUSTOM THEME LIBRARY
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 260
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 10
+                                Text { text: "Custom Themes"; color: root.mainTextColor; font.pixelSize: 17; font.bold: true }
+                                Row {
+                                    width: parent.width
+                                    spacing: 8
+                                    Rectangle {
+                                        width: parent.width - 100; height: 36; radius: 8
+                                        color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.06)
+                                        TextInput {
+                                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                                            verticalAlignment: Text.AlignVCenter
+                                            color: root.mainTextColor; font.pixelSize: 10
+                                            text: root.customThemeName
+                                            onTextChanged: root.customThemeName = text
+                                            Text { anchors.fill: parent; text: "Name this theme…"; color: root.secondaryTextColor; font: parent.font; verticalAlignment: Text.AlignVCenter; visible: !parent.text && !parent.activeFocus }
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 82; height: 36; radius: 8; color: root.accent
+                                        Text { anchors.centerIn: parent; text: "SAVE"; color: "#17141A"; font.pixelSize: 9; font.bold: true }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: {
+                                                if (!root.customThemeName.trim()) { root.customThemeMessage = "Enter a theme name"; return }
+                                                root.runCustomTheme(["save", root.customThemeName.trim(), JSON.stringify(root.currentThemeColors())])
+                                                root.customThemeName = ""
+                                            }
+                                        }
+                                    }
+                                }
+                                Row {
+                                    spacing: 8
+                                    Rectangle {
+                                        width: 90; height: 30; radius: 7; color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.08)
+                                        Text { anchors.centerIn: parent; text: "IMPORT"; color: root.mainTextColor; font.pixelSize: 8; font.bold: true }
+                                        MouseArea { anchors.fill: parent; onClicked: themeImportDialog.open() }
+                                    }
+                                    Rectangle {
+                                        width: 90; height: 30; radius: 7; color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.08)
+                                        Text { anchors.centerIn: parent; text: "EXPORT SELECTED"; color: root.mainTextColor; font.pixelSize: 8; font.bold: true }
+                                        MouseArea { anchors.fill: parent; enabled: root.selectedCustomThemeName.length > 0; onClicked: themeExportDialog.open() }
+                                    }
+                                }
+                                Flickable {
+                                    width: parent.width
+                                    height: 88
+                                    contentWidth: width
+                                    contentHeight: customThemeList.implicitHeight
+                                    clip: true
+                                    Column {
+                                        id: customThemeList
+                                        width: parent.width
+                                        spacing: 5
+                                        Repeater {
+                                            model: root.customThemes
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                width: customThemeList.width; height: 34; radius: 7
+                                                color: root.selectedCustomThemeName === modelData.name ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16) : "transparent"
+                                                Row {
+                                                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 4; spacing: 5
+                                                    Text { width: parent.width - 155; anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: root.mainTextColor; font.pixelSize: 9; elide: Text.ElideRight }
+                                                    Rectangle {
+                                                        width: 65; height: 26; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: "#29232D"
+                                                        Text { anchors.centerIn: parent; text: "APPLY"; color: "#E8E4EA"; font.pixelSize: 8; font.bold: true }
+                                                        MouseArea { anchors.fill: parent; onClicked: { root.selectedCustomThemeName = modelData.name; root.applyCustomTheme(modelData) } }
+                                                    }
+                                                    Rectangle {
+                                                        width: 65; height: 26; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: "#3A2529"
+                                                        Text { anchors.centerIn: parent; text: "DELETE"; color: "#E5B8B8"; font.pixelSize: 8; font.bold: true }
+                                                        MouseArea { anchors.fill: parent; onClicked: root.runCustomTheme(["delete", modelData.name]) }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Text { text: root.customThemeMessage; color: root.secondaryTextColor; font.pixelSize: 9; elide: Text.ElideRight }
                             }
                         }
 
