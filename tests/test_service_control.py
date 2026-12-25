@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 from unittest import mock
 
@@ -51,6 +52,46 @@ class ServiceControlSafetyTests(unittest.TestCase):
         self.assertEqual(args[0], [service_control.SYSTEMCTL, "stop", "ssh.service"])
         self.assertEqual(kwargs["timeout"], 20)
         self.assertFalse(kwargs["check"])
+
+
+    def test_rejects_non_string_and_overlong_names(self):
+        for name in (None, 7, 256 * "a"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    service_control.validate_service_name(name)
+
+    def test_protected_service_never_reaches_systemctl(self):
+        database = {"sshd.service": {"category": "Essential", "protected": True}}
+        with (
+            mock.patch.object(service_control, "load_database", return_value=database),
+            mock.patch.object(service_control, "verify_service_exists") as verify,
+            mock.patch.object(service_control.subprocess, "run") as run,
+        ):
+            with self.assertRaises(PermissionError):
+                service_control.control_service("stop", "sshd.service")
+        verify.assert_not_called()
+        run.assert_not_called()
+
+    def test_systemctl_failure_is_reported(self):
+        database = {"cups.service": {"category": "Optional", "protected": False}}
+        completed = mock.Mock(returncode=1, stdout="", stderr="permission denied")
+        with (
+            mock.patch.object(service_control, "load_database", return_value=database),
+            mock.patch.object(service_control, "verify_service_exists"),
+            mock.patch.object(service_control.subprocess, "run", return_value=completed),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "permission denied"):
+                service_control.control_service("start", "cups.service")
+
+    def test_service_existence_timeout_is_reported(self):
+        with mock.patch.object(
+            service_control.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired("systemctl", 10),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Timed out"):
+                service_control.verify_service_exists("cups.service")
+
 
 
 if __name__ == "__main__":
