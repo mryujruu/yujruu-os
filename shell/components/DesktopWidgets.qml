@@ -7,6 +7,8 @@ import QtQuick
 PanelWindow {
     id: root
 
+    property var themeTokens: ({})
+
     visible: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
@@ -53,7 +55,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         radius: 20
-        color: "#101014"
+        color: root.themeTokens["background.sidebar"] || "#101014"
         border.color: "#453B4A"
 
         Column {
@@ -63,11 +65,11 @@ PanelWindow {
 
             Row {
                 width: parent.width
-                Text { text: "DESKTOP WIDGETS"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                Text { text: "DESKTOP WIDGETS"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
                 Item { width: Math.max(0, parent.width - 180); height: 1 }
                 Text {
                     text: "×"
-                    color: "#A1A1AA"
+                    color: root.themeTokens["text.secondary"] || "#A1A1AA"
                     font.pixelSize: 18
                     MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.visible = false }
                 }
@@ -85,14 +87,14 @@ PanelWindow {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: root.clockText
-                        color: "#F4F4F5"
+                        color: root.themeTokens["text.primary"] || "#F4F4F5"
                         font.pixelSize: 43
                         font.weight: Font.Light
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: root.dateText
-                        color: "#A1A1AA"
+                        color: root.themeTokens["text.secondary"] || "#A1A1AA"
                         font.pixelSize: 10
                     }
                 }
@@ -103,21 +105,21 @@ PanelWindow {
                 height: 90
                 radius: 14
                 color: "#1A181F"
-                border.color: "#302C36"
+                border.color: root.themeTokens["border.default"] || "#302C36"
                 Column {
                     anchors.fill: parent
                     anchors.margins: 13
                     spacing: 7
-                    Text { text: "WORKSPACE"; color: "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.3 }
+                    Text { text: "WORKSPACE"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.3 }
                     Text {
                         text: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.name : "No active workspace"
-                        color: "#F4F4F5"
+                        color: root.themeTokens["text.primary"] || "#F4F4F5"
                         font.pixelSize: 16
                         font.bold: true
                     }
                     Text {
                         text: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "No active display"
-                        color: "#A1A1AA"
+                        color: root.themeTokens["text.secondary"] || "#A1A1AA"
                         font.pixelSize: 9
                     }
                 }
@@ -128,13 +130,13 @@ PanelWindow {
                 height: 110
                 radius: 14
                 color: "#1A181F"
-                border.color: "#302C36"
+                border.color: root.themeTokens["border.default"] || "#302C36"
                 Row {
                     anchors.fill: parent
                     anchors.margins: 12
                     spacing: 10
                     Rectangle {
-                        width: 70; height: 70; radius: 12; color: "#29232D"; clip: true
+                        width: 70; height: 70; radius: 12; color: root.themeTokens["accent.subtle"] || "#29232D"; clip: true
                         Image {
                             anchors.fill: parent
                             source: root.activePlayer ? root.activePlayer.trackArtUrl : ""
@@ -144,7 +146,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: "♫"
-                            color: "#AC8FAB"
+                            color: root.themeTokens["accent.primary"] || "#AC8FAB"
                             font.pixelSize: 25
                             visible: !root.activePlayer || !root.activePlayer.trackArtUrl
                         }
@@ -153,11 +155,11 @@ PanelWindow {
                         width: parent.width - 86
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 5
-                        Text { text: "NOW PLAYING"; color: "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.2 }
+                        Text { text: "NOW PLAYING"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.2 }
                         Text {
                             width: parent.width
                             text: root.activePlayer ? (root.activePlayer.trackTitle || root.activePlayer.identity) : "Nothing playing"
-                            color: "#F4F4F5"
+                            color: root.themeTokens["text.primary"] || "#F4F4F5"
                             font.pixelSize: 11
                             font.bold: true
                             elide: Text.ElideRight
@@ -165,7 +167,7 @@ PanelWindow {
                         Text {
                             width: parent.width
                             text: root.activePlayer ? (root.activePlayer.trackArtist || "Unknown artist") : "Your media will appear here"
-                            color: "#A1A1AA"
+                            color: root.themeTokens["text.secondary"] || "#A1A1AA"
                             font.pixelSize: 9
                             elide: Text.ElideRight
                         }
