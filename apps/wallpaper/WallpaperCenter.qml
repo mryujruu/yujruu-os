@@ -251,7 +251,7 @@ PanelWindow {
         id: loadCache
 
         command: [
-            "python",
+            "python3",
             root.enginePath,
             "cache"
         ]
@@ -294,7 +294,7 @@ PanelWindow {
         property string imagePath: ""
 
         command: [
-            "python",
+            "python3",
             root.enginePath,
             "preview",
             imagePath
@@ -309,7 +309,7 @@ PanelWindow {
         id: commitWallpaper
 
         command: [
-            "python",
+            "python3",
             root.enginePath,
             "commit"
         ]
@@ -331,7 +331,7 @@ PanelWindow {
         id: cancelWallpaper
 
         command: [
-            "python",
+            "python3",
             root.enginePath,
             "cancel"
         ]
