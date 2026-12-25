@@ -10,6 +10,8 @@ PanelWindow {
     id: root
 
     visible: false
+    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    screen: targetScreen
 
     anchors {
         top: true
@@ -309,6 +311,7 @@ PanelWindow {
         onExited: (exitCode) => {
             if (exitCode === 0) {
                 root.visible = false
+                root.libraryOpen = false
                 root.closing = false
             } else {
                 console.error("Could not commit wallpaper.")
