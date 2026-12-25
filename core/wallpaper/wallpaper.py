@@ -199,7 +199,26 @@ def load_preview():
     if not isinstance(preview, dict):
         return None
 
-    if not preview.get("active"):
+    if preview.get("active") is not True:
+        return None
+
+    required = (
+        "previewWallpaper",
+        "previousState",
+        "previousAppearance",
+    )
+    if any(key not in preview for key in required):
+        return None
+
+    if (
+        not isinstance(preview["previewWallpaper"], str)
+        or not isinstance(preview["previousState"], dict)
+        or not isinstance(preview["previousAppearance"], dict)
+    ):
+        return None
+
+    previous_wallpaper = preview["previousState"].get("currentWallpaper")
+    if previous_wallpaper is not None and not isinstance(previous_wallpaper, str):
         return None
 
     return preview
