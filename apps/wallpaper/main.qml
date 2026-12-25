@@ -304,10 +304,15 @@ PanelWindow {
         ]
 
         onExited: (exitCode) => {
-            if (exitCode !== 0)
-                console.warn("Wallpaper rollback returned an error.")
-
+            if (exitCode === 0) {
                 Qt.quit()
+            } else {
+                // Keep the wallpaper center open so the user can retry or
+                // choose another action if rollback did not complete.
+                console.error("Wallpaper rollback failed; preview remains active.")
+                root.cancelRequested = false
+                root.closing = false
+            }
         }
     }
 
