@@ -75,7 +75,11 @@ FloatingWindow {
         root.chromaticPalette = ({})
         root.chromaticEnabled = false
         root.loadingAppearance = false
-        root.refreshPaletteDraft()
+        root.customPaletteDraft = ({
+            background: "#09090B", sidebar: "#101014", surface: "#18181D",
+            elevated: "#202027", text: "#F4F4F5", secondary: "#A1A1AA",
+            muted: "#77727D", accent: "#AC8FAB"
+        })
         root.saveTimer.restart()
     }
 
@@ -286,7 +290,8 @@ FloatingWindow {
                     root.pendingCustomThemeAction = "manage"
                     root.customThemeMessage = result.name ? (action === "apply" ? "Applied " + result.name : "Saved " + result.name) : "Theme action completed"
                 } catch (error) {
-                    root.customThemeMessage = "Theme action completed"
+                    root.pendingCustomThemeAction = "manage"
+                    root.customThemeMessage = "Could not read custom theme action result"
                 }
             }
         }
@@ -942,7 +947,7 @@ FloatingWindow {
                         Rectangle {
                             visible: root.currentPage === 0
                             width: parent.width
-                            height: 206
+                            height: 270
                             radius: 14
                             color: root.cardSurfaceColor
                             border.width: 1
