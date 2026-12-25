@@ -412,6 +412,9 @@ def main() -> int:
     online_search = commands.add_parser("online-search")
     online_search.add_argument("query")
     online_search.add_argument("--page", type=int, default=1)
+    online_import = commands.add_parser("online-import")
+    online_import.add_argument("url")
+    online_import.add_argument("--directory", default=str(Path.home() / "Pictures" / "Wallpapers"))
 
     args = parser.parse_args()
     try:
@@ -440,7 +443,15 @@ def main() -> int:
         elif args.command == "source-toggle":
             result = set_source_enabled(args.source_id, args.enabled == "on")
         elif args.command == "online-search":
+            source = load_library()["sources"].get("wallhaven", {})
+            if source.get("enabled") is not True:
+                raise ValueError("Enable the Wallhaven source before searching online")
             result = search_wallhaven(args.query, args.page)
+        elif args.command == "online-import":
+            source = load_library()["sources"].get("wallhaven", {})
+            if source.get("enabled") is not True:
+                raise ValueError("Enable the Wallhaven source before importing online images")
+            result = {"path": str(download_wallhaven_image(args.url, Path(args.directory).expanduser()))}
         else:
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
