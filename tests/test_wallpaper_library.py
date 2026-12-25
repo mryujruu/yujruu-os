@@ -94,6 +94,61 @@ class WallpaperLibraryTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
         self.assertEqual(list(self.path.parent.glob("*.tmp")), [])
 
+    def test_collections_and_playlists_can_be_renamed(self):
+        collection = library.create_collection("Old collection", self.path)
+        playlist = library.create_playlist("Old playlist", ["/tmp/a.png"], self.path)
+        self.assertEqual(library.rename_collection(collection["id"], "New collection", self.path)["name"], "New collection")
+        self.assertEqual(library.rename_playlist(playlist["id"], "New playlist", self.path)["name"], "New playlist")
+
+    def test_playlist_items_can_be_reordered_without_losing_entries(self):
+        playlist = library.create_playlist("Ordered", ["/tmp/a.png", "/tmp/b.png", "/tmp/c.png"], self.path)
+        moved = library.move_playlist_item(playlist["id"], 0, 2, self.path)
+        self.assertEqual(moved["items"], [str(Path("/tmp/b.png").resolve()), str(Path("/tmp/c.png").resolve()), str(Path("/tmp/a.png").resolve())])
+
+    def test_favorites_and_missing_wallpaper_repair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            existing = Path(directory) / "present.png"
+            missing = Path(directory) / "missing.png"
+            existing.write_bytes(b"image")
+            collection = library.create_collection("Saved", self.path)
+            library.add_to_collection(collection["id"], str(existing), self.path)
+            library.add_to_collection(collection["id"], str(missing), self.path)
+            library.set_favorite(str(missing), True, self.path)
+            self.assertEqual(len(library.find_missing_wallpapers(self.path)), 1)
+            result = library.prune_missing_wallpapers(self.path)
+            self.assertEqual(result["removed"], 1)
+            saved = library.load_library(self.path)
+            self.assertEqual(saved["collections"][0]["items"], [str(existing.resolve())])
+            self.assertEqual(saved["favorites"], [])
+
+    def test_schedule_pause_preserves_rotation_configuration(self):
+        playlist = library.create_playlist("Rotation", ["/tmp/a.png"], self.path)
+        library.configure_schedule(True, 6, playlist["id"], self.path)
+        paused = library.set_schedule_paused(True, self.path)
+        self.assertTrue(paused["enabled"])
+        self.assertTrue(paused["paused"])
+        self.assertEqual(paused["playlistId"], playlist["id"])
+        resumed = library.set_schedule_paused(False, self.path)
+        self.assertFalse(resumed["paused"])
+        self.assertEqual(resumed["playlistId"], playlist["id"])
+
+    def test_quiet_hours_are_validated_and_persisted(self):
+        quiet = library.set_quiet_hours(True, "22:30", "07:15", self.path)
+        self.assertEqual(quiet, {"enabled": True, "start": "22:30", "end": "07:15"})
+        with self.assertRaises(ValueError):
+            library.set_quiet_hours(True, "25:00", "07:15", self.path)
+
+    def test_legacy_library_receives_new_schedule_defaults(self):
+        data = library._copy_default()
+        data["schedule"].pop("paused")
+        data["schedule"].pop("quietHours")
+        data.pop("favorites")
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        loaded = library.load_library(self.path)
+        self.assertFalse(loaded["schedule"]["paused"])
+        self.assertEqual(loaded["schedule"]["quietHours"]["start"], "22:00")
+        self.assertEqual(loaded["favorites"], [])
+
     def test_wallhaven_search_uses_safe_filter_and_fixed_api(self):
         response = mock.MagicMock()
         response.status = 200
