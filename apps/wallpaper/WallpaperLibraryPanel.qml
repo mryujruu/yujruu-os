@@ -234,6 +234,7 @@ Item {
                     Column {
                         visible: root.activeTab === "Collections"
                         width: parent.width
+                        height: parent.height - 70
                         spacing: 14
                         Row {
                             width: parent.width
@@ -329,6 +330,7 @@ Item {
                     Column {
                         visible: root.activeTab === "Playlists"
                         width: parent.width
+                        height: parent.height - 70
                         spacing: 14
                         Row {
                             width: parent.width
@@ -416,6 +418,7 @@ Item {
                     Column {
                         visible: root.activeTab === "Schedule"
                         width: parent.width
+                        height: parent.height - 70
                         spacing: 16
                         Text { text: "Rotate wallpapers automatically"; color: "#F4F4F5"; font.pixelSize: 15; font.bold: true }
                         Text {
@@ -488,6 +491,7 @@ Item {
                     Column {
                         visible: root.activeTab === "Online sources"
                         width: parent.width
+                        height: parent.height - 70
                         spacing: 14
                         Row {
                             width: parent.width
