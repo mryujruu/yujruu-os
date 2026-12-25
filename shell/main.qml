@@ -61,6 +61,10 @@ ShellRoot {
         id: notificationService
     }
 
+    Services.WindowService {
+        id: windowService
+    }
+
     LauncherModule.Launcher {
         id: launcher
     }
@@ -231,6 +235,8 @@ ShellRoot {
             ShellModule.Dock {
                 required property var modelData
                 targetScreen: modelData
+                windowService: windowService
+                onSettingsRequested: root.openSettings()
             }
         }
     }
