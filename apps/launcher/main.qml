@@ -522,7 +522,7 @@ PanelWindow {
                     spacing: 20
 
                 Row {
-                    width: parent.width - 60
+                    width: parent.width
                     height: 44
                     spacing: 12
                     Column {
@@ -588,13 +588,13 @@ PanelWindow {
                 }
 
                 Rectangle {
-                    width: parent.width - 60
+                    width: parent.width
                     height: 1
                     color: "#29272F"
                 }
 
                 Row {
-                    width: parent.width - 60
+                    width: parent.width
                     height: 22
                     spacing: 8
                     Text {
@@ -615,10 +615,10 @@ PanelWindow {
 
                 Flickable {
                     id: appScroll
-                    width: parent.width - 60
+                    width: parent.width
                     height: parent.height - 170
                     contentWidth: width
-                    contentHeight: appGrid.height
+                    contentHeight: appGrid.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     Grid {
@@ -626,6 +626,7 @@ PanelWindow {
                         width: appScroll.width
                         columns: Math.max(2, Math.floor(width / 178))
                         spacing: 10
+                        height: implicitHeight
                         Repeater {
                             model: root.visibleApps
                             delegate: Rectangle {
@@ -680,7 +681,6 @@ PanelWindow {
                                     onClicked: mouse.button === Qt.RightButton
                                         ? (root.organizerOpen = true, root.organizerSearch = modelData.name)
                                         : root.launchApp(modelData.id)
-                                    onPressAndHold: { root.organizerOpen = true; root.organizerSearch = modelData.name }
                                 }
                             }
                         }
@@ -707,7 +707,7 @@ PanelWindow {
                 }
 
                 Row {
-                    width: parent.width - 60
+                    width: parent.width
                     height: 24
                     spacing: 8
                     Text { text: "↑  ↓"; color: root.accentColor; font.pixelSize: 10 }
