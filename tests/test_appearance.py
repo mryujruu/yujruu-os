@@ -56,6 +56,37 @@ class AppearanceValidationTests(unittest.TestCase):
         })
 
 
+    def test_save_preserves_existing_extension_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "config" / "appearance.json"
+            config.parent.mkdir(parents=True)
+            config.write_text(
+                json.dumps({
+                    "accentColor": "#112233",
+                    "chromatic": {"enabled": True, "palette": ["#112233"]},
+                }),
+                encoding="utf-8",
+            )
+
+            def create_config_directory():
+                config.parent.mkdir(parents=True, exist_ok=True)
+
+            with (
+                mock.patch.object(appearance, "APPEARANCE_CONFIG", config),
+                mock.patch.object(
+                    appearance,
+                    "ensure_user_directories",
+                    side_effect=create_config_directory,
+                ),
+            ):
+                updated = appearance.save({"accentColor": "#abcdef"})
+
+            self.assertEqual(updated["accentColor"], "#abcdef")
+            self.assertEqual(
+                updated["chromatic"],
+                {"enabled": True, "palette": ["#112233"]},
+            )
+
     def test_write_config_is_atomic_and_private(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "config" / "appearance.json"
