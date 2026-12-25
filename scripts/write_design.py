@@ -2,7 +2,7 @@
 from pathlib import Path
 import os
 
-PROJECT_ROOT = Path.home() / "Projects" / "yujruu-os"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FILE = PROJECT_ROOT / "docs" / "DESIGN.md"
 
 CONTENT = r"""# Yujruu OS — Design Specification
@@ -21,9 +21,9 @@ Its design combines three priorities:
 The interface should feel like a coherent Linux desktop environment,
 not a collection of unrelated applications or a copy of another OS.
 
-The design direction takes inspiration from modern Linux desktop
-environments, particularly the visual fluidity of Caelestia Shell,
-while maintaining an independent Yujruu identity.
+The design direction is independently developed for Yujruu OS.
+It draws on general Linux desktop usability principles while maintaining
+its own visual language, interaction model, and implementation.
 
 ## 2. Core Design Principles
 
