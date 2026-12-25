@@ -20,6 +20,9 @@ FloatingWindow {
     property real transparency: 0.95
     property real blurAmount: 20
     property int currentPage: 0
+    property var integrationSnapshot: ({})
+    property bool integrationsLoading: false
+    property string integrationMessage: ""
 
     property string homeDirectory: String(Quickshell.env("HOME") || "")
     property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
@@ -54,6 +57,20 @@ FloatingWindow {
 
     function refreshProfile() {
         profileReader.running = true
+    }
+
+    function refreshIntegrations() {
+        if (!integrationReader.running) {
+            integrationsLoading = true
+            integrationReader.running = true
+        }
+    }
+
+    function runIntegration(args) {
+        if (integrationAction.running) return
+        integrationAction.command = ["python3", root.projectFile("../../core/integrations/desktop.py")].concat(args)
+        integrationAction.running = true
+        integrationMessage = "Applying change…"
     }
 
     function selectProfile(profile) {
@@ -261,6 +278,37 @@ FloatingWindow {
         }
     }
 
+    Process {
+        id: integrationReader
+        command: ["python3", root.projectFile("../../core/integrations/desktop.py"), "snapshot"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.integrationSnapshot = JSON.parse(text)
+                    root.integrationMessage = "System integrations refreshed"
+                } catch (error) {
+                    root.integrationMessage = "Could not read integration status"
+                    console.error("Integration snapshot:", error)
+                }
+                root.integrationsLoading = false
+            }
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                root.integrationsLoading = false
+                root.integrationMessage = "One or more integrations could not be queried"
+            }
+        }
+    }
+
+    Process {
+        id: integrationAction
+        onExited: (exitCode) => {
+            root.integrationMessage = exitCode === 0 ? "Change applied" : "The requested change failed"
+            root.refreshIntegrations()
+        }
+    }
+
     Component.onCompleted: {
         root.refreshProfile()
         root.refreshServices()
@@ -431,7 +479,7 @@ FloatingWindow {
                     }
 
                     Repeater {
-                        model: ["Appearance", "Display", "System", "About"]
+                        model: ["Appearance", "Display", "System", "About", "Connectivity"]
 
                         delegate: Rectangle {
                             required property string modelData
@@ -471,7 +519,7 @@ FloatingWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.currentPage = index
+                                onClicked: { root.currentPage = index; if (index === 4) root.refreshIntegrations() }
                             }
 
                             Behavior on color {
@@ -1252,6 +1300,287 @@ FloatingWindow {
                                 color: root.accent
                                 font.pixelSize: 18
                                 font.bold: true
+                            }
+                        }
+
+                        // REAL DESKTOP INTEGRATIONS
+                        Column {
+                            visible: root.currentPage === 4
+                            width: parent.width
+                            spacing: 16
+
+                            Row {
+                                width: parent.width
+                                spacing: 12
+                                Column {
+                                    width: parent.width - 150
+                                    spacing: 5
+                                    Text {
+                                        text: "Connectivity & devices"
+                                        color: root.mainTextColor
+                                        font.pixelSize: 27
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        text: "Live controls backed by NetworkManager, PipeWire, BlueZ, and Hyprland."
+                                        color: root.secondaryTextColor
+                                        font.pixelSize: 12
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                                Rectangle {
+                                    width: 126
+                                    height: 38
+                                    radius: 10
+                                    color: root.accentColor
+                                    Text { anchors.centerIn: parent; text: root.integrationsLoading ? "Refreshing…" : "Refresh"; color: "#17171c"; font.pixelSize: 11; font.bold: true }
+                                    MouseArea { anchors.fill: parent; onClicked: root.refreshIntegrations() }
+                                }
+                            }
+
+                            Text {
+                                text: root.integrationMessage
+                                color: root.secondaryTextColor
+                                font.pixelSize: 10
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 130
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 10
+                                    Row {
+                                        width: parent.width
+                                        Text { text: "NETWORK MANAGER"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                        Item { width: Math.max(0, parent.width - 250); height: 1 }
+                                        Text {
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available ? "CONNECTED TO SYSTEM" : "UNAVAILABLE"
+                                            color: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available ? "#8FBFA2" : "#D49A9A"
+                                            font.pixelSize: 9
+                                            font.bold: true
+                                        }
+                                    }
+                                    Row {
+                                        width: parent.width
+                                        spacing: 10
+                                        Column {
+                                            width: parent.width - 130
+                                            spacing: 4
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available
+                                                    ? (root.integrationSnapshot.integrations.network.wifiEnabled ? "Wi-Fi is enabled" : "Wi-Fi is disabled")
+                                                    : (root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network ? root.integrationSnapshot.integrations.network.reason || "NetworkManager is unavailable" : "Checking NetworkManager…")
+                                                color: root.mainTextColor
+                                                font.pixelSize: 14
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.devices
+                                                    ? root.integrationSnapshot.integrations.network.devices.length + " network devices detected"
+                                                    : "Network status is not available"
+                                                color: root.secondaryTextColor
+                                                font.pixelSize: 10
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 112
+                                            height: 36
+                                            radius: 9
+                                            color: root.accentColor
+                                            opacity: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available ? 1 : 0.35
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
+                                                color: "#17171c"
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available
+                                                onClicked: root.runIntegration(["wifi", root.integrationSnapshot.integrations.network.wifiEnabled ? "off" : "on"])
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 166
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 10
+                                    Text { text: "PIPEWIRE AUDIO"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                    Row {
+                                        width: parent.width
+                                        spacing: 12
+                                        Column {
+                                            width: parent.width - 145
+                                            spacing: 4
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output
+                                                    ? "Output · " + Math.round(root.integrationSnapshot.integrations.audio.output.volume * 100) + "%" + (root.integrationSnapshot.integrations.audio.output.muted ? " · Muted" : "")
+                                                    : "Output · Waiting for PipeWire"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                            }
+                                            Slider {
+                                                width: parent.width
+                                                from: 0
+                                                to: 1.5
+                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output ? root.integrationSnapshot.integrations.audio.output.volume : 0
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output && root.integrationSnapshot.integrations.audio.output.available !== false
+                                                onPressedChanged: if (!pressed && enabled) root.runIntegration(["audio-volume", "output", String(value)])
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 120
+                                            height: 34
+                                            radius: 9
+                                            color: "#25212B"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output && root.integrationSnapshot.integrations.audio.output.muted ? "Unmute output" : "Mute output"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 10
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output
+                                                onClicked: root.runIntegration(["audio-mute", "output", root.integrationSnapshot.integrations.audio.output.muted ? "off" : "on"])
+                                            }
+                                        }
+                                    }
+                                    Row {
+                                        width: parent.width
+                                        spacing: 12
+                                        Column {
+                                            width: parent.width - 145
+                                            spacing: 4
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input
+                                                    ? "Microphone · " + Math.round(root.integrationSnapshot.integrations.audio.input.volume * 100) + "%" + (root.integrationSnapshot.integrations.audio.input.muted ? " · Muted" : "")
+                                                    : "Microphone · Waiting for PipeWire"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                            }
+                                            Slider {
+                                                width: parent.width
+                                                from: 0
+                                                to: 1.5
+                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input ? root.integrationSnapshot.integrations.audio.input.volume : 0
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input && root.integrationSnapshot.integrations.audio.input.available !== false
+                                                onPressedChanged: if (!pressed && enabled) root.runIntegration(["audio-volume", "input", String(value)])
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 120
+                                            height: 34
+                                            radius: 9
+                                            color: "#25212B"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input && root.integrationSnapshot.integrations.audio.input.muted ? "Unmute mic" : "Mute mic"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 10
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input
+                                                onClicked: root.runIntegration(["audio-mute", "input", root.integrationSnapshot.integrations.audio.input.muted ? "off" : "on"])
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 110
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 12
+                                    Column {
+                                        width: parent.width - 145
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 5
+                                        Text { text: "BLUETOOTH · BLUEZ"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                        Text {
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.available
+                                                ? (root.integrationSnapshot.integrations.bluetooth.powered ? "Bluetooth is on" : "Bluetooth is off")
+                                                : "Bluetooth service or controller unavailable"
+                                            color: root.mainTextColor
+                                            font.pixelSize: 14
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.devices
+                                                ? root.integrationSnapshot.integrations.bluetooth.devices.length + " known devices"
+                                                : "No device information"
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 10
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 112
+                                        height: 36
+                                        radius: 9
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: root.accentColor
+                                        opacity: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.available ? 1 : 0.35
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.powered ? "Power off" : "Power on"
+                                            color: "#17171c"
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.available
+                                            onClicked: root.runIntegration(["bluetooth", root.integrationSnapshot.integrations.bluetooth.powered ? "off" : "on"])
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 105
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 6
+                                    Text { text: "HYPRLAND DESKTOP"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                    Text {
+                                        text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.hyprland && root.integrationSnapshot.integrations.hyprland.available
+                                            ? root.integrationSnapshot.integrations.hyprland.monitors.length + " monitors · " + root.integrationSnapshot.integrations.hyprland.workspaces.length + " workspaces · " + root.integrationSnapshot.integrations.hyprland.clients.length + " windows"
+                                            : "Hyprland information is unavailable"
+                                        color: root.mainTextColor
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                    }
+                                    Text { text: "Monitor and workspace editing will be added with transaction previews and rollback."; color: root.secondaryTextColor; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                                }
                             }
                         }
                     }
