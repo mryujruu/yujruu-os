@@ -13,6 +13,7 @@ Item {
     property string libraryPath: decodeURIComponent(Qt.resolvedUrl("../../core/wallpaper/library.py").toString().replace("file://", ""))
     property var libraryData: ({ collections: [], playlists: [], schedule: { enabled: false, intervalHours: 24 }, sources: {} })
     property var onlineResults: []
+    property var missingItems: []
     property string activeTab: "Collections"
     property string newName: ""
     property string onlineQuery: ""
@@ -43,6 +44,12 @@ Item {
             if (pendingAction === "online-search") {
                 onlineResults = value
                 statusText = onlineResults.length + " safe results found"
+            } else if (pendingAction === "missing") {
+                missingItems = value
+                statusText = missingItems.length + " missing references found"
+            } else if (pendingAction === "prune-missing") {
+                statusText = "Removed " + (value.removed || 0) + " missing references"
+                missingItems = []
             } else if (pendingAction === "online-import") {
                 if (value.path) {
                     statusText = "Wallpaper imported"
@@ -149,7 +156,7 @@ Item {
                     Text { text: "Your library"; color: "#F4F4F5"; font.pixelSize: 21; font.bold: true }
                     Item { width: 1; height: 18 }
                     Repeater {
-                        model: ["Collections", "Playlists", "Schedule", "Online sources"]
+                        model: ["Collections", "Playlists", "Favorites", "Schedule", "Online sources", "Maintenance"]
                         delegate: Rectangle {
                             required property string modelData
                             width: parent.width
@@ -474,16 +481,164 @@ Item {
                             Rectangle {
                                 width: 135; height: 40; radius: 10
                                 color: "#24212A"
-                                Text { anchors.centerIn: parent; text: "PAUSE ROTATION"; color: "#DDD5E0"; font.pixelSize: 9; font.bold: true }
-                                MouseArea { anchors.fill: parent; onClicked: root.runCommand(["schedule-set", "--interval-hours", String(root.intervalHours)], "schedule-set") }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: root.libraryData.schedule && root.libraryData.schedule.paused ? "RESUME ROTATION" : "PAUSE ROTATION"
+                                    color: "#DDD5E0"
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.runCommand(["schedule-pause", root.libraryData.schedule && root.libraryData.schedule.paused ? "off" : "on"], "schedule-pause")
+                                }
                             }
                         }
                         Text {
                             text: root.libraryData.schedule && root.libraryData.schedule.enabled
-                                ? "Rotation is enabled · every " + root.libraryData.schedule.intervalHours + " hours"
-                                : "Rotation is currently paused"
-                            color: root.libraryData.schedule && root.libraryData.schedule.enabled ? "#8FBFA2" : "#A1A1AA"
+                                ? (root.libraryData.schedule.paused ? "Rotation is paused · your playlist and interval are preserved" : "Rotation is enabled · every " + root.libraryData.schedule.intervalHours + " hours")
+                                : "Rotation is currently disabled"
+                            color: root.libraryData.schedule && root.libraryData.schedule.enabled && !root.libraryData.schedule.paused ? "#8FBFA2" : "#A1A1AA"
                             font.pixelSize: 10
+                        }
+                        Rectangle { width: parent.width; height: 1; color: "#302C36" }
+                        Text { text: "QUIET HOURS"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
+                        Text { text: "Pause automatic changes during your chosen local-time window."; color: "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                        Row {
+                            spacing: 8
+                            Rectangle {
+                                width: 110; height: 38; radius: 9
+                                color: root.libraryData.schedule && root.libraryData.schedule.quietHours && root.libraryData.schedule.quietHours.enabled ? "#385344" : "#24212A"
+                                Text { anchors.centerIn: parent; text: root.libraryData.schedule && root.libraryData.schedule.quietHours && root.libraryData.schedule.quietHours.enabled ? "QUIET ON" : "QUIET OFF"; color: "#E7E1E9"; font.pixelSize: 8; font.bold: true }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        const quiet = root.libraryData.schedule.quietHours || {start: "22:00", end: "08:00"}
+                                        const enabled = !(root.libraryData.schedule.quietHours && root.libraryData.schedule.quietHours.enabled)
+                                        root.runCommand(["quiet-hours", enabled ? "--enabled" : "--disabled", "--start", quiet.start, "--end", quiet.end], "quiet-hours")
+                                    }
+                                }
+                            }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: (root.libraryData.schedule.quietHours || {}).start || "22:00"; color: "#DDD5E0"; font.pixelSize: 10 }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: "#77727D"; font.pixelSize: 10 }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: (root.libraryData.schedule.quietHours || {}).end || "08:00"; color: "#DDD5E0"; font.pixelSize: 10 }
+                        }
+                        Text { text: "Quiet hours can be edited in the library configuration; the active window uses local system time."; color: "#77727D"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                    }
+
+                    // FAVORITES
+                    Column {
+                        visible: root.activeTab === "Favorites"
+                        width: parent.width
+                        height: parent.height - 70
+                        spacing: 12
+                        Text { text: "Keep a shortlist of wallpapers you want to find again."; color: "#A1A1AA"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                        Rectangle {
+                            width: 180; height: 40; radius: 10
+                            color: "#AC8FAB"
+                            Text { anchors.centerIn: parent; text: "SAVE CURRENT WALLPAPER"; color: "#17141A"; font.pixelSize: 8; font.bold: true }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (!root.selectedWallpaper) { root.statusText = "Select a wallpaper first"; return }
+                                    root.runCommand(["favorite", root.selectedWallpaper, "on"], "favorite")
+                                }
+                            }
+                        }
+                        Flickable {
+                            width: parent.width
+                            height: parent.height - 105
+                            contentWidth: width
+                            contentHeight: favoritesList.implicitHeight
+                            clip: true
+                            Column {
+                                id: favoritesList
+                                width: parent.width
+                                spacing: 7
+                                Repeater {
+                                    model: root.libraryData.favorites || []
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        width: favoritesList.width
+                                        height: 48
+                                        radius: 9
+                                        color: "#1B1A20"
+                                        Row {
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            spacing: 8
+                                            Text {
+                                                width: parent.width - 95
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: modelData.split("/").pop()
+                                                color: "#E8E4EA"
+                                                font.pixelSize: 10
+                                                elide: Text.ElideMiddle
+                                            }
+                                            Rectangle {
+                                                width: 78; height: 28; radius: 7
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: "#29232D"
+                                                Text { anchors.centerIn: parent; text: "REMOVE"; color: "#D49A9A"; font.pixelSize: 8; font.bold: true }
+                                                MouseArea { anchors.fill: parent; onClicked: root.runCommand(["favorite", modelData, "off"], "favorite") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text { visible: (root.libraryData.favorites || []).length === 0; text: "No favorites saved yet."; color: "#77727D"; font.pixelSize: 10 }
+                    }
+
+                    // LIBRARY MAINTENANCE
+                    Column {
+                        visible: root.activeTab === "Maintenance"
+                        width: parent.width
+                        height: parent.height - 70
+                        spacing: 14
+                        Text { text: "Library health"; color: "#F4F4F5"; font.pixelSize: 16; font.bold: true }
+                        Text {
+                            text: "Check collection, playlist, and favorite entries that point to files that are no longer available. Scanning is read-only."
+                            color: "#A1A1AA"; font.pixelSize: 10; wrapMode: Text.WordWrap
+                        }
+                        Rectangle {
+                            width: 190; height: 40; radius: 10; color: "#29232D"
+                            Text { anchors.centerIn: parent; text: "SCAN FOR MISSING FILES"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
+                            MouseArea { anchors.fill: parent; onClicked: root.runCommand(["missing"], "missing") }
+                        }
+                        Text { text: root.missingItems.length + " missing file references"; color: root.missingItems.length ? "#D6A36C" : "#8FBFA2"; font.pixelSize: 11; font.bold: true }
+                        Flickable {
+                            width: parent.width
+                            height: parent.height - 150
+                            contentWidth: width
+                            contentHeight: missingList.implicitHeight
+                            clip: true
+                            Column {
+                                id: missingList
+                                width: parent.width
+                                spacing: 6
+                                Repeater {
+                                    model: root.missingItems
+                                    delegate: Text {
+                                        required property var modelData
+                                        width: missingList.width
+                                        text: modelData.path + "  ·  " + modelData.usedBy.join(", ")
+                                        color: "#D6A36C"
+                                        font.pixelSize: 9
+                                        elide: Text.ElideMiddle
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 210; height: 40; radius: 10
+                            color: root.missingItems.length ? "#6B3E43" : "#24212A"
+                            Text { anchors.centerIn: parent; text: "REMOVE MISSING REFERENCES"; color: "#F4E8E8"; font.pixelSize: 8; font.bold: true }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: root.missingItems.length > 0
+                                onClicked: root.runCommand(["prune-missing"], "prune-missing")
+                            }
                         }
                     }
 
