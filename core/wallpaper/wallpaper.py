@@ -293,10 +293,17 @@ def find_wallpapers():
 
 def update_chromatic_palette(image_path):
     try:
-        image = Path(
-            image_path
-        ).expanduser().resolve()
+        current_appearance = appearance.load()
+        current_chromatic = current_appearance.get("chromatic")
+        if (
+            not isinstance(current_chromatic, dict)
+            or current_chromatic.get("enabled") is not True
+            or current_chromatic.get("autoExtract") is not True
+        ):
+            # Do not decode/extract colors unless the user explicitly enabled follow mode.
+            return None
 
+        image = Path(image_path).expanduser().resolve()
         palette = extract_palette(image)
 
         if not isinstance(palette, dict):
@@ -319,16 +326,6 @@ def update_chromatic_palette(image_path):
                 raise ValueError(
                     f"Missing palette value: {key}"
                 )
-
-        current_appearance = appearance.load()
-        current_chromatic = current_appearance.get("chromatic")
-        if (
-            not isinstance(current_chromatic, dict)
-            or current_chromatic.get("enabled") is not True
-            or current_chromatic.get("autoExtract") is not True
-        ):
-            # Following the wallpaper is a separate opt-in from enabling Chromatic.
-            return palette
 
         chromatic_settings = {
             **current_chromatic,
