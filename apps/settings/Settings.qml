@@ -245,6 +245,8 @@ FloatingWindow {
             onStreamFinished: {
                 try {
                     const result = JSON.parse(text)
+                    if (result.deleted && result.deleted.toLowerCase() === root.selectedCustomThemeName.toLowerCase())
+                        root.selectedCustomThemeName = ""
                     root.customThemeMessage = result.name ? "Saved " + result.name : "Theme action completed"
                 } catch (error) {
                     root.customThemeMessage = "Theme action completed"
@@ -304,8 +306,11 @@ FloatingWindow {
     }
 
     onAccentColorChanged: {
-        if (!loadingAppearance)
+        if (!loadingAppearance) {
+            if (chromaticEnabled && chromaticPalette && chromaticPalette.accent !== accentColor)
+                chromaticPalette = Object.assign({}, chromaticPalette, {accent: accentColor})
             saveTimer.restart()
+        }
     }
 
     onTransparencyChanged: {
