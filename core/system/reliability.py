@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from typing import Any
 
 
@@ -71,8 +72,8 @@ def recovery_status() -> dict[str, Any]:
 
 
 _SECRET_PATTERNS = (
-    re.compile(r"(?i)(password|passwd|psk|token|secret|authorization)(\s*[:=]\s*)([^\s,;]+)"),
-    re.compile(r"(?i)(wifi|wireless).{0,40}(password|psk)(\s*[:=]\s*)([^\s,;]+)"),
+    re.compile(r"(?i)(password|passwd|psk|token|secret|authorization)(\\s*[:=]\\s*)([^\\s,;]+)"),
+    re.compile(r"(?i)(wifi|wireless).{0,40}(password|psk)(\\s*[:=]\\s*)([^\\s,;]+)"),
 )
 
 
@@ -80,8 +81,9 @@ def redact_diagnostics(value: str, home: str | None = None) -> str:
     result = value
     for pattern in _SECRET_PATTERNS:
         result = pattern.sub(lambda match: match.group(1) + match.group(2) + "[REDACTED]", result)
-    if home:
-        result = result.replace(home, "~")
+    home_path = str(Path.home()) if home is None else home
+    if home_path:
+        result = result.replace(home_path, "~")
     return result
 
 
@@ -106,7 +108,7 @@ def collect_diagnostics() -> dict[str, Any]:
                 "output": redact_diagnostics(stdout or stderr),
             }
         except ReliabilityError as error:
-            results["probes"][name] = {"available": False, "error": str(error), "output": ""}
+            results["probes"][name] = {"available": False, "error": redact_diagnostics(str(error)), "output": ""}
     return results
 
 
