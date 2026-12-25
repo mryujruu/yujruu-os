@@ -453,45 +453,39 @@ Hardware inspection should be performed on demand where possible.
 Unavailable hardware information should be clearly identified instead
 of being presented as an error.
 
-## 10. Environment Profiles
+## 10. Full Experience Switch
 
-Environment Profiles provide different system configurations for
-different workflows.
-
-### Gaming
-
-Priorities:
-
-- Gaming performance.
-- Reduced unnecessary background activity.
-- Appropriate power configuration.
-- Clear gaming-related controls.
-
-### Development
-
-Priorities:
-
-- Development tools.
-- Terminal accessibility.
-- Development workflow support.
-- Appropriate background services.
+Yujruu OS keeps one coherent desktop experience. Feature modes modify only
+the settings they own and must not create separate desktop environments,
+sessions, or competing system profiles.
 
 ### Daily Use
 
-Priorities:
+The normal desktop state and default behavior. It remains available at all
+times and is the baseline to which reversible feature changes return.
 
-- Balanced resource usage.
-- General desktop functionality.
-- Comfortable everyday interaction.
+### Hybrid Gaming Mode
 
-Switching profiles must be predictable and should not silently remove
-applications or user data.
+A reversible optimization layer over the current session. It may use supported
+power profiles, GameMode, optional overlays, and per-game settings when those
+integrations are available. It must record previous values, restore only
+settings it owns, and roll back partial transitions when an operation fails.
 
-Profile transitions should be reversible where practical.
+### Development Tooling
 
-If a profile transition fails, the Environment Engine should attempt to restore the previous configuration and clearly report any recovery errors.
+Optional developer tools, language toolchains, and workspace presets. These
+are explicit feature bundles and do not create a separate operating-system
+profile or desktop session. Installing or removing toolchains must preserve
+project data and require clear user confirmation.
 
-Profile switching must not silently uninstall applications or delete user files.
+### Lightweight Optimizations
+
+Individual user-controlled adjustments to animations, blur, and optional
+effects. They are not a separate environment profile and must be reversible.
+
+Mode transitions must be predictable, report failures clearly, and never
+silently uninstall applications, delete user files, stop protected services,
+or overwrite unrelated user changes.
 
 ## 11. Widgets
 
@@ -654,7 +648,7 @@ The design responsibilities are divided between project subsystems.
 | Hardware Center | Hardware information and diagnostics |
 | Notification System | Notifications and history |
 | System Monitor | Resource information |
-| Environment Profiles | Workflow-related system configurations |
+| Full Experience Switch | Unified, reversible feature-mode behavior |
 
 A subsystem should not independently redefine shared visual rules.
 
