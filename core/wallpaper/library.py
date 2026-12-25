@@ -31,11 +31,14 @@ DEFAULT_DATA: dict[str, Any] = {
     "playlists": [],
     "schedule": {
         "enabled": False,
+        "paused": False,
         "intervalHours": 24,
         "playlistId": None,
         "lastAppliedAt": None,
         "nextRunAt": None,
+        "quietHours": {"enabled": False, "start": "22:00", "end": "08:00"},
     },
+    "favorites": [],
     "sources": {
         "wallhaven": {
             "enabled": False,
@@ -77,6 +80,13 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
         if not isinstance(data.get(key), expected):
             raise ValueError(f"Wallpaper library field {key!r} is invalid")
 
+    defaults = _copy_default()
+    data["schedule"] = {**defaults["schedule"], **data["schedule"]}
+    data["sources"] = {**defaults["sources"], **data["sources"]}
+    data.setdefault("favorites", [])
+    if not isinstance(data["favorites"], list) or any(not isinstance(item, str) or not item.strip() for item in data["favorites"]):
+        raise ValueError("Wallpaper favorites must be an array of non-empty paths")
+
     for collection in data["collections"]:
         if not isinstance(collection, dict):
             raise ValueError("Collection entries must be objects")
@@ -102,8 +112,21 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
             raise ValueError("Playlist contains an invalid wallpaper path")
 
     schedule = data["schedule"]
-    if not isinstance(schedule.get("enabled"), bool):
-        raise ValueError("Schedule enabled flag is invalid")
+    if not isinstance(schedule.get("enabled"), bool) or not isinstance(schedule.get("paused"), bool):
+        raise ValueError("Schedule enabled/paused flags are invalid")
+    quiet = schedule.get("quietHours")
+    if not isinstance(quiet, dict) or not isinstance(quiet.get("enabled"), bool):
+        raise ValueError("Quiet-hours settings are invalid")
+    for field in ("start", "end"):
+        value = quiet.get(field)
+        if not isinstance(value, str) or len(value) != 5 or value[2] != ":":
+            raise ValueError("Quiet-hours times must use HH:MM")
+        try:
+            hour, minute = (int(part) for part in value.split(":"))
+        except ValueError as error:
+            raise ValueError("Quiet-hours times must use HH:MM") from error
+        if not 0 <= hour <= 23 or not 0 <= minute <= 59:
+            raise ValueError("Quiet-hours times must use HH:MM")
     interval = schedule.get("intervalHours")
     if isinstance(interval, bool) or not isinstance(interval, int) or not 1 <= interval <= 168:
         raise ValueError("Schedule interval must be between 1 and 168 hours")
@@ -186,8 +209,22 @@ def create_collection(name: str, path: Path | None = None) -> dict[str, Any]:
 
 def delete_collection(collection_id: str, path: Path | None = None) -> None:
     data = load_library(path)
+    before = len(data["collections"])
     data["collections"] = [item for item in data["collections"] if item["id"] != collection_id]
+    if len(data["collections"]) == before:
+        raise ValueError("Wallpaper collection was not found")
     save_library(data, path)
+
+
+def rename_collection(collection_id: str, name: str, path: Path | None = None) -> dict[str, Any]:
+    data = load_library(path)
+    collection = _find_entry(data["collections"], collection_id)
+    clean = _clean_name(name)
+    if any(item["id"] != collection_id and item["name"].casefold() == clean.casefold() for item in data["collections"]):
+        raise ValueError("A collection with this name already exists")
+    collection["name"] = clean
+    save_library(data, path)
+    return collection
 
 
 def add_to_collection(collection_id: str, wallpaper_path: str, path: Path | None = None) -> dict[str, Any]:
@@ -261,19 +298,67 @@ def configure_schedule(enabled: bool, interval_hours: int, playlist_id: str | No
     schedule["intervalHours"] = interval_hours
     schedule["playlistId"] = playlist_id
     schedule["nextRunAt"] = None
+    schedule["paused"] = False
     if enabled:
         schedule["nextRunAt"] = (datetime.now(timezone.utc) + timedelta(hours=interval_hours)).isoformat()
     save_library(data, path)
     return schedule
 
 
+def set_schedule_paused(paused: bool, path: Path | None = None) -> dict[str, Any]:
+    if not isinstance(paused, bool):
+        raise ValueError("Paused state must be a boolean")
+    data = load_library(path)
+    schedule = data["schedule"]
+    if paused and not schedule["enabled"]:
+        raise ValueError("Enable wallpaper rotation before pausing it")
+    if not paused and schedule["enabled"] and not schedule.get("nextRunAt"):
+        schedule["nextRunAt"] = (datetime.now(timezone.utc) + timedelta(hours=schedule["intervalHours"])).isoformat()
+    schedule["paused"] = paused
+    save_library(data, path)
+    return schedule
+
+
+def set_quiet_hours(enabled: bool, start: str, end: str, path: Path | None = None) -> dict[str, Any]:
+    if not isinstance(enabled, bool):
+        raise ValueError("Quiet-hours enabled flag must be a boolean")
+    def valid_time(value: str) -> bool:
+        if not isinstance(value, str) or len(value) != 5 or value[2] != ":":
+            return False
+        try:
+            hour, minute = (int(part) for part in value.split(":"))
+        except ValueError:
+            return False
+        return 0 <= hour <= 23 and 0 <= minute <= 59
+    if not valid_time(start) or not valid_time(end) or start == end:
+        raise ValueError("Quiet hours require two different HH:MM times")
+    data = load_library(path)
+    data["schedule"]["quietHours"] = {"enabled": enabled, "start": start, "end": end}
+    save_library(data, path)
+    return data["schedule"]["quietHours"]
+
+
+def _in_quiet_hours(now: datetime, quiet: dict[str, Any]) -> bool:
+    if not quiet.get("enabled"):
+        return False
+    local = now.astimezone().time()
+    start_hour, start_minute = (int(part) for part in quiet["start"].split(":"))
+    end_hour, end_minute = (int(part) for part in quiet["end"].split(":"))
+    start = start_hour * 60 + start_minute
+    end = end_hour * 60 + end_minute
+    current = local.hour * 60 + local.minute
+    if start < end:
+        return start <= current < end
+    return current >= start or current < end
+
+
 def schedule_due(now: datetime | None = None, path: Path | None = None) -> bool:
     schedule = load_library(path)["schedule"]
-    if not schedule["enabled"] or not schedule.get("nextRunAt"):
+    if not schedule["enabled"] or schedule.get("paused") or not schedule.get("nextRunAt"):
         return False
     current = now or datetime.now(timezone.utc)
     due = datetime.fromisoformat(schedule["nextRunAt"].replace("Z", "+00:00"))
-    return current >= due
+    return current >= due and not _in_quiet_hours(current, schedule["quietHours"])
 
 
 def mark_schedule_applied(now: datetime | None = None, path: Path | None = None) -> dict[str, Any]:
@@ -367,11 +452,88 @@ def download_wallhaven_image(image_url: str, destination: Path, timeout: int = 2
     return target
 
 
+def rename_playlist(playlist_id: str, name: str, path: Path | None = None) -> dict[str, Any]:
+    data = load_library(path)
+    playlist = _find_entry(data["playlists"], playlist_id)
+    clean = _clean_name(name)
+    if any(item["id"] != playlist_id and item["name"].casefold() == clean.casefold() for item in data["playlists"]):
+        raise ValueError("A playlist with this name already exists")
+    playlist["name"] = clean
+    save_library(data, path)
+    return playlist
+
+
+def move_playlist_item(playlist_id: str, source_index: int, target_index: int, path: Path | None = None) -> dict[str, Any]:
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in (source_index, target_index)):
+        raise ValueError("Playlist positions must be integers")
+    data = load_library(path)
+    playlist = _find_entry(data["playlists"], playlist_id)
+    items = playlist["items"]
+    if not 0 <= source_index < len(items) or not 0 <= target_index < len(items):
+        raise ValueError("Playlist position is out of range")
+    item = items.pop(source_index)
+    items.insert(target_index, item)
+    save_library(data, path)
+    return playlist
+
+
+def set_favorite(wallpaper_path: str, favorite: bool, path: Path | None = None) -> list[str]:
+    if not isinstance(favorite, bool):
+        raise ValueError("Favorite state must be a boolean")
+    value = str(Path(wallpaper_path).expanduser().resolve())
+    data = load_library(path)
+    items = data["favorites"]
+    if favorite and value not in items:
+        items.append(value)
+    elif not favorite:
+        data["favorites"] = [item for item in items if item != value]
+    save_library(data, path)
+    return data["favorites"]
+
+
+def find_missing_wallpapers(path: Path | None = None) -> list[dict[str, str]]:
+    data = load_library(path)
+    missing: dict[str, set[str]] = {}
+    for kind in ("collections", "playlists"):
+        for entry in data[kind]:
+            for item in entry["items"]:
+                if not Path(item).expanduser().is_file():
+                    missing.setdefault(item, set()).add(f"{kind[:-1]}:{entry['name']}")
+    for item in data["favorites"]:
+        if not Path(item).expanduser().is_file():
+            missing.setdefault(item, set()).add("favorite")
+    return [{"path": item, "usedBy": sorted(owners)} for item, owners in sorted(missing.items())]
+
+
+def prune_missing_wallpapers(path: Path | None = None) -> dict[str, Any]:
+    data = load_library(path)
+    missing = {item["path"] for item in find_missing_wallpapers(path)}
+    if not missing:
+        return {"removed": 0, "paths": []}
+    for kind in ("collections", "playlists"):
+        for entry in data[kind]:
+            entry["items"] = [item for item in entry["items"] if item not in missing]
+    data["favorites"] = [item for item in data["favorites"] if item not in missing]
+    schedule = data["schedule"]
+    if schedule["enabled"]:
+        playlist = next((item for item in data["playlists"] if item["id"] == schedule.get("playlistId")), None)
+        if playlist is None or not playlist["items"]:
+            schedule["enabled"] = False
+            schedule["paused"] = False
+            schedule["nextRunAt"] = None
+    save_library(data, path)
+    return {"removed": len(missing), "paths": sorted(missing)}
+
+
 def delete_playlist(playlist_id: str, path: Path | None = None) -> None:
     data = load_library(path)
+    before = len(data["playlists"])
     data["playlists"] = [item for item in data["playlists"] if item["id"] != playlist_id]
+    if len(data["playlists"]) == before:
+        raise ValueError("Wallpaper playlist was not found")
     if data["schedule"].get("playlistId") == playlist_id:
         data["schedule"]["enabled"] = False
+        data["schedule"]["paused"] = False
         data["schedule"]["playlistId"] = None
         data["schedule"]["nextRunAt"] = None
     save_library(data, path)
@@ -403,6 +565,9 @@ def main() -> int:
     collection_create.add_argument("name")
     collection_delete = commands.add_parser("collection-delete")
     collection_delete.add_argument("collection_id")
+    collection_rename = commands.add_parser("collection-rename")
+    collection_rename.add_argument("collection_id")
+    collection_rename.add_argument("name")
     collection_add = commands.add_parser("collection-add")
     collection_add.add_argument("collection_id")
     collection_add.add_argument("wallpaper_path")
@@ -415,6 +580,13 @@ def main() -> int:
     playlist_create.add_argument("items", nargs="*")
     playlist_delete = commands.add_parser("playlist-delete")
     playlist_delete.add_argument("playlist_id")
+    playlist_rename = commands.add_parser("playlist-rename")
+    playlist_rename.add_argument("playlist_id")
+    playlist_rename.add_argument("name")
+    playlist_move = commands.add_parser("playlist-move")
+    playlist_move.add_argument("playlist_id")
+    playlist_move.add_argument("source_index", type=int)
+    playlist_move.add_argument("target_index", type=int)
     playlist_set = commands.add_parser("playlist-set")
     playlist_set.add_argument("playlist_id")
     playlist_set.add_argument("items", nargs="*")
@@ -424,6 +596,18 @@ def main() -> int:
     schedule_set.add_argument("--interval-hours", type=int, default=24)
     schedule_set.add_argument("--playlist-id")
     commands.add_parser("schedule-show")
+    schedule_pause = commands.add_parser("schedule-pause")
+    schedule_pause.add_argument("state", choices=("on", "off"))
+    quiet_hours = commands.add_parser("quiet-hours")
+    quiet_hours.add_argument("--enabled", action="store_true")
+    quiet_hours.add_argument("--disabled", action="store_true")
+    quiet_hours.add_argument("--start", default="22:00")
+    quiet_hours.add_argument("--end", default="08:00")
+    commands.add_parser("missing")
+    commands.add_parser("prune-missing")
+    favorite = commands.add_parser("favorite")
+    favorite.add_argument("wallpaper_path")
+    favorite.add_argument("state", choices=("on", "off"))
 
     source_toggle = commands.add_parser("source-toggle")
     source_toggle.add_argument("source_id", choices=("wallhaven",))
@@ -445,6 +629,8 @@ def main() -> int:
         elif args.command == "collection-delete":
             delete_collection(args.collection_id)
             result = {"deleted": args.collection_id}
+        elif args.command == "collection-rename":
+            result = rename_collection(args.collection_id, args.name)
         elif args.command == "collection-add":
             result = add_to_collection(args.collection_id, args.wallpaper_path)
         elif args.command == "collection-remove":
@@ -454,12 +640,28 @@ def main() -> int:
         elif args.command == "playlist-delete":
             delete_playlist(args.playlist_id)
             result = {"deleted": args.playlist_id}
+        elif args.command == "playlist-rename":
+            result = rename_playlist(args.playlist_id, args.name)
+        elif args.command == "playlist-move":
+            result = move_playlist_item(args.playlist_id, args.source_index, args.target_index)
         elif args.command == "playlist-set":
             result = set_playlist_items(args.playlist_id, args.items)
         elif args.command == "schedule-set":
             result = configure_schedule(args.enabled, args.interval_hours, args.playlist_id)
         elif args.command == "schedule-show":
             result = load_library()["schedule"]
+        elif args.command == "schedule-pause":
+            result = set_schedule_paused(args.state == "on")
+        elif args.command == "quiet-hours":
+            if args.enabled and args.disabled:
+                raise ValueError("Choose either --enabled or --disabled")
+            result = set_quiet_hours(not args.disabled, args.start, args.end)
+        elif args.command == "missing":
+            result = find_missing_wallpapers()
+        elif args.command == "prune-missing":
+            result = prune_missing_wallpapers()
+        elif args.command == "favorite":
+            result = set_favorite(args.wallpaper_path, args.state == "on")
         elif args.command == "source-toggle":
             result = set_source_enabled(args.source_id, args.enabled == "on")
         elif args.command == "online-search":
