@@ -76,6 +76,7 @@ ShellRoot {
     WallpaperModule.WallpaperCenter {
         id: wallpaperCenter
         accentColor: root.accentColor
+        themeTokens: themeService.tokens
     }
 
     SettingsModule.Settings {
