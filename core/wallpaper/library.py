@@ -17,6 +17,7 @@ from ..paths import DATA_DIR
 LIBRARY_FILE = DATA_DIR / "wallpaper" / "library.json"
 WALLHAVEN_API = "https://wallhaven.cc/api/v1/search"
 WALLHAVEN_IMAGE_HOSTS = {"w.wallhaven.cc"}
+WALLHAVEN_THUMB_HOSTS = {"th.wallhaven.cc"}
 MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
 
 DEFAULT_DATA: dict[str, Any] = {
@@ -224,9 +225,11 @@ def configure_schedule(enabled: bool, interval_hours: int, playlist_id: str | No
     if isinstance(interval_hours, bool) or not isinstance(interval_hours, int) or not 1 <= interval_hours <= 168:
         raise ValueError("Schedule interval must be between 1 and 168 hours")
     data = load_library(path)
+    if enabled and playlist_id is None:
+        raise ValueError("Choose a playlist before enabling wallpaper rotation")
     if playlist_id is not None:
         playlist = _find_entry(data["playlists"], playlist_id)
-        if not playlist["items"]:
+        if enabled and not playlist["items"]:
             raise ValueError("Cannot schedule an empty playlist")
     schedule = data["schedule"]
     schedule["enabled"] = enabled
@@ -271,6 +274,8 @@ def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Wallpaper source returned HTTP {response.status}")
+        if urllib.parse.urlparse(response.geturl()).hostname != "wallhaven.cc":
+            raise ValueError("Wallpaper source redirected to an untrusted host")
         payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
     results = []
     for item in payload.get("data", []):
@@ -283,6 +288,9 @@ def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[
         host = urllib.parse.urlparse(image_url).hostname
         if host not in WALLHAVEN_IMAGE_HOSTS:
             continue
+        thumb_host = urllib.parse.urlparse(thumb).hostname if isinstance(thumb, str) else None
+        if thumb_host not in WALLHAVEN_THUMB_HOSTS:
+            thumb = ""
         results.append({
             "id": str(item.get("id", "")),
             "name": f"Wallhaven {item.get('id', '')}",
@@ -312,6 +320,8 @@ def download_wallhaven_image(image_url: str, destination: Path, timeout: int = 2
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Image download returned HTTP {response.status}")
+        if urllib.parse.urlparse(response.geturl()).hostname not in WALLHAVEN_IMAGE_HOSTS:
+            raise ValueError("Image download redirected to an untrusted host")
         content_type = response.headers.get_content_type()
         if not content_type.startswith("image/"):
             raise ValueError("Wallpaper source did not return an image")
@@ -330,3 +340,110 @@ def download_wallhaven_image(image_url: str, destination: Path, timeout: int = 2
         if os.path.exists(temporary):
             os.unlink(temporary)
     return target
+
+
+def delete_playlist(playlist_id: str, path: Path | None = None) -> None:
+    data = load_library(path)
+    data["playlists"] = [item for item in data["playlists"] if item["id"] != playlist_id]
+    if data["schedule"].get("playlistId") == playlist_id:
+        data["schedule"]["enabled"] = False
+        data["schedule"]["playlistId"] = None
+        data["schedule"]["nextRunAt"] = None
+    save_library(data, path)
+
+
+def set_source_enabled(source_id: str, enabled: bool, path: Path | None = None) -> dict[str, Any]:
+    if source_id != "wallhaven":
+        raise ValueError("Unknown wallpaper source")
+    if not isinstance(enabled, bool):
+        raise ValueError("Source enabled flag must be a boolean")
+    data = load_library(path)
+    data["sources"].setdefault("wallhaven", {"purity": "100"})
+    data["sources"]["wallhaven"]["enabled"] = enabled
+    data["sources"]["wallhaven"]["purity"] = "100"
+    save_library(data, path)
+    return data["sources"]["wallhaven"]
+
+
+def main() -> int:
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description="Yujruu Wallpaper Library")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("list")
+
+    collection_create = commands.add_parser("collection-create")
+    collection_create.add_argument("name")
+    collection_delete = commands.add_parser("collection-delete")
+    collection_delete.add_argument("collection_id")
+    collection_add = commands.add_parser("collection-add")
+    collection_add.add_argument("collection_id")
+    collection_add.add_argument("wallpaper_path")
+    collection_remove = commands.add_parser("collection-remove")
+    collection_remove.add_argument("collection_id")
+    collection_remove.add_argument("wallpaper_path")
+
+    playlist_create = commands.add_parser("playlist-create")
+    playlist_create.add_argument("name")
+    playlist_create.add_argument("items", nargs="*")
+    playlist_delete = commands.add_parser("playlist-delete")
+    playlist_delete.add_argument("playlist_id")
+    playlist_set = commands.add_parser("playlist-set")
+    playlist_set.add_argument("playlist_id")
+    playlist_set.add_argument("items", nargs="*")
+
+    schedule_set = commands.add_parser("schedule-set")
+    schedule_set.add_argument("--enabled", action="store_true")
+    schedule_set.add_argument("--interval-hours", type=int, default=24)
+    schedule_set.add_argument("--playlist-id")
+    commands.add_parser("schedule-show")
+
+    source_toggle = commands.add_parser("source-toggle")
+    source_toggle.add_argument("source_id", choices=("wallhaven",))
+    source_toggle.add_argument("enabled", choices=("on", "off"))
+
+    online_search = commands.add_parser("online-search")
+    online_search.add_argument("query")
+    online_search.add_argument("--page", type=int, default=1)
+
+    args = parser.parse_args()
+    try:
+        if args.command == "list":
+            result = load_library()
+        elif args.command == "collection-create":
+            result = create_collection(args.name)
+        elif args.command == "collection-delete":
+            delete_collection(args.collection_id)
+            result = {"deleted": args.collection_id}
+        elif args.command == "collection-add":
+            result = add_to_collection(args.collection_id, args.wallpaper_path)
+        elif args.command == "collection-remove":
+            result = remove_from_collection(args.collection_id, args.wallpaper_path)
+        elif args.command == "playlist-create":
+            result = create_playlist(args.name, args.items)
+        elif args.command == "playlist-delete":
+            delete_playlist(args.playlist_id)
+            result = {"deleted": args.playlist_id}
+        elif args.command == "playlist-set":
+            result = set_playlist_items(args.playlist_id, args.items)
+        elif args.command == "schedule-set":
+            result = configure_schedule(args.enabled, args.interval_hours, args.playlist_id)
+        elif args.command == "schedule-show":
+            result = load_library()["schedule"]
+        elif args.command == "source-toggle":
+            result = set_source_enabled(args.source_id, args.enabled == "on")
+        elif args.command == "online-search":
+            result = search_wallhaven(args.query, args.page)
+        else:
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    except (ValueError, OSError, RuntimeError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
