@@ -46,7 +46,8 @@ PanelWindow {
     property bool previewActive: false
     property bool libraryOpen: false
 
-    property color accentColor: "#e5b96b"
+    property color accentColor: root.themeTokens["accent.primary"] || "#e5b96b"
+    property color surfaceColor: root.themeTokens["surface.card"] || "#171B24"
 
     property int thumbnailWidth: 142
     property int thumbnailHeight: 88
@@ -551,10 +552,10 @@ PanelWindow {
 
             radius: 25
 
-            color: "#A8171B24"
+            color: Qt.rgba(root.surfaceColor.r, root.surfaceColor.g, root.surfaceColor.b, 0.68)
 
             border.width: 1
-            border.color: "#30FFFFFF"
+            border.color: Qt.rgba(Qt.color(root.themeTokens["border.default"] || "#FFFFFF").r, Qt.color(root.themeTokens["border.default"] || "#FFFFFF").g, Qt.color(root.themeTokens["border.default"] || "#FFFFFF").b, 0.20)
 
             z: 10
 
