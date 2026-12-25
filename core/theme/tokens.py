@@ -185,13 +185,17 @@ def refresh_from_appearance() -> dict[str, str]:
     settings = appearance.load()
     chromatic = settings.get("chromatic")
     accent = settings.get("accentColor")
-    if settings.get("themePreset") == "chromatic" and isinstance(chromatic, dict) and chromatic.get("enabled") and chromatic.get("accent"):
+    preset = settings.get("themePreset", "deep-dark")
+    chromatic_active = isinstance(chromatic, dict) and chromatic.get("enabled") is True
+    if preset == "chromatic" and chromatic_active and chromatic.get("accent"):
         accent = chromatic.get("accent")
+    elif preset == "chromatic" and not chromatic_active:
+        preset = "deep-dark"
     tokens = build_tokens(
-        preset=settings.get("themePreset", "deep-dark"),
+        preset=preset,
         accent=accent,
         is_light=settings.get("isLight", False),
-        chromatic=settings.get("chromatic"),
+        chromatic=chromatic if chromatic_active else None,
     )
     write_tokens(tokens)
     return tokens
