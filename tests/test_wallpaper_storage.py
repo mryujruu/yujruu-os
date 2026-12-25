@@ -29,6 +29,31 @@ class WallpaperStorageTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
             self.assertEqual(list(target.parent.glob("*.tmp")), [])
 
+    def test_load_preview_rejects_incomplete_rollback_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "preview.json"
+            target.write_text(
+                json.dumps({"active": True, "previewWallpaper": "/tmp/preview.png"}),
+                encoding="utf-8",
+            )
+            with mock.patch.object(wallpaper, "PREVIEW_FILE", target):
+                self.assertIsNone(wallpaper.load_preview())
+
+    def test_load_preview_rejects_invalid_rollback_types(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "preview.json"
+            target.write_text(
+                json.dumps({
+                    "active": True,
+                    "previewWallpaper": "/tmp/preview.png",
+                    "previousState": [],
+                    "previousAppearance": {},
+                }),
+                encoding="utf-8",
+            )
+            with mock.patch.object(wallpaper, "PREVIEW_FILE", target):
+                self.assertIsNone(wallpaper.load_preview())
+
     def test_invalid_json_value_preserves_existing_state(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "state.json"
