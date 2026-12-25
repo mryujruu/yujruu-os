@@ -958,6 +958,7 @@ PanelWindow {
 
     WallpaperLibraryPanel {
         anchors.fill: parent
+        themeTokens: root.themeTokens
         z: 200
         visible: root.libraryOpen
         selectedWallpaper: root.selectedPath()
