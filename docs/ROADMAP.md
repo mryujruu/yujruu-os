@@ -147,7 +147,7 @@ IPC implementation details remain an explicit engineering decision until the com
 - [x] Multi-window support.
 - [x] Window preview functionality.
 - [x] Power menu.
-- [ ] Horizontal bottom Dock layout.
+- [x] Horizontal bottom Dock layout (reusable per-screen component restored; runtime validation pending).
 - [ ] Smooth icon hover animations.
 - [ ] Improve window preview animations.
 - [ ] Improve multi-window interactions.
@@ -169,7 +169,7 @@ IPC implementation details remain an explicit engineering decision until the com
 
 The new search-first Yujruu design is the default.
 
-## 3.3 Dynamic Island
+## 3.2.1 Unified Shell Integration\n\n- [x] Compose the desktop surfaces through one ShellRoot entry point.\n- [x] Share one Hyprland window-scanning service across per-screen Dock instances.\n- [~] QML loading, focus, and multi-monitor behavior still require target-session validation.\n\n## 3.3 Dynamic Island
 
 - [x] Expandable QML component with MPRIS discovery, metadata, playback controls, and animations.
 - [x] Added to the unified top-level ShellRoot and shared top bar.
