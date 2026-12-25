@@ -396,12 +396,11 @@ def cache_key(image_path):
 
 
 def create_thumbnail(image_path):
-    CACHE_DIR.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
     try:
+        CACHE_DIR.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
         key = cache_key(image_path)
         output = CACHE_DIR / f"{key}.jpg"
         if output.exists():
