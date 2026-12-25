@@ -39,6 +39,7 @@ DEFAULT_DATA: dict[str, Any] = {
         "quietHours": {"enabled": False, "start": "22:00", "end": "08:00"},
     },
     "favorites": [],
+    "transition": {"type": "fade", "durationSeconds": 2},
     "sources": {
         "wallhaven": {
             "enabled": False,
@@ -83,6 +84,7 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
     defaults = _copy_default()
     data["schedule"] = {**defaults["schedule"], **data["schedule"]}
     data["sources"] = {**defaults["sources"], **data["sources"]}
+    data["transition"] = {**defaults["transition"], **data.get("transition", {})}
     data.setdefault("favorites", [])
     if not isinstance(data["favorites"], list) or any(not isinstance(item, str) or not item.strip() for item in data["favorites"]):
         raise ValueError("Wallpaper favorites must be an array of non-empty paths")
@@ -142,6 +144,13 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
         scheduled_playlist = next((item for item in data["playlists"] if item["id"] == playlist_id), None)
         if scheduled_playlist is None or not scheduled_playlist["items"]:
             raise ValueError("An enabled schedule must reference a non-empty existing playlist")
+
+    transition = data["transition"]
+    if transition.get("type") not in {"fade", "left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "outer", "any", "random"}:
+        raise ValueError("Wallpaper transition type is unsupported")
+    duration = transition.get("durationSeconds")
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not 0 <= duration <= 10:
+        raise ValueError("Wallpaper transition duration must be between 0 and 10 seconds")
 
     wallhaven = data["sources"].get("wallhaven")
     if wallhaven is not None:
@@ -539,6 +548,18 @@ def delete_playlist(playlist_id: str, path: Path | None = None) -> None:
     save_library(data, path)
 
 
+def set_transition(transition_type: str, duration_seconds: float, path: Path | None = None) -> dict[str, Any]:
+    allowed = {"fade", "left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "outer", "any", "random"}
+    if transition_type not in allowed:
+        raise ValueError("Wallpaper transition type is unsupported")
+    if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, (int, float)) or not 0 <= duration_seconds <= 10:
+        raise ValueError("Wallpaper transition duration must be between 0 and 10 seconds")
+    data = load_library(path)
+    data["transition"] = {"type": transition_type, "durationSeconds": float(duration_seconds)}
+    save_library(data, path)
+    return data["transition"]
+
+
 def set_source_enabled(source_id: str, enabled: bool, path: Path | None = None) -> dict[str, Any]:
     if source_id != "wallhaven":
         raise ValueError("Unknown wallpaper source")
@@ -596,6 +617,10 @@ def main() -> int:
     schedule_set.add_argument("--interval-hours", type=int, default=24)
     schedule_set.add_argument("--playlist-id")
     commands.add_parser("schedule-show")
+    transition_set = commands.add_parser("transition-set")
+    transition_set.add_argument("--type", default="fade")
+    transition_set.add_argument("--duration", type=float, default=2)
+    commands.add_parser("transition-show")
     schedule_pause = commands.add_parser("schedule-pause")
     schedule_pause.add_argument("state", choices=("on", "off"))
     quiet_hours = commands.add_parser("quiet-hours")
@@ -650,6 +675,10 @@ def main() -> int:
             result = configure_schedule(args.enabled, args.interval_hours, args.playlist_id)
         elif args.command == "schedule-show":
             result = load_library()["schedule"]
+        elif args.command == "transition-set":
+            result = set_transition(args.type, args.duration)
+        elif args.command == "transition-show":
+            result = load_library()["transition"]
         elif args.command == "schedule-pause":
             result = set_schedule_paused(args.state == "on")
         elif args.command == "quiet-hours":
