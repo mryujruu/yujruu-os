@@ -272,7 +272,7 @@ def find_wallpapers():
                     ]
                 for filename in filenames:
                     file = current / filename
-                    if file.is_file() and file.suffix.lower() in SUPPORTED:
+                    if not file.is_symlink() and file.is_file() and file.suffix.lower() in SUPPORTED:
                         resolved = file.resolve()
                         found[str(resolved)] = resolved
                         if len(found) >= MAX_DISCOVERY_FILES:
@@ -401,14 +401,12 @@ def create_thumbnail(image_path):
         exist_ok=True,
     )
 
-    key = cache_key(image_path)
-
-    output = CACHE_DIR / f"{key}.jpg"
-
-    if output.exists():
-        return output
-
     try:
+        key = cache_key(image_path)
+        output = CACHE_DIR / f"{key}.jpg"
+        if output.exists():
+            return output
+
         with Image.open(image_path) as source:
             source.seek(0)
 
@@ -445,32 +443,35 @@ def create_thumbnail(image_path):
 def _prune_thumbnail_cache(manifest):
     cache_root = CACHE_DIR.resolve()
     referenced = {}
+    total = 0
     for item in manifest:
         try:
             candidate = Path(item.get("thumbnail", "")).resolve()
             if candidate.is_relative_to(cache_root) and candidate.is_file():
-                referenced[candidate] = item
+                info = candidate.stat()
+                referenced[candidate] = (item, info)
+                total += info.st_size
         except (OSError, ValueError):
+            item["thumbnail"] = item.get("path", "")
             continue
 
-    total = sum(path.stat().st_size for path in referenced)
-    for cached in sorted(referenced, key=lambda path: path.stat().st_mtime):
+    for cached in sorted(referenced, key=lambda path: referenced[path][1].st_mtime):
         if total <= MAX_THUMBNAIL_CACHE_BYTES:
             break
         try:
             size = cached.stat().st_size
             cached.unlink()
             total -= size
-            referenced[cached]["thumbnail"] = referenced[cached]["path"]
+            referenced[cached][0]["thumbnail"] = referenced[cached][0]["path"]
         except OSError:
             continue
 
     for orphan in cache_root.glob("*.jpg") if cache_root.exists() else ():
-        if orphan.resolve() not in referenced:
-            try:
+        try:
+            if orphan.resolve() not in referenced:
                 orphan.unlink()
-            except OSError:
-                pass
+        except OSError:
+            continue
     return manifest
 
 
