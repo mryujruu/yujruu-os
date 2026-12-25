@@ -644,7 +644,7 @@ The design responsibilities are divided between project subsystems.
 | Hardware Center | Hardware information and diagnostics |
 | Notification System | Notifications and history |
 | System Monitor | Resource information |
-| Environment Profiles | Workflow-related system configurations |
+| Full Experience Switch | Unified, reversible feature-mode behavior |
 
 A subsystem should not independently redefine shared visual rules.
 
