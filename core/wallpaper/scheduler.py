@@ -10,10 +10,9 @@ from pathlib import Path
 try:
     from . import library, wallpaper
 except ImportError:
-    CORE_DIR = Path(__file__).resolve().parents[1]
-    sys.path.insert(0, str(CORE_DIR))
-    import wallpaper_library as library
-    import wallpaper as wallpaper
+    PROJECT_ROOT = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(PROJECT_ROOT))
+    from core.wallpaper import library, wallpaper
 
 
 def run_once() -> dict[str, object]:
