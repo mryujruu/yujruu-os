@@ -54,6 +54,57 @@ class WallpaperStorageTests(unittest.TestCase):
             with mock.patch.object(wallpaper, "PREVIEW_FILE", target):
                 self.assertIsNone(wallpaper.load_preview())
 
+    def test_awww_uses_saved_transition_preferences(self):
+        from core.wallpaper import library
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "wallpaper.png"
+            image.write_bytes(b"image")
+            with (
+                mock.patch.object(library, "load_library", return_value={"transition": {"type": "wipe", "durationSeconds": 3.5}}),
+                mock.patch.object(wallpaper.subprocess, "run", return_value=types.SimpleNamespace(returncode=0, stderr="")) as run,
+            ):
+                wallpaper.run_awww(image)
+            command = run.call_args.args[0]
+            self.assertIn("wipe", command)
+            self.assertIn("3.5", command)
+
+    def test_recursive_discovery_is_bounded_to_configured_depth(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "root.png").write_bytes(b"x")
+            nested = root / "one" / "two" / "three"
+            nested.mkdir(parents=True)
+            (nested / "nested.png").write_bytes(b"x")
+            too_deep = nested / "four"
+            too_deep.mkdir()
+            (too_deep / "hidden.png").write_bytes(b"x")
+            with mock.patch.object(wallpaper, "wallpaper_directories", return_value=[root]):
+                found = wallpaper.find_wallpapers()
+            names = {item.name for item in found}
+            self.assertIn("root.png", names)
+            self.assertIn("nested.png", names)
+            self.assertNotIn("hidden.png", names)
+
+    def test_thumbnail_cache_pruning_falls_back_to_original_image(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory) / "cache"
+            cache.mkdir()
+            old = cache / "old.jpg"
+            new = cache / "new.jpg"
+            old.write_bytes(b"123456")
+            new.write_bytes(b"123456")
+            manifest = [
+                {"path": "/wallpapers/old.png", "thumbnail": str(old)},
+                {"path": "/wallpapers/new.png", "thumbnail": str(new)},
+            ]
+            with (
+                mock.patch.object(wallpaper, "CACHE_DIR", cache),
+                mock.patch.object(wallpaper, "MAX_THUMBNAIL_CACHE_BYTES", 7),
+            ):
+                result = wallpaper._prune_thumbnail_cache(manifest)
+            self.assertEqual(result[0]["thumbnail"], "/wallpapers/old.png")
+            self.assertTrue(Path(result[1]["thumbnail"]).is_file())
+
     def test_invalid_json_value_preserves_existing_state(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "state.json"
