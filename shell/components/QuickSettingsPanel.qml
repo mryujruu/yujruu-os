@@ -2,11 +2,14 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Controls
 
 PanelWindow {
     id: root
 
     property var notificationService
+    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    screen: targetScreen
     property string integrationPath: decodeURIComponent(Qt.resolvedUrl("../../core/integrations/desktop.py").toString().replace("file://", ""))
     property var systemState: ({ integrations: {} })
     property string statusText: "Loading quick settings…"
