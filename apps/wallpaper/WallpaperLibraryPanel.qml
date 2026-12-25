@@ -19,6 +19,8 @@ Item {
     property string onlineQuery: ""
     property string selectedPlaylistId: ""
     property int intervalHours: 24
+    property string transitionType: "fade"
+    property int transitionDuration: 2
     property string statusText: "Loading wallpaper library…"
     property string pendingAction: ""
 
@@ -93,6 +95,8 @@ Item {
                 try {
                     root.libraryData = JSON.parse(text)
                     root.intervalHours = root.libraryData.schedule.intervalHours || 24
+                    root.transitionType = root.libraryData.transition.type || "fade"
+                    root.transitionDuration = Math.round(root.libraryData.transition.durationSeconds || 2)
                     if (!root.selectedPlaylistId && root.libraryData.playlists.length)
                         root.selectedPlaylistId = root.libraryData.playlists[0].id
                     root.statusText = "Wallpaper library ready"
@@ -523,7 +527,41 @@ Item {
                             Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: "#77727D"; font.pixelSize: 10 }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: (root.libraryData.schedule.quietHours || {}).end || "08:00"; color: "#DDD5E0"; font.pixelSize: 10 }
                         }
-                        Text { text: "Quiet hours can be edited in the library configuration; the active window uses local system time."; color: "#77727D"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                        Text { text: "Quiet hours use local system time."; color: "#77727D"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                        Rectangle { width: parent.width; height: 1; color: "#302C36" }
+                        Text { text: "WALLPAPER TRANSITION"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
+                        Row {
+                            spacing: 7
+                            Repeater {
+                                model: ["fade", "wipe", "grow", "left", "right"]
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    width: 58; height: 32; radius: 8
+                                    color: root.transitionType === modelData ? "#AC8FAB" : "#24212A"
+                                    Text { anchors.centerIn: parent; text: modelData.toUpperCase(); color: root.transitionType === modelData ? "#17141A" : "#DDD5E0"; font.pixelSize: 7; font.bold: true }
+                                    MouseArea { anchors.fill: parent; onClicked: root.transitionType = modelData }
+                                }
+                            }
+                        }
+                        Row {
+                            spacing: 7
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "Duration"; color: "#A1A1AA"; font.pixelSize: 9 }
+                            Repeater {
+                                model: [0, 1, 2, 3, 5]
+                                delegate: Rectangle {
+                                    required property int modelData
+                                    width: 34; height: 30; radius: 7
+                                    color: root.transitionDuration === modelData ? "#AC8FAB" : "#24212A"
+                                    Text { anchors.centerIn: parent; text: modelData + "s"; color: root.transitionDuration === modelData ? "#17141A" : "#DDD5E0"; font.pixelSize: 8 }
+                                    MouseArea { anchors.fill: parent; onClicked: root.transitionDuration = modelData }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 145; height: 36; radius: 9; color: "#29232D"
+                            Text { anchors.centerIn: parent; text: "SAVE TRANSITION"; color: "#E8E4EA"; font.pixelSize: 8; font.bold: true }
+                            MouseArea { anchors.fill: parent; onClicked: root.runCommand(["transition-set", "--type", root.transitionType, "--duration", String(root.transitionDuration)], "transition-set") }
+                        }
                     }
 
                     // FAVORITES
