@@ -892,13 +892,30 @@ Item {
                                                 spacing: 4
                                                 Text { text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 10; font.bold: true }
                                                 Text { text: modelData.resolution + " · Wallhaven"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9 }
+                                                Text {
+                                                    text: "VIEW SOURCE & ATTRIBUTION"
+                                                    color: root.themeTokens["accent.primary"] || "#AC8FAB"
+                                                    font.pixelSize: 7
+                                                    font.bold: true
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: Qt.openUrlExternally(modelData.attributionUrl)
+                                                    }
+                                                }
                                             }
                                             Rectangle {
                                                 width: 86; height: 32; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: root.themeTokens["accent.subtle"] || "#29232D"
                                                 Text { anchors.centerIn: parent; text: "IMPORT"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
-                                                MouseArea { anchors.fill: parent; onClicked: root.runCommand(["online-import", modelData.url], "online-import") }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    onClicked: root.runCommand([
+                                                        "online-import", modelData.url,
+                                                        "--attribution-url", modelData.attributionUrl,
+                                                        "--wallhaven-id", modelData.id
+                                                    ], "online-import")
+                                                }
                                             }
                                         }
                                     }
