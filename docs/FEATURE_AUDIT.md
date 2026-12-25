@@ -21,10 +21,11 @@ The Phase 2 implementation branch now contains:
 - Bounded recursive wallpaper discovery and a bounded thumbnail cache.
 - Opt-in SFW Wallhaven search/import with source attribution metadata and non-overwriting destination selection.
 - Chromatic follow-mode preference, with palette extraction skipped unless both Chromatic and follow mode are enabled.
+- Manual semantic palette editor and confirmed restore-default appearance workflow.
 - Built-in and custom theme preset lifecycle, including save, apply, rename, delete, import, and export.
 - A shared semantic token service wired through the integrated QML desktop surfaces.
 
-**Remaining Phase 2 gate:** tests only after the implementation review is accepted. The required test pass includes Python unit/CLI coverage, QML syntax/import checks, Quickshell runtime behavior, preview rollback, scheduling/quiet-hours, online-source safety, and live theme propagation. None of those tests are claimed as passed here.
+**Remaining Phase 2 gate:** deferred verification only. Source review and implementation updates are complete on this branch; the required test pass includes Python unit/CLI coverage, QML syntax/import checks, Quickshell runtime behavior, preview rollback, scheduling/quiet-hours, online-source safety, accessibility/contrast review, and live theme propagation. None of those tests are claimed as passed here.
 
 ## 1. Desktop shell, panels, and navigation
 
@@ -50,9 +51,9 @@ The Phase 2 implementation branch now contains:
 | Shared appearance configuration | `core/appearance.py` and the XDG appearance configuration path exist. | Implemented foundation | Keep one authoritative configuration and preserve extension keys. Atomic/private writes and validation are included in the audit hardening branch. |
 | Manual accent, light/dark, transparency, blur | Settings exposes these controls. | Partial | Preserve; add validation feedback, preview/apply/cancel where appropriate, and consistent application. |
 | Wallpaper color extraction | `core/wallpaper/chromatic.py` extracts a palette; wallpaper preview/apply calls it. | Implemented foundation | Extend the existing Chromatic engine rather than adding another color engine. |
-| Theme presets | `core/theme/tokens.py` defines Deep Dark, Midnight, Paper, and Chromatic token generation; `core/theme/presets.py` adds private custom preset storage and import/export. Settings exposes save/apply/rename/delete/import/export. | Implemented source / Verify | Validate contrast, persistence, file-dialog behavior, and custom-theme lifecycle in the deferred test pass. |
+| Theme presets | `core/theme/tokens.py` defines Deep Dark, Midnight, Paper, and Chromatic token generation; `core/theme/presets.py` adds private custom preset storage and import/export. Settings exposes semantic color editing, save/apply/rename/delete/import/export, and a confirmed restore-default action. | Implemented source / Verify | Validate contrast, persistence, file-dialog behavior, and custom-theme lifecycle in the deferred test pass. |
 | Palette roles | `core/theme/tokens.py` generates semantic surface, text, accent, border, and status tokens with contrast checks; `shell/services/ThemeService.qml` distributes the live token map. | Implemented source / Verify | ShellRoot passes tokens to Launcher, custom collections, Dock, Dynamic Island, Edge Panel, notifications, Quick Settings, Workspace Overview, widgets, Smart Layouts, Settings, and Wallpaper Center/library. Verify contrast and visual consistency at runtime. |
-| System-wide theme application | The unified shell owns one ThemeService; all integrated QML surfaces receive the same semantic token map. `core/appearance.py` refreshes the private token file on appearance load/save. | Implemented source / Verify | Validate live file watching and token propagation across all surfaces. GTK and unrelated Linux applications remain outside this QML integration. |
+| System-wide theme application | The unified shell owns one ThemeService; all integrated QML surfaces receive the same semantic token map. The token service initializes from saved appearance on shell startup. `core/appearance.py` refreshes the private token file on appearance load/save. | Implemented source / Verify | Validate live file watching and token propagation across all surfaces. GTK and unrelated Linux applications remain outside this QML integration. |
 | Wallpaper-driven theme | Palette extraction is already connected to wallpaper preview/apply. | Partial | Make automatic-follow behavior explicit and separately configurable from wallpaper changes. |
 | Independent visual identity | The hardening branch contains the corrected independent design statement. | Implemented in that branch | Preserve the independent Yujruu identity and avoid external-shell dependencies or visual references. |
 
