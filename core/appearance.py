@@ -98,7 +98,7 @@ def write_config(settings):
         with os.fdopen(file_descriptor, "w", encoding="utf-8") as stream:
             os.fchmod(stream.fileno(), 0o600)
             json.dump(settings, stream, indent=4)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
 
