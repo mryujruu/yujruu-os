@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 CONFIG = Path(__file__).resolve().with_name("app_categories.json")
+PLANETS = Path(__file__).resolve().with_name("planets.json")
 
 
 def read_assignments() -> dict[str, str]:
