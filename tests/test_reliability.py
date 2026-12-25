@@ -45,6 +45,20 @@ class ReliabilityTests(unittest.TestCase):
         self.assertIn("[REDACTED]", result)
         self.assertIn("~/private", result)
 
+    def test_collected_diagnostics_redact_home_paths_and_secrets(self):
+        with (
+            mock.patch.object(reliability.shutil, "which", return_value="/usr/bin/probe"),
+            mock.patch.object(reliability.Path, "home", return_value=reliability.Path("/home/tester")),
+            mock.patch.object(reliability, "_run", return_value=(0, "/home/tester/private password=secret", "")),
+        ):
+            result = reliability.collect_diagnostics()
+
+        for probe in result["probes"].values():
+            self.assertNotIn("/home/tester", probe["output"])
+            self.assertNotIn("secret", probe["output"])
+            self.assertIn("~/private", probe["output"])
+            self.assertIn("[REDACTED]", probe["output"])
+
     def test_diagnostics_skip_missing_commands(self):
         with mock.patch.object(reliability.shutil, "which", return_value=None):
             result = reliability.collect_diagnostics()
