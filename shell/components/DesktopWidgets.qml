@@ -8,6 +8,8 @@ PanelWindow {
     id: root
 
     visible: false
+    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    screen: targetScreen
     color: "transparent"
     focusable: true
     exclusiveZone: 0
