@@ -29,7 +29,8 @@ class WallpaperChromaticTests(unittest.TestCase):
         ):
             result = engine.update_chromatic_palette("/tmp/wallpaper.png")
 
-        self.assertEqual(result, self.palette)
+        self.assertIsNone(result)
+        engine.extract_palette.assert_not_called()
         save.assert_not_called()
 
     def test_wallpaper_change_respects_disabled_auto_extract_preference(self):
@@ -44,7 +45,8 @@ class WallpaperChromaticTests(unittest.TestCase):
             mock.patch.object(engine.appearance, "save") as save,
         ):
             result = engine.update_chromatic_palette("/tmp/wallpaper.png")
-        self.assertEqual(result, self.palette)
+        self.assertIsNone(result)
+        engine.extract_palette.assert_not_called()
         save.assert_not_called()
 
     def test_wallpaper_change_updates_palette_when_chromatic_is_enabled(self):
