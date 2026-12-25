@@ -3,6 +3,10 @@
 
 > An independent, intelligent, lightweight Arch-based operating system with a unified desktop experience and reversible system modes.
 
+## Implementation status
+
+Use `[x]` only for functionality present in source, `[~]` for a partial implementation or placeholder, and `[ ]` for work not yet implemented. Source presence does not imply runtime validation. The detailed repository comparison is maintained in [Feature Audit](FEATURE_AUDIT.md). Re-check this audit whenever implementation changes.
+
 ## 1. Project Vision
 
 Yujruu OS is an Arch Linux-based operating system built around
@@ -152,31 +156,29 @@ IPC implementation details remain an explicit engineering decision until the com
 
 ## 3.2 App Launcher
 
-- [ ] Complete current Launcher implementation.
-- [ ] Search-focused interface.
-- [ ] Installed application search.
-- [ ] System Actions search.
-- [ ] Keyboard navigation.
-- [ ] Application icon integration.
-- [ ] Display each application's icon beside its name in Launcher search results.
-- [ ] Fast application launching.
-- [ ] Search result ranking.
-- [ ] Circular Launcher as an optional presentation mode.
+- [x] Existing QML Launcher and application-discovery backend.
+- [x] Planet/category organization and custom collections backend.
+- [~] Search and navigation experience (requires completion and runtime verification).
+- [ ] Installed application search quality and result ranking.
+- [ ] System Actions and Settings-destination search.
+- [ ] Full keyboard navigation and accessibility audit.
+- [ ] Reliable application icon resolution for every search result.
 - [ ] Launcher customization settings.
+- [ ] Circular Launcher as an optional presentation mode.
 
 The search-focused Launcher remains the default experience.
 Circular Launcher is optional.
 
 ## 3.3 Dynamic Island
 
-- [ ] Responsive centered top interface.
-- [ ] Notification integration.
-- [ ] Media information.
-- [ ] Optional quick controls.
-- [ ] Expandable interface.
-- [ ] Auto-dismiss behavior.
-- [ ] User-controlled visibility.
-- [ ] Smooth animations.
+- [x] Standalone expandable QML component.
+- [x] Basic MPRIS player discovery, metadata, and playback controls.
+- [x] Animated compact/expanded presentation.
+- [ ] Integrate into the real top-level Quickshell session.
+- [ ] Notification and temporary system-event integration.
+- [ ] Optional quick controls and status indicators.
+- [ ] Auto-dismiss and user-controlled visibility.
+- [ ] Shared design tokens and accessibility.
 
 ## 3.4 Quick Settings Panel
 
@@ -259,17 +261,13 @@ with the Chromatic Engine.
 
 ## 4.1 Wallpaper Browser
 
-- [ ] Full-screen wallpaper picker.
-- [ ] Cinematic wallpaper preview.
-- [ ] Horizontal carousel interface.
-- [ ] Smooth navigation between wallpapers.
-- [ ] Local wallpaper library.
-- [ ] Online wallpaper sources.
-- [ ] Wallpaper search.
-- [ ] Wallpaper metadata.
-- [ ] Wallpaper Collections.
-- [ ] Collection management.
-- [ ] xLonely source integration.
+- [x] Full-screen wallpaper picker and cinematic preview.
+- [x] Horizontal carousel and animated local navigation.
+- [x] Local wallpaper discovery and thumbnail cache.
+- [ ] Wallpaper search and useful metadata.
+- [ ] Wallpaper Collections and collection management.
+- [ ] Online wallpaper source adapters with attribution and license metadata.
+- [ ] Verify xLonely provider availability, API, and licensing before integration.
 
 ## 4.2 Wallpaper Collections
 
@@ -305,14 +303,14 @@ improved rather than replaced without a technical reason.
 
 ## 4.5 Wallpaper Selection Behavior
 
-- [ ] Live preview.
-- [ ] Enter or click to confirm.
-- [ ] Escape to cancel.
-- [ ] Restore previous wallpaper when canceled.
-- [ ] Restore previous extracted colors when canceled.
-- [ ] Restore the complete previous appearance state, including accent, palette, and appearance configuration.
-- [ ] Ensure temporary previews are not persisted before confirmation.
-- [ ] Test both successful confirmation and cancellation.
+- [x] Live preview through the existing wallpaper backend.
+- [x] Enter or click to confirm.
+- [x] Escape to cancel.
+- [x] Backend records the previous wallpaper and appearance before preview changes.
+- [x] Cancel path restores the previous wallpaper, appearance configuration, and wallpaper state when successful.
+- [x] Temporary preview metadata is kept separate from committed wallpaper state.
+- [ ] Integration tests for success, cancel, missing prior wallpaper, interrupted preview, and rollback failures.
+- [ ] Keep the UI open and recoverable if rollback fails (current QML exits after a failed cancel attempt).
 
 ---
 
@@ -326,10 +324,12 @@ Centralized appearance and color management.
 - [x] Accent color configuration.
 - [x] Transparency configuration.
 - [x] Blur configuration.
-- [ ] Automatic wallpaper color extraction.
-- [ ] Automatic desktop accent generation.
-- [ ] Manual palette editing.
-- [ ] Consistent colors across applications.
+- [x] Chromatic palette extraction from wallpaper images.
+- [x] Wallpaper preview/apply calls the existing Chromatic extractor.
+- [~] Persisted dynamic palette is consumed by some components, but not yet the complete desktop.
+- [ ] Automatic-follow preference separate from wallpaper selection.
+- [ ] Manual semantic palette editing and contrast validation.
+- [ ] Consistent design-token application across all shell components and apps.
 
 ## 5.2 Theme Presets
 
@@ -489,17 +489,17 @@ Centralized system configuration.
 
 Pages:
 
-- [x] Appearance.
-- [x] Display.
-- [x] Sound.
-- [x] Network.
-- [x] Bluetooth.
-- [x] Keyboard & Mouse.
-- [x] Power & Battery.
-- [x] Hardware.
-- [x] Gaming.
-- [x] System.
-- [x] About.
+- [~] Appearance (accent, light/dark, transparency, blur; theme presets remain planned).
+- [ ] Display (current page is a placeholder).
+- [ ] Sound (no functional PipeWire/WirePlumber page found).
+- [ ] Network (no functional NetworkManager page found).
+- [ ] Bluetooth (no functional BlueZ page found).
+- [ ] Keyboard & Mouse.
+- [~] Power & Battery (basic power-profile selector only).
+- [ ] Hardware.
+- [ ] Gaming.
+- [~] System (service listing/control exists; full system settings remain planned).
+- [ ] About.
 - [ ] Dock settings.
 - [ ] Launcher settings.
 - [ ] Desktop Widgets settings.
