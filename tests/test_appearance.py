@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from core import appearance
+from core.theme import tokens as theme_tokens
 
 
 class AppearanceValidationTests(unittest.TestCase):
@@ -24,6 +25,10 @@ class AppearanceValidationTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     appearance.validate({"accentColor": value})
+
+    def test_rejects_unknown_theme_preset(self):
+        with self.assertRaises(ValueError):
+            appearance.validate({"themePreset": "not-a-theme"})
 
     def test_light_mode_must_be_boolean(self):
         for value in (0, 1, "false", None):
@@ -73,6 +78,7 @@ class AppearanceValidationTests(unittest.TestCase):
 
             with (
                 mock.patch.object(appearance, "APPEARANCE_CONFIG", config),
+                mock.patch.object(theme_tokens, "TOKEN_FILE", Path(directory) / "theme-tokens.json"),
                 mock.patch.object(
                     appearance,
                     "ensure_user_directories",
