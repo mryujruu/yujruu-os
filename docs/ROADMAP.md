@@ -520,7 +520,8 @@ Shared services and system management.
 
 ## 11.1 Core Daemon
 
-- [ ] Rust-based core daemon.
+- [ ] Python-based Core Daemon with documented interfaces and explicit permission boundaries.
+- [ ] Evaluate Rust only for measured performance, safety, or concurrency bottlenecks.
 - [ ] IPC communication.
 - [ ] D-Bus integration.
 - [ ] Configuration management.
@@ -601,7 +602,7 @@ The system keeps one coherent desktop and switches feature behavior through expl
 ## Yujruu Command Center
 
 - [ ] Central system control interface.
-- [ ] Environment profile management.
+- [ ] Full Experience Switch mode management.
 - [ ] System status.
 - [ ] Diagnostics access.
 - [ ] Recovery access.
@@ -734,7 +735,7 @@ where technically possible.
 - [ ] Update reliability.
 - [ ] Recovery testing.
 - [ ] Verify actual restore operations, not only backup creation.
-- [ ] Environment Profile rollback after failed transitions.
+- [ ] Mode-transition rollback after failed operations.
 - [ ] Wallpaper preview state restoration.
 - [ ] Shared System Monitor data source consistency.
 - [ ] Core Daemon permission and failure handling.
@@ -799,8 +800,9 @@ where technically possible.
 
 - Define IPC requirements and evaluate implementation options.
 - Select and document one consistent IPC approach.
-- Rust Core.
+- Python Core Services and documented interfaces.
 - Core Daemon.
+- Rust evaluation only if justified by profiling.
 - Configuration Manager and Event Management.
 - Environment Engine with rollback behavior.
 - Service Manager.
