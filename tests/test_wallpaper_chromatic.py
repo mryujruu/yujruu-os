@@ -32,6 +32,21 @@ class WallpaperChromaticTests(unittest.TestCase):
         self.assertEqual(result, self.palette)
         save.assert_not_called()
 
+    def test_wallpaper_change_respects_disabled_auto_extract_preference(self):
+        current = {
+            "themePreset": "chromatic",
+            "accentColor": "#AC8FAB",
+            "chromatic": {"enabled": True, "autoExtract": False},
+        }
+        with (
+            mock.patch.object(engine, "extract_palette", return_value=self.palette),
+            mock.patch.object(engine.appearance, "load", return_value=current),
+            mock.patch.object(engine.appearance, "save") as save,
+        ):
+            result = engine.update_chromatic_palette("/tmp/wallpaper.png")
+        self.assertEqual(result, self.palette)
+        save.assert_not_called()
+
     def test_wallpaper_change_updates_palette_when_chromatic_is_enabled(self):
         current = {
             "themePreset": "chromatic",
