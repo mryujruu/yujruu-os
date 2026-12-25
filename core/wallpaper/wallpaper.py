@@ -90,6 +90,9 @@ SUPPORTED = {
 }
 
 THUMB_SIZE = (640, 420)
+MAX_THUMBNAIL_CACHE_BYTES = 256 * 1024 * 1024
+MAX_DISCOVERY_DEPTH = 3
+MAX_DISCOVERY_FILES = 6000
 
 
 DEFAULT_STATE = {
@@ -254,25 +257,34 @@ def find_wallpapers():
     found = {}
 
     for folder in wallpaper_directories():
-        if not folder.exists():
+        if not folder.is_dir():
             continue
-
         try:
-            for file in folder.iterdir():
-                if (
-                    file.is_file()
-                    and file.suffix.lower() in SUPPORTED
-                ):
-                    resolved = file.resolve()
-                    found[str(resolved)] = resolved
-
+            for current_root, directories, filenames in os.walk(folder, topdown=True, followlinks=False):
+                current = Path(current_root)
+                depth = len(current.relative_to(folder).parts)
+                if depth >= MAX_DISCOVERY_DEPTH:
+                    directories[:] = []
+                else:
+                    directories[:] = [
+                        name for name in directories
+                        if not (current / name).is_symlink()
+                    ]
+                for filename in filenames:
+                    file = current / filename
+                    if file.is_file() and file.suffix.lower() in SUPPORTED:
+                        resolved = file.resolve()
+                        found[str(resolved)] = resolved
+                        if len(found) >= MAX_DISCOVERY_FILES:
+                            break
+                if len(found) >= MAX_DISCOVERY_FILES:
+                    break
         except OSError:
             continue
+        if len(found) >= MAX_DISCOVERY_FILES:
+            break
 
-    return sorted(
-        found.values(),
-        key=lambda item: item.name.lower(),
-    )
+    return sorted(found.values(), key=lambda item: item.name.casefold())
 
 
 # --------------------------------------------------
@@ -433,33 +445,55 @@ def create_thumbnail(image_path):
         return None
 
 
+def _prune_thumbnail_cache(manifest):
+    cache_root = CACHE_DIR.resolve()
+    referenced = {}
+    for item in manifest:
+        try:
+            candidate = Path(item.get("thumbnail", "")).resolve()
+            if candidate.is_relative_to(cache_root) and candidate.is_file():
+                referenced[candidate] = item
+        except (OSError, ValueError):
+            continue
+
+    total = sum(path.stat().st_size for path in referenced)
+    for cached in sorted(referenced, key=lambda path: path.stat().st_mtime):
+        if total <= MAX_THUMBNAIL_CACHE_BYTES:
+            break
+        try:
+            size = cached.stat().st_size
+            cached.unlink()
+            total -= size
+            referenced[cached]["thumbnail"] = referenced[cached]["path"]
+        except OSError:
+            continue
+
+    for orphan in cache_root.glob("*.jpg") if cache_root.exists() else ():
+        if orphan.resolve() not in referenced:
+            try:
+                orphan.unlink()
+            except OSError:
+                pass
+    return manifest
+
+
 def generate_cache():
     wallpapers = find_wallpapers()
 
     manifest = []
 
-    for index, image in enumerate(
-        wallpapers,
-        1,
-    ):
+    for index, image in enumerate(wallpapers, 1):
         thumbnail = create_thumbnail(image)
-
         manifest.append({
             "index": index,
             "path": str(image),
-            "thumbnail": (
-                str(thumbnail)
-                if thumbnail
-                else str(image)
-            ),
+            "thumbnail": str(thumbnail) if thumbnail else str(image),
             "name": image.name,
             "extension": image.suffix.lower(),
         })
 
-    save_json(
-        MANIFEST_FILE,
-        manifest,
-    )
+    manifest = _prune_thumbnail_cache(manifest)
+    save_json(MANIFEST_FILE, manifest)
 
     print(
         json.dumps(
@@ -474,9 +508,7 @@ def generate_cache():
 # --------------------------------------------------
 
 def run_awww(image_path):
-    image = Path(
-        image_path
-    ).expanduser().resolve()
+    image = Path(image_path).expanduser().resolve()
 
     if not image.is_file():
         raise FileNotFoundError(
@@ -488,15 +520,32 @@ def run_awww(image_path):
             "Unsupported wallpaper format."
         )
 
+    transition_type = "fade"
+    transition_duration = 2.0
+    try:
+        try:
+            from . import library as wallpaper_library
+        except ImportError:
+            from core.wallpaper import library as wallpaper_library
+        transition = wallpaper_library.load_library().get("transition", {})
+        allowed = {"fade", "left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "outer", "any", "random"}
+        candidate_type = transition.get("type")
+        candidate_duration = transition.get("durationSeconds")
+        if candidate_type in allowed and isinstance(candidate_duration, (int, float)) and not isinstance(candidate_duration, bool) and 0 <= candidate_duration <= 10:
+            transition_type = candidate_type
+            transition_duration = float(candidate_duration)
+    except Exception as error:
+        print(f"Wallpaper transition settings warning: {error}", file=sys.stderr)
+
     try:
         result = subprocess.run(
             [
                 "awww",
                 "img",
                 "--transition-type",
-                "fade",
+                transition_type,
                 "--transition-duration",
-                "2",
+                f"{transition_duration:g}",
                 str(image),
             ],
             check=False,
