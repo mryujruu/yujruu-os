@@ -9,6 +9,8 @@ import "."
 PanelWindow {
     id: root
 
+    property var themeTokens: ({})
+
     visible: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
