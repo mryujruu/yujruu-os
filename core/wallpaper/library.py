@@ -423,7 +423,13 @@ def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[
     return results
 
 
-def download_wallhaven_image(image_url: str, destination: Path, timeout: int = 20) -> Path:
+def download_wallhaven_image(
+    image_url: str,
+    destination: Path,
+    timeout: int = 20,
+    attribution_url: str | None = None,
+    wallhaven_id: str | None = None,
+) -> Path:
     parsed = urllib.parse.urlparse(image_url)
     if parsed.scheme != "https" or parsed.hostname not in WALLHAVEN_IMAGE_HOSTS:
         raise ValueError("Only verified Wallhaven image URLs can be imported")
@@ -434,7 +440,28 @@ def download_wallhaven_image(image_url: str, destination: Path, timeout: int = 2
     filename = Path(parsed.path).name
     if not filename or filename in {".", ".."}:
         raise ValueError("Invalid image filename")
+    if wallhaven_id is not None:
+        if not isinstance(wallhaven_id, str) or not wallhaven_id.isalnum() or len(wallhaven_id) > 24:
+            raise ValueError("Invalid Wallhaven image identifier")
+    expected_attribution = f"https://wallhaven.cc/w/{wallhaven_id}" if wallhaven_id else None
+    if attribution_url is not None:
+        attribution = urllib.parse.urlparse(attribution_url)
+        if (
+            attribution.scheme != "https"
+            or attribution.hostname != "wallhaven.cc"
+            or attribution.path != f"/w/{wallhaven_id}"
+            or not wallhaven_id
+        ):
+            raise ValueError("Wallpaper attribution URL is invalid")
+    else:
+        attribution_url = expected_attribution
+
     target = destination / filename
+    suffix_number = 2
+    while target.exists() or target.with_name(target.name + ".source.json").exists():
+        target = destination / f"{Path(filename).stem}-{suffix_number}{suffix}"
+        suffix_number += 1
+
     request = urllib.request.Request(image_url, headers={"User-Agent": "YujruuOS-WallpaperCenter/1.0"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
@@ -447,6 +474,7 @@ def download_wallhaven_image(image_url: str, destination: Path, timeout: int = 2
         payload = response.read(MAX_DOWNLOAD_BYTES + 1)
     if len(payload) > MAX_DOWNLOAD_BYTES:
         raise ValueError("Wallpaper image exceeds the 25 MiB import limit")
+
     fd, temporary = tempfile.mkstemp(prefix=".wallpaper-download.", suffix=suffix, dir=destination)
     try:
         with os.fdopen(fd, "wb") as stream:
@@ -455,6 +483,28 @@ def download_wallhaven_image(image_url: str, destination: Path, timeout: int = 2
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+    metadata = {
+        "version": 1,
+        "source": "Wallhaven",
+        "sourceUrl": image_url,
+        "wallhavenId": wallhaven_id,
+        "attributionUrl": attribution_url,
+        "importedAt": datetime.now(timezone.utc).isoformat(),
+    }
+    metadata_target = target.with_name(target.name + ".source.json")
+    fd, temporary = tempfile.mkstemp(prefix=".wallpaper-source.", suffix=".tmp", dir=destination, text=True)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump(metadata, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, metadata_target)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
@@ -644,6 +694,8 @@ def main() -> int:
     online_import = commands.add_parser("online-import")
     online_import.add_argument("url")
     online_import.add_argument("--directory", default=str(Path.home() / "Pictures" / "Wallpapers"))
+    online_import.add_argument("--attribution-url")
+    online_import.add_argument("--wallhaven-id")
 
     args = parser.parse_args()
     try:
@@ -702,7 +754,12 @@ def main() -> int:
             source = load_library()["sources"].get("wallhaven", {})
             if source.get("enabled") is not True:
                 raise ValueError("Enable the Wallhaven source before importing online images")
-            result = {"path": str(download_wallhaven_image(args.url, Path(args.directory).expanduser()))}
+            result = {"path": str(download_wallhaven_image(
+                args.url,
+                Path(args.directory).expanduser(),
+                attribution_url=args.attribution_url,
+                wallhaven_id=args.wallhaven_id,
+            ))}
         else:
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
