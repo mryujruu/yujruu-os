@@ -61,6 +61,7 @@ class WallpaperLibraryTests(unittest.TestCase):
     def test_wallhaven_search_uses_safe_filter_and_fixed_api(self):
         response = mock.MagicMock()
         response.status = 200
+        response.geturl.return_value = library.WALLHAVEN_API
         response.read.return_value = json.dumps({"data": [{
             "id": "abc123",
             "path": "https://w.wallhaven.cc/full/ab/wallhaven-abc123.jpg",
