@@ -2,7 +2,7 @@
 from pathlib import Path
 import os
 
-PROJECT_ROOT = Path.home() / "Projects" / "yujruu-os"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FILE = PROJECT_ROOT / "docs" / "DESIGN.md"
 
 CONTENT = r"""# Yujruu OS — Design Specification
@@ -21,9 +21,9 @@ Its design combines three priorities:
 The interface should feel like a coherent Linux desktop environment,
 not a collection of unrelated applications or a copy of another OS.
 
-The design direction takes inspiration from modern Linux desktop
-environments, particularly the visual fluidity of Caelestia Shell,
-while maintaining an independent Yujruu identity.
+The design direction is independently developed for Yujruu OS.
+It draws on general Linux desktop usability principles while maintaining
+its own visual language, interaction model, and implementation.
 
 ## 2. Core Design Principles
 
@@ -425,7 +425,7 @@ Possible overview information:
 - Memory usage.
 - GPU information when available.
 - Storage summary.
-- Current feature mode.
+- Current environment profile.
 - Basic system health.
 - Important system notifications.
 
@@ -460,35 +460,45 @@ Hardware inspection should be performed on demand where possible.
 Unavailable hardware information should be clearly identified instead
 of being presented as an error.
 
-## 10. Full Experience Switch
+## 10. Environment Profiles
 
-The desktop remains one coherent experience. Feature modes modify only
-the settings they own and must not create separate desktop environments.
+Environment Profiles provide different system configurations for
+different workflows.
+
+### Gaming
+
+Priorities:
+
+- Gaming performance.
+- Reduced unnecessary background activity.
+- Appropriate power configuration.
+- Clear gaming-related controls.
+
+### Development
+
+Priorities:
+
+- Development tools.
+- Terminal accessibility.
+- Development workflow support.
+- Appropriate background services.
 
 ### Daily Use
 
-The normal desktop state and default behavior.
+Priorities:
 
-### Hybrid Gaming Mode
+- Balanced resource usage.
+- General desktop functionality.
+- Comfortable everyday interaction.
 
-A reversible optimization layer over the current session. It may use
-supported power profiles, GameMode, optional overlays, and per-game
-settings when those integrations are available.
+Switching profiles must be predictable and should not silently remove
+applications or user data.
 
-### Development Tooling
+Profile transitions should be reversible where practical.
 
-Optional developer tools, language toolchains, and workspace presets.
-These do not create a separate operating-system profile.
+If a profile transition fails, the Environment Engine should attempt to restore the previous configuration and clearly report any recovery errors.
 
-### Lightweight Optimizations
-
-Individual user-controlled adjustments to visual effects and optional
-features. They are not a separate environment profile.
-
-Mode transitions must be predictable and reversible where practical.
-The system records previous values, restores only settings it changed,
-and reports both transition and rollback errors. It must never silently
-uninstall applications, delete user files, or stop protected services.
+Profile switching must not silently uninstall applications or delete user files.
 
 ## 11. Widgets
 
