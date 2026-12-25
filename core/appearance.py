@@ -55,7 +55,7 @@ def validate(settings):
             raise ValueError("Accent color must be hexadecimal.")
 
     if "themePreset" in settings:
-        if settings["themePreset"] not in {"deep-dark", "midnight", "paper", "chromatic"}:
+        if not isinstance(settings["themePreset"], str) or settings["themePreset"] not in {"deep-dark", "midnight", "paper", "chromatic"}:
             raise ValueError("Unknown theme preset.")
 
     if "isLight" in settings:
@@ -95,11 +95,15 @@ def _write_theme_tokens(settings):
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             from theme.tokens import build_tokens, write_tokens
 
+        chromatic = settings.get("chromatic")
+        accent = settings.get("accentColor")
+        if settings.get("themePreset") == "chromatic" and isinstance(chromatic, dict) and chromatic.get("enabled") and chromatic.get("accent"):
+            accent = chromatic.get("accent")
         write_tokens(build_tokens(
             preset=settings.get("themePreset", "deep-dark"),
-            accent=settings.get("accentColor"),
+            accent=accent,
             is_light=settings.get("isLight", False),
-            chromatic=settings.get("chromatic"),
+            chromatic=chromatic,
         ))
     except Exception as error:
         print(f"Theme token refresh warning: {error}", file=sys.stderr)
