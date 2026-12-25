@@ -735,6 +735,7 @@ PanelWindow {
 
         CustomListsPanel {
             anchors.fill: parent
+            themeTokens: root.themeTokens
             z: 30
             visible: root.collectionsOpen
             apps: root.apps
