@@ -55,8 +55,8 @@ def _valid_timestamp(value: Any) -> bool:
     if not isinstance(value, str):
         return False
     try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return True
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.tzinfo is not None and parsed.utcoffset() is not None
     except ValueError:
         return False
 
@@ -108,7 +108,24 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
     if isinstance(interval, bool) or not isinstance(interval, int) or not 1 <= interval <= 168:
         raise ValueError("Schedule interval must be between 1 and 168 hours")
     if not _valid_timestamp(schedule.get("lastAppliedAt")) or not _valid_timestamp(schedule.get("nextRunAt")):
-        raise ValueError("Schedule timestamp is invalid")
+        raise ValueError("Schedule timestamps must be valid timezone-aware ISO 8601 values")
+
+    playlist_id = schedule.get("playlistId")
+    if playlist_id is not None and (not isinstance(playlist_id, str) or not playlist_id.strip()):
+        raise ValueError("Schedule playlist ID is invalid")
+    if schedule["enabled"]:
+        if not playlist_id or not schedule.get("nextRunAt"):
+            raise ValueError("An enabled schedule requires a playlist and next-run timestamp")
+        scheduled_playlist = next((item for item in data["playlists"] if item["id"] == playlist_id), None)
+        if scheduled_playlist is None or not scheduled_playlist["items"]:
+            raise ValueError("An enabled schedule must reference a non-empty existing playlist")
+
+    wallhaven = data["sources"].get("wallhaven")
+    if wallhaven is not None:
+        if not isinstance(wallhaven, dict):
+            raise ValueError("Wallhaven source settings are invalid")
+        if "enabled" in wallhaven and not isinstance(wallhaven["enabled"], bool):
+            raise ValueError("Wallhaven enabled flag is invalid")
 
     return data
 
@@ -219,6 +236,9 @@ def set_playlist_items(playlist_id: str, items: list[str], path: Path | None = N
             normalized.append(value)
     data = load_library(path)
     playlist = _find_entry(data["playlists"], playlist_id)
+    schedule = data["schedule"]
+    if schedule["enabled"] and schedule.get("playlistId") == playlist_id and not normalized:
+        raise ValueError("Cannot empty a playlist while wallpaper rotation is enabled")
     playlist["items"] = normalized
     save_library(data, path)
     return playlist
