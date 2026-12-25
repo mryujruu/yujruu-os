@@ -8,8 +8,7 @@ import Quickshell.Widgets
 Item {
     id: root
 
-    property string projectRoot: Quickshell.shellDir + "/../.."
-    property string managerPath: projectRoot + "/core/launcher/custom_lists.py"
+    property string managerPath: decodeURIComponent(Qt.resolvedUrl("../../core/launcher/custom_lists.py").toString().replace("file://", ""))
 
     property var apps: []
     property var lists: []
