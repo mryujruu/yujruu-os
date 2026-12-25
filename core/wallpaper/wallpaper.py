@@ -131,7 +131,7 @@ def save_json(path, data):
         with os.fdopen(file_descriptor, "w", encoding="utf-8") as stream:
             os.fchmod(stream.fileno(), 0o600)
             json.dump(data, stream, indent=4, allow_nan=False)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
 
