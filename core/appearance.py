@@ -23,7 +23,8 @@ except ImportError:
 
 
 DEFAULTS = {
-    "accentColor": "#91a9ff",
+    "accentColor": "#AC8FAB",
+    "themePreset": "deep-dark",
     "isLight": False,
     "transparency": 0.95,
     "blurAmount": 20,
@@ -53,6 +54,10 @@ def validate(settings):
         except ValueError:
             raise ValueError("Accent color must be hexadecimal.")
 
+    if "themePreset" in settings:
+        if settings["themePreset"] not in {"deep-dark", "midnight", "paper", "chromatic"}:
+            raise ValueError("Unknown theme preset.")
+
     if "isLight" in settings:
         if not isinstance(settings["isLight"], bool):
             raise ValueError("isLight must be true or false.")
@@ -78,6 +83,27 @@ def validate(settings):
 # --------------------------------------------------
 # File Operations
 # --------------------------------------------------
+
+def _write_theme_tokens(settings):
+    if "themePreset" not in settings:
+        return
+
+    try:
+        try:
+            from .theme.tokens import build_tokens, write_tokens
+        except ImportError:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from theme.tokens import build_tokens, write_tokens
+
+        write_tokens(build_tokens(
+            preset=settings.get("themePreset", "deep-dark"),
+            accent=settings.get("accentColor"),
+            is_light=settings.get("isLight", False),
+            chromatic=settings.get("chromatic"),
+        ))
+    except Exception as error:
+        print(f"Theme token refresh warning: {error}", file=sys.stderr)
+
 
 def write_config(settings):
     if not isinstance(settings, dict):
@@ -113,6 +139,8 @@ def write_config(settings):
         finally:
             os.close(directory_fd)
 
+        _write_theme_tokens(settings)
+
     finally:
         if os.path.exists(temporary_path):
             os.unlink(temporary_path)
@@ -142,14 +170,18 @@ def load():
     # Prefer the new XDG configuration.
     if APPEARANCE_CONFIG.exists():
         try:
-            return read_config(APPEARANCE_CONFIG)
+            settings = read_config(APPEARANCE_CONFIG)
+            _write_theme_tokens(settings)
+            return settings
 
         except (OSError, ValueError, json.JSONDecodeError) as error:
             print(
                 f"Appearance config warning: {error}",
                 file=sys.stderr,
             )
-            return DEFAULTS.copy()
+            settings = DEFAULTS.copy()
+            _write_theme_tokens(settings)
+            return settings
 
     # Migrate the existing project configuration.
     if LEGACY_APPEARANCE_CONFIG.exists():
