@@ -147,6 +147,26 @@ def set_bluetooth_powered(powered: bool) -> dict[str, Any]:
     return bluetooth_snapshot()
 
 
+def get_layout() -> str:
+    raw = _run(["hyprctl", "getoption", "general:layout", "-j"])
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise IntegrationError("Hyprland returned invalid layout data") from error
+    layout = data.get("str")
+    if layout not in {"dwindle", "master"}:
+        raise IntegrationError(f"Current layout is not a supported Yujruu preset: {layout}")
+    return layout
+
+
+def set_layout(layout: str) -> dict[str, str]:
+    if layout not in {"dwindle", "master"}:
+        raise ValueError("Choose one of the supported layouts: dwindle or master")
+    previous = get_layout()
+    _run(["hyprctl", "keyword", "general:layout", layout])
+    return {"previous": previous, "current": layout}
+
+
 def snapshot() -> dict[str, Any]:
     result: dict[str, Any] = {"capabilities": capabilities(), "integrations": {}}
     readers = {
@@ -183,6 +203,10 @@ def main() -> int:
     bluetooth = commands.add_parser("bluetooth")
     bluetooth.add_argument("state", choices=("on", "off"))
 
+    commands.add_parser("layout-get")
+    layout = commands.add_parser("layout-set")
+    layout.add_argument("name", choices=("dwindle", "master"))
+
     args = parser.parse_args()
     try:
         if args.command == "snapshot":
@@ -195,6 +219,10 @@ def main() -> int:
             result = set_audio_muted(args.kind, args.state == "on")
         elif args.command == "bluetooth":
             result = set_bluetooth_powered(args.state == "on")
+        elif args.command == "layout-get":
+            result = {"current": get_layout()}
+        elif args.command == "layout-set":
+            result = set_layout(args.name)
         else:
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
