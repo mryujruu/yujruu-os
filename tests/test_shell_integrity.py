@@ -34,5 +34,35 @@ class ShellIntegrityTests(unittest.TestCase):
         self.assertNotIn("minimal shell preview entry point", readme)
 
 
+    def test_integrated_shell_wires_core_desktop_surfaces(self):
+        shell_main = (SHELL_DIR / "main.qml").read_text(encoding="utf-8")
+        for component in (
+            "LauncherModule.Launcher",
+            "WallpaperModule.WallpaperCenter",
+            "SettingsModule.Settings",
+            "Components.NotificationCenter",
+            "Components.WorkspaceOverview",
+            "Components.DesktopWidgets",
+            "Components.SmartLayoutPanel",
+            "Components.QuickSettingsPanel",
+            "Components.EdgePanel",
+            "ShellModule.Dock",
+        ):
+            with self.subTest(component=component):
+                self.assertIn(component, shell_main)
+
+    def test_dock_is_instantiated_for_each_detected_screen(self):
+        shell_main = (SHELL_DIR / "main.qml").read_text(encoding="utf-8")
+        self.assertIn("model: Quickshell.screens", shell_main)
+        self.assertIn("targetScreen: modelData", shell_main)
+        self.assertIn("windowService: windowService", shell_main)
+
+    def test_notification_server_has_one_shell_owner(self):
+        service = (SHELL_DIR / "services" / "NotificationService.qml").read_text(encoding="utf-8")
+        self.assertEqual(service.count("NotificationServer {"), 1)
+        self.assertIn("onNotification: notification => root.receive(notification)", service)
+        self.assertIn("historyStore.history = nextHistory.slice(0, 100)", service)
+
+
 if __name__ == "__main__":
     unittest.main()
