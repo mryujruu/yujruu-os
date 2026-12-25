@@ -149,12 +149,16 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: root.handleActionOutput(text)
         }
+        stderr: StdioCollector {
+            id: libraryActionErrors
+        }
         onExited: (exitCode) => {
             if (exitCode === 0) {
                 if (root.pendingAction !== "online-search")
                     root.refresh()
             } else {
-                root.statusText = "Action failed — check source or file permissions"
+                const detail = libraryActionErrors.text.trim()
+                root.statusText = detail || "Action failed — check source or file permissions"
             }
         }
     }
