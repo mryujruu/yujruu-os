@@ -606,7 +606,7 @@ PanelWindow {
                     }
                     Item { width: Math.max(0, parent.width - 170); height: 1 }
                     Text {
-                        text: "RIGHT CLICK OR HOLD TO ORGANIZE"
+                        text: "RIGHT CLICK TO ORGANIZE"
                         color: "#66616C"
                         font.pixelSize: 8
                         font.letterSpacing: 1
@@ -678,9 +678,14 @@ PanelWindow {
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onEntered: root.selectedIndex = index
-                                    onClicked: mouse.button === Qt.RightButton
-                                        ? (root.organizerOpen = true, root.organizerSearch = modelData.name)
-                                        : root.launchApp(modelData.id)
+                                    onClicked: {
+                                        if (mouse.button === Qt.RightButton) {
+                                            root.organizerOpen = true
+                                            root.organizerSearch = modelData.name
+                                        } else {
+                                            root.launchApp(modelData.id)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -816,6 +821,7 @@ PanelWindow {
                                 }).sort((a,b) => String(a.name).localeCompare(String(b.name)))
                                 delegate: Rectangle {
                                     required property var modelData
+                                    id: organizerAppRow
                                     readonly property var appEntry: modelData
                                     width: organizeColumn.width
                                     height: 66
@@ -826,13 +832,13 @@ PanelWindow {
                                         anchors.fill: parent
                                         anchors.margins: 10
                                         spacing: 10
-                                        IconImage { width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter; source: root.iconFor(appEntry) }
+                                        IconImage { width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter; source: root.iconFor(organizerAppRow.appEntry) }
                                         Column {
                                             width: 150
                                             anchors.verticalCenter: parent.verticalCenter
                                             spacing: 3
-                                            Text { width: parent.width; text: appEntry.name || appEntry.id; color: root.textColor; font.pixelSize: 10; elide: Text.ElideRight }
-                                            Text { width: parent.width; text: appEntry.planet || "Other"; color: root.mutedColor; font.pixelSize: 9 }
+                                            Text { width: parent.width; text: organizerAppRow.appEntry.name || organizerAppRow.appEntry.id; color: root.textColor; font.pixelSize: 10; elide: Text.ElideRight }
+                                            Text { width: parent.width; text: organizerAppRow.appEntry.planet || "Other"; color: root.mutedColor; font.pixelSize: 9 }
                                         }
                                         Item { width: Math.max(0, parent.width - 205 - root.planets.length * 66); height: 1 }
                                         Repeater {
@@ -843,7 +849,7 @@ PanelWindow {
                                                 height: 30
                                                 radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                color: modelData.name === appEntry.planet ? "#29232D" : "#24212A"
+                                                color: modelData.name === organizerAppRow.appEntry.planet ? "#29232D" : "#24212A"
                                                 border.color: modelData.name === appEntry.planet ? root.accentColor : "#393440"
                                                 Text {
                                                     anchors.centerIn: parent
@@ -853,7 +859,7 @@ PanelWindow {
                                                 }
                                                 MouseArea {
                                                     anchors.fill: parent
-                                                    onClicked: root.assignCategory(appEntry, modelData.name)
+                                                    onClicked: root.assignCategory(organizerAppRow.appEntry, modelData.name)
                                                 }
                                             }
                                         }
