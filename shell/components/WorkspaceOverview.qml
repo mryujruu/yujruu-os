@@ -6,6 +6,8 @@ import QtQuick
 PanelWindow {
     id: root
 
+    property var themeTokens: ({})
+
     visible: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
@@ -52,7 +54,7 @@ PanelWindow {
         width: Math.min(parent.width - 50, 1180)
         height: Math.min(parent.height - 50, 760)
         radius: 25
-        color: "#101014"
+        color: root.themeTokens["background.sidebar"] || "#101014"
         border.color: "#453B4A"
         clip: true
 
@@ -66,13 +68,13 @@ PanelWindow {
                 height: 48
                 Column {
                     spacing: 3
-                    Text { text: "WORKSPACE OVERVIEW"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
-                    Text { text: "Your desktop, at a glance"; color: "#F4F4F5"; font.pixelSize: 23; font.bold: true }
+                    Text { text: "WORKSPACE OVERVIEW"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
+                    Text { text: "Your desktop, at a glance"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 23; font.bold: true }
                 }
                 Item { width: Math.max(0, parent.width - 390); height: 1 }
                 Text {
                     text: Hyprland.monitors.values.length + " displays  ·  " + Hyprland.workspaces.values.length + " workspaces"
-                    color: "#A1A1AA"
+                    color: root.themeTokens["text.secondary"] || "#A1A1AA"
                     font.pixelSize: 10
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -118,19 +120,19 @@ PanelWindow {
                                     width: parent.width
                                     Text {
                                         text: monitorCard.modelData.name
-                                        color: "#F4F4F5"
+                                        color: root.themeTokens["text.primary"] || "#F4F4F5"
                                         font.pixelSize: 13
                                         font.bold: true
                                     }
                                     Item { width: Math.max(0, parent.width - 370); height: 1 }
                                     Text {
                                         text: monitorCard.modelData.width + " × " + monitorCard.modelData.height + "  ·  Scale " + monitorCard.modelData.scale
-                                        color: "#A1A1AA"
+                                        color: root.themeTokens["text.secondary"] || "#A1A1AA"
                                         font.pixelSize: 9
                                     }
                                     Text {
                                         text: monitorCard.modelData.focused ? "FOCUSED" : ""
-                                        color: "#AC8FAB"
+                                        color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                         font.pixelSize: 8
                                         font.bold: true
                                     }
@@ -160,14 +162,14 @@ PanelWindow {
                                                     width: parent.width
                                                     Text {
                                                         text: "Workspace " + modelData.name
-                                                        color: "#F4F4F5"
+                                                        color: root.themeTokens["text.primary"] || "#F4F4F5"
                                                         font.pixelSize: 10
                                                         font.bold: true
                                                     }
                                                     Item { width: Math.max(0, parent.width - 135); height: 1 }
                                                     Text {
                                                         text: modelData.toplevels.length + " windows"
-                                                        color: "#A1A1AA"
+                                                        color: root.themeTokens["text.secondary"] || "#A1A1AA"
                                                         font.pixelSize: 8
                                                     }
                                                 }
@@ -191,7 +193,7 @@ PanelWindow {
                                                                 Text {
                                                                     anchors.verticalCenter: parent.verticalCenter
                                                                     text: "▣"
-                                                                    color: "#AC8FAB"
+                                                                    color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                                                     font.pixelSize: 11
                                                                 }
                                                                 Text {
@@ -215,7 +217,7 @@ PanelWindow {
                                                     Text {
                                                         visible: workspaceCard.modelData.toplevels.values.length === 0
                                                         text: "Empty workspace"
-                                                        color: "#77727D"
+                                                        color: root.themeTokens["text.muted"] || "#77727D"
                                                         font.pixelSize: 9
                                                     }
                                                 }
