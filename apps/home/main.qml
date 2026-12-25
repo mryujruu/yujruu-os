@@ -17,6 +17,14 @@ FloatingWindow {
     property real transparency: 0.95
     property real blurAmount: 20
 
+    property string homeDirectory: String(Quickshell.env("HOME") || "")
+    property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
+    property string configHome: root.requestedConfigHome.startsWith("/") ? root.requestedConfigHome : (root.homeDirectory + "/.config")
+
+    function projectFile(relativePath) {
+        return decodeURIComponent(Qt.resolvedUrl(relativePath).toString().replace("file://", ""))
+    }
+
     // Chromatic Engine
     property bool chromaticEnabled: false
     property var chromaticPalette: ({})
