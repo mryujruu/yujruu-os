@@ -4,13 +4,13 @@ from pathlib import Path
 
 class QmlPathPortabilityTests(unittest.TestCase):
     def test_qml_script_paths_have_a_relative_resolver(self):
-        for name in ("apps/home/main.qml", "apps/settings/main.qml", "shell/dock.qml"):
+        for name in ("apps/home/main.qml", "apps/settings/Settings.qml", "shell/Dock.qml"):
             source = Path(name).read_text(encoding="utf-8")
             with self.subTest(path=name):
                 self.assertIn("function projectFile(relativePath)", source)
                 self.assertIn("Qt.resolvedUrl(relativePath)", source)
 
-        wallpaper = Path("apps/wallpaper/main.qml").read_text(encoding="utf-8")
+        wallpaper = Path("apps/wallpaper/WallpaperCenter.qml").read_text(encoding="utf-8")
         self.assertIn('Qt.resolvedUrl("../../core/wallpaper/wallpaper.py")', wallpaper)
 
     def test_qml_does_not_contain_developer_specific_checkout_or_temp_paths(self):
