@@ -13,6 +13,8 @@ from typing import Any
 try:
     from ..paths import CONFIG_DIR, ensure_user_directories
 except ImportError:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from paths import CONFIG_DIR, ensure_user_directories
 
 TOKEN_FILE = CONFIG_DIR / "theme-tokens.json"
