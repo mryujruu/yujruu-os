@@ -141,7 +141,7 @@ PanelWindow {
                                     spacing: 10
 
                                     Repeater {
-                                        model: Hyprland.workspaces.filter(workspace => workspace.monitor && workspace.monitor.name === monitorCard.monitorName)
+                                        model: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name === monitorCard.monitorName)
                                         delegate: Rectangle {
                                             required property var modelData
                                             id: workspaceCard
