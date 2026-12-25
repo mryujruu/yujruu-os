@@ -183,9 +183,13 @@ def refresh_from_appearance() -> dict[str, str]:
     except ImportError:
         import appearance
     settings = appearance.load()
+    chromatic = settings.get("chromatic")
+    accent = settings.get("accentColor")
+    if settings.get("themePreset") == "chromatic" and isinstance(chromatic, dict) and chromatic.get("enabled") and chromatic.get("accent"):
+        accent = chromatic.get("accent")
     tokens = build_tokens(
         preset=settings.get("themePreset", "deep-dark"),
-        accent=settings.get("accentColor"),
+        accent=accent,
         is_light=settings.get("isLight", False),
         chromatic=settings.get("chromatic"),
     )
