@@ -4,6 +4,7 @@
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -79,7 +80,11 @@ def load_data():
             raise ValueError(f"List {name!r} has invalid application IDs")
         if len(apps) != len(set(apps)):
             raise ValueError(f"List {name!r} contains duplicate applications")
-        if not isinstance(created, (int, float)) or isinstance(created, bool):
+        if (
+            isinstance(created, bool)
+            or not isinstance(created, (int, float))
+            or not math.isfinite(created)
+        ):
             raise ValueError(f"List {name!r} has an invalid creation timestamp")
         ids.add(list_id)
         names.add(name.casefold())
@@ -94,7 +99,7 @@ def save_data(data):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
             os.fchmod(file.fileno(), 0o600)
-            json.dump(data, file, ensure_ascii=False, indent=2)
+            json.dump(data, file, ensure_ascii=False, indent=2, allow_nan=False)
             file.write("\n")
             file.flush()
             os.fsync(file.fileno())
