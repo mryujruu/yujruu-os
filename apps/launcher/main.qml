@@ -3,17 +3,16 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
+import "."
 
 PanelWindow {
     id: root
 
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-
     implicitWidth: targetScreen ? targetScreen.width : 1280
     implicitHeight: targetScreen ? targetScreen.height : 900
-
-    visible: true
-    color: "#0D0E14"
+    visible: false
+    color: "transparent"
     focusable: true
     exclusiveZone: 0
 
@@ -27,199 +26,147 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    property string projectRoot: Quickshell.shellDir + "/../.."
-    property string scannerPath: projectRoot + "/core/launcher/app_scanner.py"
-    property string planetsPath: Quickshell.shellDir + "/planets.json"
-    property string categoryOverridesPath: Quickshell.shellDir + "/app_categories.json"
-    property string categoryManagerPath: Quickshell.shellDir + "/category_manager.py"
+    readonly property string projectRoot: Quickshell.shellDir + "/../.."
+    readonly property string scannerPath: projectRoot + "/core/launcher/app_scanner.py"
+    readonly property string categoryManagerPath: projectRoot + "/apps/launcher/category_manager.py"
+    readonly property string planetsPath: Quickshell.shellDir + "/planets.json"
+    readonly property string categoryOverridesPath: Quickshell.shellDir + "/app_categories.json"
+
+    readonly property color backgroundColor: "#09090B"
+    readonly property color sidebarColor: "#101014"
+    readonly property color surfaceColor: "#18181D"
+    readonly property color raisedColor: "#202027"
+    readonly property color textColor: "#F4F4F5"
+    readonly property color mutedColor: "#A1A1AA"
+    readonly property color accentColor: "#AC8FAB"
+    readonly property color borderColor: "#303038"
 
     property var apps: []
     property var planets: []
     property var categoryOverrides: ({})
-    property bool categoryManagerOpen: false
-    property string managerPlanetId: "development"
-    property string managerSearch: ""
-
-    property string design: "cosmic"
-    property string selectedPlanetId: "development"
+    property string selectedCategory: "All"
     property string searchText: ""
-    property int selectedResultIndex: 0
-
-    property bool planetFocused: false
-    property bool settingsOpen: false
-    property bool motionEnabled: true
+    property int selectedIndex: 0
+    property bool collectionsOpen: false
+    property bool organizerOpen: false
+    property string organizerSearch: ""
     property bool closing: false
+    property string statusText: "Discovering installed applications…"
 
-    property real sideMargin: Math.max(20, Math.min(42, width * 0.035))
-    property real uiScale: Math.max(0.7, Math.min(1.15, Math.min(width / 1280, height / 900)))
-
-    property var selectedPlanet: {
-        for (let i = 0; i < planets.length; i++) {
-            if (planets[i].id === selectedPlanetId)
-                return planets[i]
-        }
-        return null
-    }
-
-    property var selectedApps: selectedPlanet
-    ? apps.filter(app => app.planet === selectedPlanet.name)
-    : []
-
-    property var searchResults: {
-        let q = searchText.trim().toLowerCase()
-        if (!q)
-            return []
-
-            return apps.filter(app => {
-                let values = [
-                    app.name || "",
-                    app.genericName || "",
-                    app.comment || "",
-                    app.id || "",
-                    app.planet || "",
-                    ...(app.keywords || [])
-                ]
-
-                return values.join(" ").toLowerCase().includes(q)
-            }).sort((a, b) => {
-                let an = (a.name || "").toLowerCase()
-                let bn = (b.name || "").toLowerCase()
-
-                return (bn.startsWith(q) ? 1 : 0) -
-                (an.startsWith(q) ? 1 : 0) ||
-                an.localeCompare(bn)
-            })
-    }
-
-    function applyCategoryOverrides() {
-        if (!apps || apps.length === 0) return
-        let changed = false
-        let next = apps.map(app => {
-            let category = categoryOverrides[app.id]
-            if (category && app.planet !== category) {
-                changed = true
-                return Object.assign({}, app, { planet: category })
-            }
-            return app
+    readonly property var visibleApps: {
+        const query = searchText.trim().toLowerCase()
+        let result = apps.filter(app => {
+            const categoryMatches = selectedCategory === "All" || app.planet === selectedCategory
+            if (!categoryMatches) return false
+            if (!query) return true
+            const haystack = [
+                app.name || "", app.genericName || "", app.comment || "",
+                app.id || "", app.planet || "", ...(app.keywords || [])
+            ].join(" ").toLowerCase()
+            return haystack.includes(query)
         })
-        if (changed) apps = next
+        if (query) {
+            result.sort((a, b) => {
+                const an = String(a.name || "").toLowerCase()
+                const bn = String(b.name || "").toLowerCase()
+                const aScore = an === query ? 3 : (an.startsWith(query) ? 2 : (an.includes(query) ? 1 : 0))
+                const bScore = bn === query ? 3 : (bn.startsWith(query) ? 2 : (bn.includes(query) ? 1 : 0))
+                return bScore - aScore || an.localeCompare(bn)
+            })
+        }
+        return result
     }
 
-    function assignAppToPlanet(app, planet) {
-        if (!app || !planet) return
-        let next = Object.assign({}, categoryOverrides)
-        next[app.id] = planet.name
-        categoryOverrides = next
-        apps = apps.map(item => item.id === app.id
-            ? Object.assign({}, item, { planet: planet.name }) : item)
-        Quickshell.execDetached([
-            "python3", categoryManagerPath, app.id, planet.name
-        ])
+    readonly property var selectedApp: selectedIndex >= 0 && selectedIndex < visibleApps.length
+        ? visibleApps[selectedIndex] : null
+
+    function categoryCount(name) {
+        if (name === "All") return apps.length
+        return apps.filter(app => app.planet === name).length
     }
 
-    function planetApps(planet) {
-        if (!planet)
-            return []
-
-            return apps.filter(app => app.planet === planet.name)
+    function iconFor(app) {
+        return Quickshell.iconPath(app && app.icon ? app.icon : "application-x-executable",
+                                   "application-x-executable")
     }
 
     function openLauncher() {
         closing = false
-        planetFocused = false
-        settingsOpen = false
+        collectionsOpen = false
+        organizerOpen = false
         searchText = ""
-        searchInput.text = ""
-        selectedResultIndex = 0
+        searchField.text = ""
+        selectedCategory = "All"
+        selectedIndex = 0
         visible = true
-
-        Qt.callLater(() => searchInput.forceActiveFocus())
+        Qt.callLater(() => searchField.forceActiveFocus())
     }
 
     function closeLauncher() {
-        if (!visible || closing)
-            return
-
-            closing = true
-            closeTimer.restart()
+        if (!visible || closing) return
+        closing = true
+        closeTimer.restart()
     }
 
-    function back() {
-        if (categoryManagerOpen) {
-            categoryManagerOpen = false
-            return
-        }
-
-        if (settingsOpen) {
-            settingsOpen = false
-            return
-        }
-
-        if (searchText.length > 0) {
-            searchText = ""
-            searchInput.text = ""
-            selectedResultIndex = 0
-            return
-        }
-
-        if (planetFocused) {
-            planetFocused = false
-            return
-        }
-
-        closeLauncher()
-    }
-
-    function selectPlanet(id) {
-        selectedPlanetId = id
-        planetFocused = true
+    function toggleLauncher() {
+        if (visible) closeLauncher()
+        else openLauncher()
     }
 
     function launchApp(appId) {
-        if (!appId)
+        if (!appId) return
+        Quickshell.execDetached(["python3", scannerPath, "launch", appId])
+        closeLauncher()
+    }
+
+    function assignCategory(app, categoryName) {
+        if (!app || !categoryName || categoryWriter.running) return
+        categoryWriter.command = ["python3", categoryManagerPath, app.id, categoryName]
+        categoryWriter.running = true
+        statusText = "Saving category…"
+    }
+
+    function resetSelection() {
+        selectedIndex = Math.max(0, Math.min(selectedIndex, visibleApps.length - 1))
+    }
+
+    function back() {
+        if (organizerOpen) {
+            organizerOpen = false
             return
-
-            Quickshell.execDetached([
-                "python3",
-                scannerPath,
-                "launch",
-                appId
-            ])
-
-            closeLauncher()
-    }
-
-    function appIconPath(app) {
-        return Quickshell.iconPath(
-            app.icon || "application-x-executable",
-            "application-x-executable"
-        )
-    }
-
-    Timer {
-        id: closeTimer
-        interval: 210
-
-        onTriggered: {
-            root.visible = false
-            root.closing = false
         }
+        if (collectionsOpen) {
+            collectionsOpen = false
+            return
+        }
+        if (searchText.length) {
+            searchText = ""
+            searchField.text = ""
+            selectedIndex = 0
+            return
+        }
+        closeLauncher()
     }
 
     Process {
         id: appScanner
         command: ["python3", root.scannerPath]
         running: true
-
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     root.apps = JSON.parse(text)
                     root.applyCategoryOverrides()
-                    console.log("Launcher loaded", root.apps.length, "apps")
-                } catch (e) {
-                    console.warn("App scanner error:", e)
+                    root.statusText = root.apps.length + " applications ready"
+                } catch (error) {
+                    root.statusText = "Could not read installed applications"
+                    console.error("Launcher scanner:", error)
                 }
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (text.trim().length) console.warn("Launcher scanner:", text.trim())
             }
         }
     }
@@ -228,1521 +175,682 @@ PanelWindow {
         id: planetReader
         command: ["cat", root.planetsPath]
         running: true
-
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    let config = JSON.parse(text)
-                    root.planets = config.planets || []
-                } catch (e) {
-                    console.warn("Planet config error:", e)
+                    const data = JSON.parse(text)
+                    root.planets = data.planets || []
+                } catch (error) {
+                    console.error("Launcher categories:", error)
                 }
             }
         }
     }
 
     Process {
-        id: categoryOverridesReader
+        id: categoryReader
         command: ["cat", root.categoryOverridesPath]
         running: true
-
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     root.categoryOverrides = JSON.parse(text) || ({})
                     root.applyCategoryOverrides()
-                } catch (e) {
-                    console.warn("Category overrides unavailable; using automatic categories:", e)
+                } catch (error) {
+                    console.warn("Category overrides unavailable:", error)
                 }
+            }
+        }
+    }
+
+    function applyCategoryOverrides() {
+        if (!apps.length) return
+        apps = apps.map(app => {
+            const category = categoryOverrides[app.id]
+            return category ? Object.assign({}, app, { planet: category }) : app
+        })
+        resetSelection()
+    }
+
+    Process {
+        id: categoryWriter
+        running: false
+        onExited: (exitCode) => {
+            if (exitCode === 0) {
+                categoryReader.running = false
+                Qt.callLater(() => categoryReader.running = true)
+                root.statusText = "Category saved"
+            } else {
+                root.statusText = "Could not save category"
             }
         }
     }
 
     IpcHandler {
         target: "yujruuLauncher"
-
-        function toggle() {
-            root.visible ? root.closeLauncher() : root.openLauncher()
-        }
-
-        function open() {
-            root.openLauncher()
-        }
-
-        function close() {
-            root.closeLauncher()
-        }
+        function toggle() { root.toggleLauncher() }
+        function open() { root.openLauncher() }
+        function close() { root.closeLauncher() }
     }
 
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
-        onActivated: {
-            if (root.visible)
-                root.back()
-        }
+        onActivated: if (root.visible) root.back()
     }
-
-    Shortcut {
-        sequence: "/"
-        context: Qt.ApplicationShortcut
-        onActivated: {
-            if (root.visible)
-                searchInput.forceActiveFocus()
-        }
-    }
-
     Shortcut {
         sequence: "Down"
         context: Qt.ApplicationShortcut
-        onActivated: {
-            if (root.searchResults.length > 0) {
-                root.selectedResultIndex = Math.min(
-                    root.searchResults.length - 1,
-                    root.selectedResultIndex + 1
-                )
-            }
-        }
+        onActivated: if (root.visible && !root.collectionsOpen && !root.organizerOpen)
+            root.selectedIndex = Math.min(root.visibleApps.length - 1, root.selectedIndex + 1)
     }
-
     Shortcut {
         sequence: "Up"
         context: Qt.ApplicationShortcut
-        onActivated: {
-            root.selectedResultIndex = Math.max(
-                0,
-                root.selectedResultIndex - 1
-            )
-        }
+        onActivated: if (root.visible && !root.collectionsOpen && !root.organizerOpen)
+            root.selectedIndex = Math.max(0, root.selectedIndex - 1)
     }
-
     Shortcut {
         sequence: "Return"
         context: Qt.ApplicationShortcut
-        onActivated: {
-            if (root.searchResults.length > 0 &&
-                root.searchText.length > 0) {
-                root.launchApp(
-                    root.searchResults[root.selectedResultIndex].id
-                )
-                }
+        onActivated: if (root.visible && !root.collectionsOpen && !root.organizerOpen && root.selectedApp)
+            root.launchApp(root.selectedApp.id)
+    }
+    Shortcut {
+        sequence: "/"
+        context: Qt.ApplicationShortcut
+        onActivated: if (root.visible) searchField.forceActiveFocus()
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#B8000000"
+        opacity: root.closing ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.closeLauncher()
         }
     }
 
     Rectangle {
-        id: background
-        anchors.fill: parent
-        color: "#0D0E14"
+        id: window
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 44, 1220)
+        height: Math.min(parent.height - 44, 790)
+        radius: 28
+        color: root.backgroundColor
+        border.width: 1
+        border.color: "#34313A"
+        clip: true
         opacity: root.closing ? 0 : 1
+        scale: root.closing ? 0.985 : 1
+        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 210
-                easing.type: Easing.OutCubic
-            }
+        Rectangle {
+            width: 520
+            height: 420
+            radius: 210
+            x: parent.width - 390
+            y: -250
+            color: "#33243A"
+            opacity: 0.18
         }
 
-        Canvas {
-            id: starfield
+        Row {
             anchors.fill: parent
-
-            onPaint: {
-                let ctx = getContext("2d")
-                ctx.clearRect(0, 0, width, height)
-
-                // Subtle nebula clouds, drawn once with the starfield.
-                const nebulae = [
-                    { x: width * 0.20, y: height * 0.28, r: width * 0.25, color: "rgba(91, 62, 158, 0.20)" },
-                    { x: width * 0.78, y: height * 0.34, r: width * 0.23, color: "rgba(35, 105, 145, 0.16)" },
-                    { x: width * 0.52, y: height * 0.82, r: width * 0.29, color: "rgba(126, 62, 124, 0.13)" }
-                ]
-
-                for (let n = 0; n < nebulae.length; n++) {
-                    const cloud = nebulae[n]
-                    const gradient = ctx.createRadialGradient(
-                        cloud.x, cloud.y, 0, cloud.x, cloud.y, cloud.r
-                    )
-                    gradient.addColorStop(0, cloud.color)
-                    gradient.addColorStop(1, "rgba(13, 14, 20, 0)")
-                    ctx.fillStyle = gradient
-                    ctx.fillRect(cloud.x - cloud.r, cloud.y - cloud.r, cloud.r * 2, cloud.r * 2)
-                }
-
-                for (let i = 0; i < 190; i++) {
-                    let x = (i * 137.5 + 23) % width
-                    let y = (i * 79.3 + 41) % height
-
-                    ctx.beginPath()
-                    ctx.arc(
-                        x,
-                        y,
-                        i % 6 === 0 ? 1.45 : 0.75,
-                        0,
-                        Math.PI * 2
-                    )
-
-                    ctx.fillStyle = i % 4 === 0
-                    ? "#9189A5"
-                    : "#5A5667"
-
-                    ctx.fill()
-                }
-            }
-
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-        }
-
-        Column {
-            id: mainLayout
-            anchors.fill: parent
-            anchors.margins: root.sideMargin
-            spacing: 13
-
-            Row {
-                width: parent.width
-                height: 58
-                spacing: 12
-
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 3
-
-                    Text {
-                        text: "Y U J R U U   O S"
-                        color: "#D6B67A"
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
-
-                    Text {
-                        text: root.planetFocused && root.selectedPlanet
-                        ? root.selectedPlanet.name
-                        : root.design === "cosmic"
-                        ? "Cosmic Launcher"
-                        : root.design === "focus"
-                        ? "Planet Focus"
-                        : "Constellation"
-
-                        color: "#F0EDF4"
-                        font.pixelSize: 24 * root.uiScale
-                        font.weight: Font.Light
-                    }
-                }
-
-                Item {
-                    width: Math.max(0, parent.width - 410)
-                    height: 1
-                }
-
-                Rectangle {
-                    id: settingsButton
-                    width: 43
-                    height: 43
-                    radius: 13
-                    color: settingsHover.containsMouse ? "#34303C" : "#1C1B24"
-                    border.color: "#393541"
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "⚙"
-                        color: "#D6B67A"
-                        font.pixelSize: 20
-                    }
-
-                    MouseArea {
-                        id: settingsHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.settingsOpen = !root.settingsOpen
-                    }
-                }
-            }
+            spacing: 0
 
             Rectangle {
-                width: parent.width
-                height: 47
-                radius: 13
-                color: "#191A22"
-                border.width: 1
-                border.color: searchInput.activeFocus
-                ? "#B99A68"
-                : "#302F39"
+                id: sidebar
+                width: 238
+                height: parent.height
+                color: root.sidebarColor
 
-                Row {
+                Column {
                     anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    spacing: 10
-
-                    Text {
-                        text: "⌕"
-                        color: "#D6B67A"
-                        font.pixelSize: 25
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    Item {
-                        width: 1
-                        height: 1
-                    }
-
-                    TextInput {
-                        id: searchInput
-                        width: parent.width - 55
-                        height: parent.height
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: "#F0EDF4"
-                        font.pixelSize: 16
-                        selectByMouse: true
-
-                        onTextChanged: {
-                            root.searchText = text
-                            root.selectedResultIndex = 0
-                        }
-                    }
-                }
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 54
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Search applications..."
-                    color: "#77727F"
-                    font.pixelSize: 13
-                    visible: searchInput.text.length === 0
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: searchInput.forceActiveFocus()
-                    }
-                }
-            }
-
-            Item {
-                id: content
-                width: parent.width
-                height: parent.height - 58 - 47 - 34 - 26
-                clip: true
-
-                // ORIGINAL COSMIC
-                Item {
-                    id: cosmicView
-                    anchors.fill: parent
-                    visible: root.design === "cosmic" &&
-                    !root.settingsOpen &&
-                    root.searchText.length === 0
-
-                    Repeater {
-                        model: root.planets
-
-                        delegate: Item {
-                            id: cosmicPlanet
-
-                            required property var modelData
-                            required property int index
-
-                            property var planetApplications:
-                            root.planetApps(modelData)
-
-                            property int ringCount:
-                            Math.max(1, Math.ceil(planetApplications.length / 8))
-
-                            property real drift: 0
-
-                            width: (cosmicView.width - 32) / 3
-                            height: (cosmicView.height - 24) / 2
-
-                            x: (index % 3) * (width + 16)
-                            y: Math.floor(index / 3) * (height + 24)
-
-                            opacity: root.planetFocused &&
-                            root.selectedPlanetId !== modelData.id
-                            ? 0.12 : 1
-
-                            scale: root.planetFocused &&
-                            root.selectedPlanetId === modelData.id
-                            ? 1.04 : 1
-
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: 350
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
-
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: 450
-                                    easing.type: Easing.OutBack
-                                }
-                            }
-
-                            NumberAnimation {
-                                target: cosmicPlanet
-                                property: "drift"
-                                from: 0
-                                to: 360
-                                duration: 90000
-                                loops: Animation.Infinite
-                                running: root.motionEnabled &&
-                                root.visible &&
-                                root.design === "cosmic"
-                            }
-
-                            Canvas {
-                                anchors.fill: parent
-
-                                onPaint: {
-                                    let ctx = getContext("2d")
-                                    ctx.clearRect(0, 0, width, height)
-
-                                    let cx = width / 2
-                                    let cy = height / 2
-                                    let total = cosmicPlanet.planetApplications.length
-                                    let rings = Math.max(1, Math.ceil(total / 8))
-
-                                    ctx.lineWidth = 1
-                                    ctx.setLineDash([3, 7])
-
-                                    for (let r = 0; r < rings; r++) {
-                                        let radius = 68 + r * 40
-
-                                        ctx.beginPath()
-                                        ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-                                        ctx.strokeStyle = cosmicPlanet.modelData.color || "#B99A68"
-                                        ctx.globalAlpha = 0.20 - r * 0.035
-                                        ctx.stroke()
-                                    }
-
-                                    ctx.setLineDash([])
-                                    ctx.globalAlpha = 1
-                                }
-                            }
-
-                            Repeater {
-                                model: cosmicPlanet.planetApplications
-
-                                delegate: Item {
-                                    id: orbitalApp
-
-                                    required property var modelData
-                                    required property int index
-
-                                    property int ring: Math.floor(index / 8)
-                                    property int positionInRing: index % 8
-                                    property int appsInRing: Math.min(
-                                        8,
-                                        cosmicPlanet.planetApplications.length - ring * 8
-                                    )
-
-                                    property real angle:
-                                    (positionInRing * 360 /
-                                    Math.max(1, appsInRing) +
-                                    cosmicPlanet.drift +
-                                    ring * 15 - 90) * Math.PI / 180
-
-                                    property real orbitRadius: 68 + ring * 40
-
-                                    property bool hovered: false
-
-                                    width: 46
-                                    height: 46
-
-                                    x: cosmicPlanet.width / 2 +
-                                    Math.cos(angle) * orbitRadius - width / 2
-
-                                    y: cosmicPlanet.height / 2 +
-                                    Math.sin(angle) * orbitRadius - height / 2
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: 18
-                                        color: orbitalApp.hovered
-                                        ? "#403849"
-                                        : "#24232D"
-
-                                        border.width: orbitalApp.hovered ? 2 : 1
-                                        border.color: cosmicPlanet.modelData.color || "#B99A68"
-
-                                        IconImage {
-                                            anchors.centerIn: parent
-                                            width: 30
-                                            height: 30
-                                            source: root.appIconPath(orbitalApp.modelData)
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        visible: orbitalApp.hovered
-                                        anchors.top: parent.bottom
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.topMargin: 5
-                                        width: Math.min(190, appName.implicitWidth + 24)
-                                        height: 30
-                                        radius: 7
-                                        color: "#292630"
-                                        border.color: "#4C4554"
-                                        z: 10
-
-                                        Text {
-                                            id: appName
-                                            anchors.centerIn: parent
-                                            text: orbitalApp.modelData.name
-                                            color: "#F0EDF4"
-                                            font.pixelSize: 12
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-
-                                        onEntered: orbitalApp.hovered = true
-                                        onExited: orbitalApp.hovered = false
-                                        onClicked: root.launchApp(orbitalApp.modelData.id)
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                width: 148
-                                height: 148
-                                radius: 74
-                                anchors.centerIn: parent
-                                color: cosmicPlanet.modelData.color || "#8B9DFF"
-                                opacity: 0.10
-                            }
-
-                            Rectangle {
-                                id: planetCore
-                                width: 98
-                                height: 98
-                                radius: 49
-                                anchors.centerIn: parent
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Qt.lighter(cosmicPlanet.modelData.color || "#343044", 1.35) }
-                                    GradientStop { position: 0.52; color: "#252330" }
-                                    GradientStop { position: 1.0; color: "#11121A" }
-                                }
-                                border.width: 2
-                                border.color: cosmicPlanet.modelData.color || "#B99A68"
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: 10
-                                    radius: 39
-                                    color: "transparent"
-                                    border.width: 1
-                                    border.color: cosmicPlanet.modelData.color || "#B99A68"
-                                    opacity: 0.30
-                                }
-
-                                Column {
-                                    anchors.centerIn: parent
-                                    spacing: 3
-
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: cosmicPlanet.modelData.name
-                                        color: "#F0EDF4"
-                                        font.pixelSize: 14
-                                        font.bold: true
-                                    }
-
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: cosmicPlanet.planetApplications.length + " APPS"
-                                        color: "#A49DAB"
-                                        font.pixelSize: 11
-                                    }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.selectPlanet(cosmicPlanet.modelData.id)
-                                }
-                            }
-
-                        }
-                    }
-
-                    Text {
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: "SELECT A PLANET  ·  HOVER OVER AN APP  ·  CLICK TO LAUNCH"
-                        color: "#77727F"
-                        font.pixelSize: 10
-                    }
-                }
-
-                // PLANET FOCUS — category rail + spacious application workspace
-                Item {
-                    id: focusView
-                    anchors.fill: parent
-                    visible: root.design === "focus" &&
-                             !root.settingsOpen &&
-                             root.searchText.length === 0
+                    anchors.margins: 22
+                    spacing: 0
 
                     Row {
-                        anchors.fill: parent
-                        spacing: 20
-
+                        width: parent.width
+                        height: 52
+                        spacing: 11
                         Rectangle {
-                            id: focusRail
-                            width: Math.max(190, Math.min(230, focusView.width * 0.22))
-                            height: parent.height
-                            radius: 20
-                            color: "#171720"
-                            border.color: "#302D3A"
-
-                            Column {
-                                anchors.fill: parent
-                                anchors.margins: 14
-                                spacing: 9
-
-                                Text {
-                                    text: "PLANETS"
-                                    color: "#92899F"
-                                    font.pixelSize: 11
-                                    font.letterSpacing: 2
-                                    font.bold: true
-                                }
-
-                                Repeater {
-                                    model: root.planets
-                                    delegate: Rectangle {
-                                        required property var modelData
-                                        required property int index
-                                        width: parent.width
-                                        height: 62
-                                        radius: 13
-                                        color: root.selectedPlanetId === modelData.id ? "#302B3A" : "#20202A"
-                                        border.width: root.selectedPlanetId === modelData.id ? 1 : 0
-                                        border.color: modelData.color || "#B99A68"
-
-                                        Row {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 10
-                                            spacing: 11
-
-                                            Rectangle {
-                                                width: 34
-                                                height: 34
-                                                radius: 17
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                color: modelData.color || "#8B9DFF"
-                                                opacity: 0.22
-                                                border.color: modelData.color || "#8B9DFF"
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "✦"
-                                                    color: modelData.color || "#8B9DFF"
-                                                    font.pixelSize: 19
-                                                }
-                                            }
-
-                                            Column {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                spacing: 3
-                                                Text {
-                                                    text: modelData.name
-                                                    color: "#F0EDF4"
-                                                    font.pixelSize: 14
-                                                    font.weight: Font.Medium
-                                                }
-                                                Text {
-                                                    text: root.planetApps(modelData).length + " applications"
-                                                    color: "#928D9A"
-                                                    font.pixelSize: 10
-                                                }
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.selectedPlanetId = modelData.id
-                                        }
-                                    }
-                                }
+                            width: 40
+                            height: 40
+                            radius: 13
+                            color: "#29232D"
+                            border.color: "#5B4B60"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Y"
+                                color: root.accentColor
+                                font.pixelSize: 22
+                                font.weight: Font.DemiBold
                             }
                         }
-
-                        Rectangle {
-                            id: focusWorkspace
-                            width: parent.width - focusRail.width - 20
-                            height: parent.height
-                            radius: 20
-                            color: "#15151E"
-                            border.color: "#302D3A"
-
-                            Column {
-                                anchors.fill: parent
-                                anchors.margins: 22
-                                spacing: 16
-
-                                Row {
-                                    width: parent.width
-                                    height: 54
-                                    spacing: 12
-
-                                    Rectangle {
-                                        width: 46
-                                        height: 46
-                                        radius: 23
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: root.selectedPlanet ? root.selectedPlanet.color : "#8B9DFF"
-                                        opacity: 0.22
-                                        border.color: root.selectedPlanet ? root.selectedPlanet.color : "#8B9DFF"
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "✦"
-                                            color: root.selectedPlanet ? root.selectedPlanet.color : "#8B9DFF"
-                                            font.pixelSize: 25
-                                        }
-                                    }
-
-                                    Column {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 3
-                                        Text {
-                                            text: root.selectedPlanet ? root.selectedPlanet.name : "Applications"
-                                            color: "#F4F0F7"
-                                            font.pixelSize: 23
-                                            font.weight: Font.Light
-                                        }
-                                        Text {
-                                            text: root.selectedApps.length + " APPLICATIONS AVAILABLE"
-                                            color: "#918A9B"
-                                            font.pixelSize: 10
-                                            font.letterSpacing: 1.5
-                                        }
-                                    }
-                                }
-
-                                Rectangle { width: parent.width; height: 1; color: "#302D3A" }
-
-                                Flickable {
-                                    id: focusAppFlick
-                                    width: parent.width
-                                    height: parent.height - 78
-                                    contentWidth: width
-                                    contentHeight: focusAppGrid.implicitHeight
-                                    clip: true
-
-                                    Grid {
-                                        id: focusAppGrid
-                                        width: focusAppFlick.width
-                                        columns: Math.max(1, Math.floor((width + 14) / 190))
-                                        spacing: 14
-
-                                        Repeater {
-                                            model: root.selectedApps
-                                            delegate: Rectangle {
-                                                required property var modelData
-                                                width: (focusAppGrid.width - (focusAppGrid.columns - 1) * 14) / focusAppGrid.columns
-                                                height: 82
-                                                radius: 15
-                                                color: focusAppHover.containsMouse ? "#302B3A" : "#20202A"
-                                                border.width: 1
-                                                border.color: focusAppHover.containsMouse ? (root.selectedPlanet ? root.selectedPlanet.color : "#8B9DFF") : "#34313E"
-
-                                                Row {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 15
-                                                    anchors.rightMargin: 12
-                                                    spacing: 13
-                                                    IconImage {
-                                                        width: 42
-                                                        height: 42
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        source: root.appIconPath(modelData)
-                                                    }
-                                                    Column {
-                                                        width: parent.width - 58
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        spacing: 4
-                                                        Text {
-                                                            width: parent.width
-                                                            text: modelData.name || "Application"
-                                                            color: "#F0EDF4"
-                                                            font.pixelSize: 13
-                                                            font.weight: Font.Medium
-                                                            elide: Text.ElideRight
-                                                        }
-                                                        Text {
-                                                            width: parent.width
-                                                            text: modelData.genericName || modelData.comment || "Open application"
-                                                            color: "#928D9A"
-                                                            font.pixelSize: 10
-                                                            elide: Text.ElideRight
-                                                        }
-                                                    }
-                                                }
-                                                MouseArea {
-                                                    id: focusAppHover
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.launchApp(modelData.id)
-                                                }
-                                                Behavior on color { ColorAnimation { duration: 140 } }
-                                            }
-                                        }
-                                    }
-                                }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 3
+                            Text {
+                                text: "YUJRUU"
+                                color: root.textColor
+                                font.pixelSize: 14
+                                font.weight: Font.Bold
+                                font.letterSpacing: 2.4
+                            }
+                            Text {
+                                text: "APPLICATION SPACE"
+                                color: root.mutedColor
+                                font.pixelSize: 8
+                                font.letterSpacing: 1.5
                             }
                         }
                     }
-                }
 
-                // CONSTELLATION — independent, organic star maps per category.
-                Item {
-                    id: constellationView
-                    anchors.fill: parent
-                    visible: root.design === "constellation" &&
-                             !root.settingsOpen && root.searchText.length === 0
-
-                    Flickable {
-                        id: constellationFlick
-                        anchors.fill: parent
-                        clip: true
-                        contentWidth: width
-                        contentHeight: Math.max(height,
-                            Math.ceil(root.planets.length / (width < 760 ? 1 : 2)) * 402 + 18)
-
-                        Item {
-                            id: constellationField
-                            width: constellationFlick.width
-                            height: constellationFlick.contentHeight
-
-                            Repeater {
-                                model: root.planets
-
-                                delegate: Item {
-                                    id: constellationGroup
-                                    required property var modelData
-                                    required property int index
-
-                                    property var groupApps: root.planetApps(modelData)
-                                    property bool compact: constellationField.width < 760
-                                    property real centerX: width / 2
-                                    property real centerY: 224
-
-                                    width: compact ? constellationField.width : (constellationField.width - 18) / 2
-                                    height: 384
-                                    x: compact ? 0 : (index % 2) * (width + 18)
-                                    y: Math.floor(index / (compact ? 1 : 2)) * 402
-
-                                    function starX(i) {
-                                        var n = Math.max(1, groupApps.length)
-                                        var angle = i * 2.399963229728653
-                                        var spread = Math.sqrt((i + 0.7) / n)
-                                        var radius = Math.min(width * 0.37, 168)
-                                        return centerX + Math.cos(angle) * radius * spread + Math.sin(i * 1.7) * 7
-                                    }
-
-                                    function starY(i) {
-                                        var n = Math.max(1, groupApps.length)
-                                        var angle = i * 2.399963229728653
-                                        var spread = Math.sqrt((i + 0.7) / n)
-                                        return centerY + Math.sin(angle) * 112 * spread + Math.cos(i * 1.31) * 6
-                                    }
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        anchors.margins: 5
-                                        radius: 22
-                                        color: "#11121B"
-                                        border.width: 1
-                                        border.color: Qt.darker(constellationGroup.modelData.color || "#B99A68", 2.5)
-                                        opacity: 0.96
-                                    }
-
-                                    Column {
-                                        anchors.top: parent.top
-                                        anchors.topMargin: 17
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        spacing: 4
-                                        z: 8
-
-                                        Text {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            text: constellationGroup.modelData.name
-                                            color: "#F0EAF4"
-                                            font.pixelSize: 16
-                                            font.weight: Font.DemiBold
-                                        }
-                                        Text {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            text: constellationGroup.groupApps.length + " APPLICATIONS"
-                                            color: "#8F8999"
-                                            font.pixelSize: 9
-                                            font.letterSpacing: 1.8
-                                        }
-                                    }
-
-                                    Canvas {
-                                        id: constellationLines
-                                        anchors.fill: parent
-                                        onPaint: {
-                                            var ctx = getContext("2d")
-                                            ctx.clearRect(0, 0, width, height)
-                                            var total = constellationGroup.groupApps.length
-                                            if (total < 2) return
-                                            ctx.lineWidth = 1.05
-                                            ctx.lineCap = "round"
-                                            ctx.strokeStyle = constellationGroup.modelData.color || "#B99A68"
-                                            ctx.globalAlpha = 0.40
-                                            ctx.beginPath()
-                                            for (var i = 0; i < total; i++) {
-                                                var px = constellationGroup.starX(i)
-                                                var py = constellationGroup.starY(i)
-                                                if (i === 0) ctx.moveTo(px, py)
-                                                else ctx.lineTo(px, py)
-                                            }
-                                            ctx.stroke()
-                                            ctx.globalAlpha = 0.16
-                                            for (var j = 0; j < total - 3; j += 3) {
-                                                ctx.beginPath()
-                                                ctx.moveTo(constellationGroup.starX(j), constellationGroup.starY(j))
-                                                ctx.lineTo(constellationGroup.starX(j + 3), constellationGroup.starY(j + 3))
-                                                ctx.stroke()
-                                            }
-                                            ctx.globalAlpha = 1
-                                        }
-                                        Component.onCompleted: requestPaint()
-                                        Connections {
-                                            target: constellationGroup
-                                            function onGroupAppsChanged() { constellationLines.requestPaint() }
-                                        }
-                                    }
-
-                                    Repeater {
-                                        model: constellationGroup.groupApps
-                                        delegate: Item {
-                                            id: constellationStar
-                                            required property var modelData
-                                            required property int index
-                                            property bool hovered: false
-                                            width: 66
-                                            height: 66
-                                            x: constellationGroup.starX(index) - width / 2
-                                            y: constellationGroup.starY(index) - height / 2
-                                            z: hovered ? 30 : 3
-
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: constellationStar.hovered ? 76 : 62
-                                                height: width
-                                                radius: width / 2
-                                                color: constellationGroup.modelData.color || "#B99A68"
-                                                opacity: constellationStar.hovered ? 0.22 : 0.075
-                                                Behavior on opacity { NumberAnimation { duration: 150 } }
-                                                Behavior on width { NumberAnimation { duration: 150 } }
-                                            }
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: constellationStar.hovered ? 46 : 42
-                                                height: width
-                                                radius: width / 2
-                                                color: constellationStar.hovered ? "#393342" : "#20212B"
-                                                border.width: constellationStar.hovered ? 2 : 1
-                                                border.color: constellationGroup.modelData.color || "#B99A68"
-                                                IconImage {
-                                                    anchors.centerIn: parent
-                                                    width: 29
-                                                    height: 29
-                                                    source: root.appIconPath(constellationStar.modelData)
-                                                }
-                                            }
-                                            Rectangle {
-                                                anchors.top: parent.bottom
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                anchors.topMargin: 3
-                                                width: Math.min(150, starName.implicitWidth + 16)
-                                                height: 23
-                                                radius: 7
-                                                color: "#1C1C27"
-                                                border.color: "#393442"
-                                                Text {
-                                                    id: starName
-                                                    anchors.centerIn: parent
-                                                    width: parent.width - 10
-                                                    text: constellationStar.modelData.name || "Application"
-                                                    color: "#E9E4EE"
-                                                    font.pixelSize: 10
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    elide: Text.ElideRight
-                                                }
-                                            }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onEntered: constellationStar.hovered = true
-                                                onExited: constellationStar.hovered = false
-                                                onClicked: root.launchApp(constellationStar.modelData.id)
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        x: constellationGroup.centerX - 3
-                                        y: constellationGroup.centerY - 3
-                                        width: 6
-                                        height: 6
-                                        radius: 3
-                                        color: constellationGroup.modelData.color || "#B99A68"
-                                        opacity: 0.85
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Item { width: 1; height: 28 }
 
                     Text {
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: "CONSTELLATIONS  ·  SELECT A STAR TO LAUNCH"
-                        color: "#77727F"
+                        text: "LIBRARY"
+                        color: "#77727D"
                         font.pixelSize: 9
-                        z: 30
+                        font.bold: true
+                        font.letterSpacing: 1.8
                     }
-                }
 
-                // SEARCH RESULTS
-                Rectangle {
-                    anchors.fill: parent
-                    visible: root.searchText.trim().length > 0
-                    color: "#0D0E14"
-                    z: 10
+                    Item { width: 1; height: 9 }
 
-                    Column {
-                        anchors.fill: parent
-                        spacing: 10
-
-                        Text {
-                            text: "APPLICATIONS  ·  " + root.searchResults.length
-                            color: "#D6B67A"
-                            font.pixelSize: 11
-                        }
-
-                        Flickable {
-                            width: parent.width
-                            height: parent.height - 25
-                            contentWidth: width
-                            contentHeight: searchResultsColumn.implicitHeight
-                            clip: true
-
-                            Column {
-                                id: searchResultsColumn
-                                width: parent.width
-                                spacing: 7
-
-                                Repeater {
-                                    model: root.searchResults
-
-                                    delegate: Rectangle {
-                                        required property var modelData
-                                        required property int index
-
-                                        width: searchResultsColumn.width
-                                        height: 58
-                                        radius: 12
-
-                                        color: index === root.selectedResultIndex
-                                        ? "#302B38"
-                                        : "#1D1B24"
-
-                                        border.color: index === root.selectedResultIndex
-                                        ? "#D6B67A"
-                                        : "#35313C"
-
-                                        Row {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 12
-
-                                            IconImage {
-                                                width: 34
-                                                height: 34
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                source: root.appIconPath(modelData)
-                                            }
-
-                                            Column {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                spacing: 3
-
-                                                Text {
-                                                    text: modelData.name
-                                                    color: "#F0EDF4"
-                                                    font.pixelSize: 12
-                                                }
-
-                                                Text {
-                                                    text: modelData.planet || ""
-                                                    color: "#89838F"
-                                                    font.pixelSize: 9
-                                                }
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onEntered: root.selectedResultIndex = index
-                                            onClicked: root.launchApp(modelData.id)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // SETTINGS
-                Rectangle {
-                    anchors.fill: parent
-                    visible: root.settingsOpen
-                    color: "#0D0E14"
-                    z: 20
-
-                    Flickable {
-                        anchors.fill: parent
-                        contentWidth: width
-                        contentHeight: settingsColumn.implicitHeight
-                        clip: true
-
-                        Column {
-                            id: settingsColumn
-                            width: Math.min(600, parent.width - 30)
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            spacing: 16
-
+                    Rectangle {
+                        width: parent.width
+                        height: 43
+                        radius: 12
+                        color: root.selectedCategory === "All" ? "#29232D" : "transparent"
+                        border.width: root.selectedCategory === "All" ? 1 : 0
+                        border.color: "#514455"
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 11
                             Text {
-                                text: "LAUNCHER SETTINGS"
-                                color: "#D6B67A"
-                                font.pixelSize: 11
-                                font.bold: true
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "▦"
+                                color: root.selectedCategory === "All" ? root.accentColor : root.mutedColor
+                                font.pixelSize: 18
                             }
-
                             Text {
-                                text: "Choose your universe"
-                                color: "#F0EDF4"
-                                font.pixelSize: 25
-                                font.weight: Font.Light
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "All applications"
+                                color: root.selectedCategory === "All" ? root.textColor : "#C5C2CA"
+                                font.pixelSize: 12
+                                font.weight: root.selectedCategory === "All" ? Font.DemiBold : Font.Normal
                             }
-
-                            Repeater {
-                                model: [
-                                    {
-                                        id: "cosmic",
-                                        name: "Original Cosmic",
-                                        description: "Planets, orbital paths and app moons"
-                                    },
-                                    {
-                                        id: "focus",
-                                        name: "Planet Focus",
-                                        description: "Focused planets with a clean app grid"
-                                    },
-                                    {
-                                        id: "constellation",
-                                        name: "Constellation",
-                                        description: "Connected application groups"
-                                    }
-                                ]
-
-                                delegate: Rectangle {
-                                    required property var modelData
-
-                                    width: settingsColumn.width
-                                    height: 78
-                                    radius: 14
-
-                                    color: root.design === modelData.id
-                                    ? "#302B38"
-                                    : "#1B1A23"
-
-                                    border.width: 1
-                                    border.color: root.design === modelData.id
-                                    ? "#D6B67A"
-                                    : "#393541"
-
-                                    Column {
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: 16
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 5
-
-                                        Text {
-                                            text: modelData.name
-                                            color: "#F0EDF4"
-                                            font.pixelSize: 14
-                                        }
-
-                                        Text {
-                                            text: modelData.description
-                                            color: "#9993A0"
-                                            font.pixelSize: 10
-                                        }
-                                    }
-
-                                    Text {
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: 17
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: root.design === modelData.id ? "✓" : ""
-                                        color: "#D6B67A"
-                                        font.pixelSize: 20
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-
-                                        onClicked: {
-                                            root.design = modelData.id
-                                            root.planetFocused = false
-                                            root.settingsOpen = false
-                                        }
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                width: settingsColumn.width
-                                height: 60
-                                radius: 13
-                                color: "#1B1A23"
-                                border.color: "#393541"
-
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 16
-                                    anchors.rightMargin: 16
-                                    spacing: 12
-
-                                    Column {
-                                        y: (parent.height - height) / 2
-                                        spacing: 4
-
-                                        Text {
-                                            text: "Orbital motion"
-                                            color: "#F0EDF4"
-                                            font.pixelSize: 13
-                                        }
-
-                                        Text {
-                                            text: "Slow movement around planets"
-                                            color: "#89838F"
-                                            font.pixelSize: 9
-                                        }
-                                    }
-
-                                    Item {
-                                        width: Math.max(0, parent.width - 180)
-                                        height: 1
-                                    }
-
-                                    Rectangle {
-                                        width: 48
-                                        height: 26
-                                        radius: 13
-                                        y: (parent.height - height) / 2
-                                        color: root.motionEnabled ? "#A88A5B" : "#393541"
-
-                                        Rectangle {
-                                            width: 20
-                                            height: 20
-                                            radius: 10
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            x: root.motionEnabled ? 25 : 3
-                                            color: "#F7F1E6"
-
-                                            Behavior on x {
-                                                NumberAnimation { duration: 150 }
-                                            }
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.motionEnabled = !root.motionEnabled
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                width: settingsColumn.width
-                                height: 58
-                                radius: 13
-                                color: "#292431"
-                                border.color: "#8E76A8"
-
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 17
-                                    anchors.rightMargin: 17
-                                    spacing: 12
-
-                                    Text {
-                                        text: "✦"
-                                        color: "#D6B67A"
-                                        font.pixelSize: 22
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
-
-                                    Column {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 3
-                                        Text { text: "Manage app categories"; color: "#F0EDF4"; font.pixelSize: 14; font.bold: true }
-                                        Text { text: "Move apps between planets from the launcher"; color: "#A59CAB"; font.pixelSize: 10 }
-                                    }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.managerSearch = ""
-                                        root.categoryManagerOpen = true
-                                    }
-                                }
-                            }
-
+                            Item { width: Math.max(0, parent.width - 160); height: 1 }
                             Text {
-                                text: "ESC  ·  BACK"
-                                color: "#89838F"
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.apps.length
+                                color: root.mutedColor
                                 font.pixelSize: 10
                             }
                         }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: { root.selectedCategory = "All"; root.selectedIndex = 0 }
+                        }
                     }
-                }
-            }
 
-            Rectangle {
-                width: parent.width
-                height: 34
-                radius: 9
-                color: "#19191F"
-                border.color: "#302E37"
-
-                Text {
-                    anchors.centerIn: parent
-
-                    text: root.settingsOpen
-                    ? "CHOOSE YOUR LAUNCHER DESIGN"
-                    : root.searchText.length > 0
-                    ? "↑ ↓ NAVIGATE  ·  ENTER LAUNCH"
-                    : " / SEARCH  ·  ESC BACK / CLOSE"
-
-                    color: "#85818D"
-                    font.pixelSize: 9
-                }
-            }
-        }
-    }
-
-    // CATEGORY MANAGER — edit app-to-planet assignments without leaving the launcher.
-    Rectangle {
-        id: categoryManagerOverlay
-        anchors.fill: parent
-        z: 100
-        visible: root.categoryManagerOpen
-        color: "#E80B0C14"
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 36, 1040)
-            height: Math.min(parent.height - 36, 760)
-            radius: 24
-            color: "#171720"
-            border.width: 1
-            border.color: "#51445E"
-
-            Column {
-                anchors.fill: parent
-                anchors.margins: 24
-                spacing: 16
-
-                Row {
-                    width: parent.width
-                    height: 54
-                    spacing: 12
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 3
-                        Text { text: "CATEGORY CONTROL"; color: "#D6B67A"; font.pixelSize: 10; font.bold: true; font.letterSpacing: 2 }
-                        Text { text: "Organize your applications"; color: "#F0EDF4"; font.pixelSize: 24; font.weight: Font.Light }
-                    }
-                    Item { width: Math.max(0, parent.width - 300); height: 1 }
-                    Rectangle {
-                        width: 92; height: 38; radius: 11
-                        color: "#292631"; border.color: "#51485A"
-                        anchors.verticalCenter: parent.verticalCenter
-                        Text { anchors.centerIn: parent; text: "DONE  ✕"; color: "#E8DFEA"; font.pixelSize: 11; font.bold: true }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.categoryManagerOpen = false }
-                    }
-                }
-
-                Text {
-                    text: "Choose a planet, then add or remove applications. Changes are saved automatically."
-                    color: "#A49DAB"
-                    font.pixelSize: 12
-                    wrapMode: Text.WordWrap
-                }
-
-                Row {
-                    width: parent.width
-                    height: 46
-                    spacing: 8
                     Repeater {
                         model: root.planets
                         delegate: Rectangle {
                             required property var modelData
-                            width: Math.max(92, (parent.width - (root.planets.length - 1) * 8) / Math.max(1, root.planets.length))
+                            width: sidebar.width - 44
                             height: 42
                             radius: 11
-                            color: root.managerPlanetId === modelData.id ? "#393044" : "#22212B"
-                            border.width: root.managerPlanetId === modelData.id ? 1.4 : 1
-                            border.color: root.managerPlanetId === modelData.id ? (modelData.color || "#B99A68") : "#393541"
+                            color: root.selectedCategory === modelData.name ? "#29232D" : "transparent"
+                            border.width: root.selectedCategory === modelData.name ? 1 : 0
+                            border.color: "#514455"
                             Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Rectangle { width: 7; height: 7; radius: 4; color: modelData.color || "#B99A68"; anchors.verticalCenter: parent.verticalCenter }
-                                Text { text: modelData.name; color: "#F0EDF4"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                spacing: 11
+                                Rectangle {
+                                    width: 8
+                                    height: 8
+                                    radius: 4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: modelData.color || root.accentColor
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.name
+                                    color: root.selectedCategory === modelData.name ? root.textColor : "#C5C2CA"
+                                    font.pixelSize: 12
+                                    font.weight: root.selectedCategory === modelData.name ? Font.DemiBold : Font.Normal
+                                }
+                                Item { width: Math.max(0, parent.width - 150); height: 1 }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: root.categoryCount(modelData.name)
+                                    color: root.mutedColor
+                                    font.pixelSize: 10
+                                }
                             }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.managerPlanetId = modelData.id }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: { root.selectedCategory = modelData.name; root.selectedIndex = 0 }
+                            }
+                        }
+                    }
+
+                    Item { LayoutFillHeight: true; width: 1; height: 1 }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: "#29272F"
+                    }
+
+                    Item { width: 1; height: 14 }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 43
+                        radius: 12
+                        color: root.collectionsOpen ? "#29232D" : "#1C1A21"
+                        border.color: "#37313D"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "▤    Your collections"
+                            color: root.textColor
+                            font.pixelSize: 11
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.collectionsOpen = true
+                        }
+                    }
+
+                    Item { width: 1; height: 8 }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 43
+                        radius: 12
+                        color: root.organizerOpen ? "#29232D" : "transparent"
+                        border.color: "#37313D"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: "✦    Organize apps"
+                            color: "#D2C5D5"
+                            font.pixelSize: 11
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: { root.organizerOpen = true; root.organizerSearch = "" }
+                        }
+                    }
+
+                    Item { width: 1; height: 18 }
+
+                    Text {
+                        width: parent.width
+                        text: root.statusText
+                        color: "#77727D"
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 1
+                height: parent.height
+                color: "#25232A"
+            }
+
+            Column {
+                id: content
+                width: parent.width - sidebar.width - 1
+                height: parent.height
+                padding: 30
+                spacing: 20
+
+                Row {
+                    width: parent.width - 60
+                    height: 44
+                    spacing: 12
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+                        Text {
+                            text: root.selectedCategory === "All" ? "Your applications" : root.selectedCategory
+                            color: root.textColor
+                            font.pixelSize: 24
+                            font.weight: Font.DemiBold
+                        }
+                        Text {
+                            text: root.visibleApps.length + " apps  ·  Search, explore, and launch"
+                            color: root.mutedColor
+                            font.pixelSize: 10
+                        }
+                    }
+                    Item { width: Math.max(0, parent.width - 430); height: 1 }
+                    Rectangle {
+                        width: 250
+                        height: 42
+                        radius: 13
+                        color: "#17171D"
+                        border.width: 1
+                        border.color: searchField.activeFocus ? "#806A83" : root.borderColor
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 10
+                            spacing: 8
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "⌕"
+                                color: root.accentColor
+                                font.pixelSize: 22
+                            }
+                            TextInput {
+                                id: searchField
+                                width: parent.width - 62
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: root.textColor
+                                font.pixelSize: 12
+                                clip: true
+                                selectByMouse: true
+                                onTextChanged: { root.searchText = text; root.selectedIndex = 0 }
+                                Text {
+                                    anchors.fill: parent
+                                    text: "Search applications…"
+                                    color: "#77727D"
+                                    font: parent.font
+                                    verticalAlignment: Text.AlignVCenter
+                                    visible: !parent.text && !parent.activeFocus
+                                }
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "⌘"
+                                color: "#77727D"
+                                font.pixelSize: 11
+                            }
                         }
                     }
                 }
 
                 Rectangle {
-                    width: parent.width
-                    height: 44
-                    radius: 11
-                    color: "#22212B"
-                    border.color: "#3A3544"
-                    Row {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        spacing: 9
-                        Text { text: "⌕"; color: "#D6B67A"; font.pixelSize: 22; anchors.verticalCenter: parent.verticalCenter }
-                        TextInput {
-                            id: managerSearchInput
-                            width: parent.width - 40
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: "#F0EDF4"
-                            font.pixelSize: 13
-                            clip: true
-                            selectByMouse: true
-                            text: root.managerSearch
-                            onTextChanged: root.managerSearch = text
-                            Text { anchors.fill: parent; text: "Search installed applications…"; color: "#77717F"; font: parent.font; visible: !parent.text && !parent.activeFocus }
+                    width: parent.width - 60
+                    height: 1
+                    color: "#29272F"
+                }
+
+                Row {
+                    width: parent.width - 60
+                    height: 22
+                    spacing: 8
+                    Text {
+                        text: root.searchText.length ? "SEARCH RESULTS" : "APPLICATIONS"
+                        color: "#8E8794"
+                        font.pixelSize: 9
+                        font.bold: true
+                        font.letterSpacing: 1.6
+                    }
+                    Item { width: Math.max(0, parent.width - 170); height: 1 }
+                    Text {
+                        text: "RIGHT CLICK OR HOLD TO ORGANIZE"
+                        color: "#66616C"
+                        font.pixelSize: 8
+                        font.letterSpacing: 1
+                    }
+                }
+
+                Flickable {
+                    id: appScroll
+                    width: parent.width - 60
+                    height: parent.height - 170
+                    contentWidth: width
+                    contentHeight: appGrid.height
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { }
+                    Grid {
+                        id: appGrid
+                        width: appScroll.width
+                        columns: Math.max(2, Math.floor(width / 178))
+                        spacing: 10
+                        Repeater {
+                            model: root.visibleApps
+                            delegate: Rectangle {
+                                required property var modelData
+                                required property int index
+                                width: (appGrid.width - (appGrid.columns - 1) * appGrid.spacing) / appGrid.columns
+                                height: 76
+                                radius: 14
+                                color: root.selectedIndex === index ? "#29232D" : (appMouse.containsMouse ? "#222027" : "#17171D")
+                                border.width: root.selectedIndex === index ? 1 : 1
+                                border.color: root.selectedIndex === index ? "#806A83" : "#29272F"
+                                Behavior on color { ColorAnimation { duration: 120 } }
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 11
+                                    IconImage {
+                                        width: 36
+                                        height: 36
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        source: root.iconFor(modelData)
+                                    }
+                                    Column {
+                                        width: parent.width - 52
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 4
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.name || modelData.id
+                                            color: root.textColor
+                                            font.pixelSize: 11
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.genericName || modelData.comment || modelData.planet || "Application"
+                                            color: root.mutedColor
+                                            font.pixelSize: 9
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: appMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onEntered: root.selectedIndex = index
+                                    onClicked: mouse.button === Qt.RightButton
+                                        ? (root.organizerOpen = true, root.organizerSearch = modelData.name)
+                                        : root.launchApp(modelData.id)
+                                    onPressAndHold: { root.organizerOpen = true; root.organizerSearch = modelData.name }
+                                }
+                            }
+                        }
+                    }
+
+                    Column {
+                        anchors.centerIn: parent
+                        visible: root.visibleApps.length === 0
+                        spacing: 8
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "No applications found"
+                            color: root.textColor
+                            font.pixelSize: 16
+                            font.weight: Font.DemiBold
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Try another search or category."
+                            color: root.mutedColor
+                            font.pixelSize: 11
                         }
                     }
                 }
 
                 Row {
-                    width: parent.width
+                    width: parent.width - 60
                     height: 24
-                    Text { text: "APPLICATION"; color: "#807989"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
-                    Item { width: Math.max(0, parent.width - 220); height: 1 }
-                    Text { text: "CURRENT CATEGORY"; color: "#807989"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+                    spacing: 8
+                    Text { text: "↑  ↓"; color: root.accentColor; font.pixelSize: 10 }
+                    Text { text: "Navigate"; color: root.mutedColor; font.pixelSize: 9 }
+                    Item { width: 10; height: 1 }
+                    Text { text: "↵"; color: root.accentColor; font.pixelSize: 10 }
+                    Text { text: "Launch"; color: root.mutedColor; font.pixelSize: 9 }
+                    Item { width: 10; height: 1 }
+                    Text { text: "ESC"; color: root.accentColor; font.pixelSize: 10 }
+                    Text { text: "Close"; color: root.mutedColor; font.pixelSize: 9 }
+                    Item { width: Math.max(0, parent.width - 430); height: 1 }
+                    Text { text: "YUJRUU OS  ·  DESKTOP"; color: "#66616C"; font.pixelSize: 8; font.letterSpacing: 1.2 }
                 }
+            }
+        }
 
-                Flickable {
-                    width: parent.width
-                    height: Math.max(100, parent.height - 260)
-                    contentWidth: width
-                    contentHeight: appManagerList.implicitHeight
-                    clip: true
+        CustomListsPanel {
+            anchors.fill: parent
+            z: 30
+            visible: root.collectionsOpen
+            apps: root.apps
+            onClosed: root.collectionsOpen = false
+        }
 
-                    Column {
-                        id: appManagerList
+        Rectangle {
+            anchors.fill: parent
+            z: 40
+            visible: root.organizerOpen
+            color: "#D909090B"
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 50, 850)
+                height: Math.min(parent.height - 50, 650)
+                radius: 22
+                color: "#141318"
+                border.color: "#514455"
+                border.width: 1
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 16
+
+                    Row {
                         width: parent.width
-                        spacing: 7
+                        height: 44
+                        Column {
+                            spacing: 3
+                            Text { text: "ORGANIZE LIBRARY"; color: root.accentColor; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
+                            Text { text: "Move apps between categories"; color: root.textColor; font.pixelSize: 21; font.weight: Font.DemiBold }
+                        }
+                        Item { width: Math.max(0, parent.width - 440); height: 1 }
+                        Rectangle {
+                            width: 84
+                            height: 36
+                            radius: 10
+                            color: "#29232D"
+                            Text { anchors.centerIn: parent; text: "DONE  ×"; color: root.textColor; font.pixelSize: 10; font.bold: true }
+                            MouseArea { anchors.fill: parent; onClicked: root.organizerOpen = false }
+                        }
+                    }
 
-                        Repeater {
-                            model: root.apps.filter(app => {
-                                let q = root.managerSearch.trim().toLowerCase()
-                                return !q || (app.name || "").toLowerCase().includes(q) || (app.genericName || "").toLowerCase().includes(q)
-                            }).sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+                    Rectangle {
+                        width: parent.width
+                        height: 42
+                        radius: 11
+                        color: "#1D1B22"
+                        border.color: "#37313D"
+                        TextInput {
+                            id: organizerField
+                            anchors.fill: parent
+                            anchors.leftMargin: 13
+                            anchors.rightMargin: 13
+                            verticalAlignment: Text.AlignVCenter
+                            color: root.textColor
+                            font.pixelSize: 12
+                            text: root.organizerSearch
+                            onTextChanged: root.organizerSearch = text
+                            Text {
+                                anchors.fill: parent
+                                text: "Find an application…"
+                                color: "#77727D"
+                                font: parent.font
+                                verticalAlignment: Text.AlignVCenter
+                                visible: !parent.text && !parent.activeFocus
+                            }
+                        }
+                    }
 
-                            delegate: Rectangle {
-                                required property var modelData
-                                width: appManagerList.width
-                                height: 58
-                                radius: 11
-                                color: "#201F29"
-                                border.color: "#34313D"
-
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 12
-                                    anchors.rightMargin: 12
-                                    spacing: 10
-
-                                    IconImage {
-                                        width: 30; height: 30
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        source: root.appIconPath(modelData)
-                                    }
-
-                                    Column {
-                                        width: Math.max(100, parent.width - 310)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 3
-                                        Text { width: parent.width; text: modelData.name; color: "#F0EDF4"; font.pixelSize: 12; elide: Text.ElideRight }
-                                        Text { width: parent.width; text: modelData.genericName || modelData.comment || modelData.id; color: "#898391"; font.pixelSize: 9; elide: Text.ElideRight }
-                                    }
-
-                                    Item { width: Math.max(0, parent.width - 420); height: 1 }
-
-                                    Text {
-                                        width: 110
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: modelData.planet || "Other"
-                                        color: "#B6AFC0"
-                                        font.pixelSize: 10
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Rectangle {
-                                        width: 94; height: 32; radius: 9
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: modelData.planet === (root.planets.find(p => p.id === root.managerPlanetId) || {}).name ? "#392D3B" : "#2B2934"
-                                        border.color: modelData.planet === (root.planets.find(p => p.id === root.managerPlanetId) || {}).name ? "#C28A9B" : "#514A59"
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: modelData.planet === (root.planets.find(p => p.id === root.managerPlanetId) || {}).name ? "REMOVE" : "ADD HERE"
-                                            color: "#F0E7EF"
-                                            font.pixelSize: 9
-                                            font.bold: true
+                    Flickable {
+                        width: parent.width
+                        height: parent.height - 120
+                        contentWidth: width
+                        contentHeight: organizeColumn.height
+                        clip: true
+                        Column {
+                            id: organizeColumn
+                            width: parent.width
+                            spacing: 7
+                            Repeater {
+                                model: root.apps.filter(app => {
+                                    const q = root.organizerSearch.trim().toLowerCase()
+                                    return !q || [app.name, app.genericName, app.id].join(" ").toLowerCase().includes(q)
+                                }).sort((a,b) => String(a.name).localeCompare(String(b.name)))
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    width: organizeColumn.width
+                                    height: 66
+                                    radius: 11
+                                    color: "#1D1B22"
+                                    border.color: "#302C36"
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: 10
+                                        spacing: 10
+                                        IconImage { width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter; source: root.iconFor(modelData) }
+                                        Column {
+                                            width: 150
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 3
+                                            Text { width: parent.width; text: modelData.name || modelData.id; color: root.textColor; font.pixelSize: 10; elide: Text.ElideRight }
+                                            Text { width: parent.width; text: modelData.planet || "Other"; color: root.mutedColor; font.pixelSize: 9 }
                                         }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                let target = root.planets.find(p => p.id === root.managerPlanetId)
-                                                if (!target) return
-                                                if (modelData.planet === target.name) {
-                                                    let other = root.planets.find(p => p.id === "other") || root.planets[root.planets.length - 1]
-                                                    if (other) root.assignAppToPlanet(modelData, other)
-                                                } else {
-                                                    root.assignAppToPlanet(modelData, target)
+                                        Item { width: Math.max(0, parent.width - 205 - root.planets.length * 66); height: 1 }
+                                        Repeater {
+                                            model: root.planets
+                                            delegate: Rectangle {
+                                                required property var modelData: modelData
+                                                width: 62
+                                                height: 30
+                                                radius: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: modelData.name === modelData.planet ? "#29232D" : "#24212A"
+                                                border.color: modelData.name === modelData.planet ? root.accentColor : "#393440"
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: modelData.name
+                                                    color: "#DDD5E0"
+                                                    font.pixelSize: 8
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    onClicked: root.assignCategory(modelData, modelData.name)
                                                 }
                                             }
                                         }
@@ -1752,14 +860,23 @@ PanelWindow {
                         }
                     }
                 }
-
-                Text {
-                    text: "Removing an app sends it to Other. Moving an app to a new planet removes it from its previous one."
-                    color: "#77717F"
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
             }
+        }
+    }
+
+    Timer {
+        id: closeTimer
+        interval: 160
+        onTriggered: {
+            root.visible = false
+            root.closing = false
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible) {
+            closing = false
+            Qt.callLater(() => searchField.forceActiveFocus())
         }
     }
 }
