@@ -1,0 +1,1591 @@
+
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Controls
+
+FloatingWindow {
+    id: root
+
+    visible: false
+    title: "Yujruu Settings"
+    implicitWidth: 1000
+    implicitHeight: 680
+    color: "transparent"
+
+    // STATE
+    property bool loadingAppearance: true
+    property bool isLight: false
+    property string accentColor: "#91a9ff"
+    property real transparency: 0.95
+    property real blurAmount: 20
+    property int currentPage: 0
+    property var integrationSnapshot: ({})
+    property bool integrationsLoading: false
+    property string integrationMessage: ""
+
+    property string homeDirectory: String(Quickshell.env("HOME") || "")
+    property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
+    property string configHome: root.requestedConfigHome.startsWith("/") ? root.requestedConfigHome : (root.homeDirectory + "/.config")
+
+    function projectFile(relativePath) {
+        return decodeURIComponent(Qt.resolvedUrl(relativePath).toString().replace("file://", ""))
+    }
+
+    // CHROMATIC ENGINE
+    property var chromaticPalette: ({})
+    property bool chromaticEnabled: false
+
+    // POWER PROFILES
+    property string currentProfile: "balanced"
+    property string pendingProfile: ""
+
+    // BACKGROUND SERVICES
+    property var backgroundServices: []
+    property string serviceFilter: "All"
+    property string serviceSearch: ""
+    property bool servicesLoading: false
+    property string pendingService: ""
+    property string pendingAction: ""
+
+    function refreshServices() {
+        if (!servicesReader.running) {
+            servicesLoading = true
+            servicesReader.running = true
+        }
+    }
+
+    function refreshProfile() {
+        profileReader.running = true
+    }
+
+    function refreshIntegrations() {
+        if (!integrationReader.running) {
+            integrationsLoading = true
+            integrationReader.running = true
+        }
+    }
+
+    function runIntegration(args) {
+        if (integrationAction.running) return
+        integrationAction.command = ["python3", root.projectFile("../../core/integrations/desktop.py")].concat(args)
+        integrationAction.running = true
+        integrationMessage = "Applying change…"
+    }
+
+    function selectProfile(profile) {
+        if (root.currentProfile === profile)
+            return
+
+            root.pendingProfile = profile
+            profileSetter.running = true
+    }
+
+    // SINGLE INSTANCE IPC
+    IpcHandler {
+        target: "yujruuSettings"
+
+        function open() {
+            root.currentPage = 0
+            root.visible = false
+
+            Qt.callLater(function() {
+                root.visible = true
+                root.raise()
+                root.requestActivate()
+            })
+        }
+    }
+
+
+    // COLORS
+    // Deep Dark palette — independent from Chromatic wallpaper colors.
+
+    property color backgroundBaseColor: isLight ? "#edf1f8" : "#09090B"
+    property color sidebarBaseColor: isLight ? "#f8faff" : "#101014"
+    property color cardBaseColor: isLight ? "#ffffff" : "#18181D"
+    property color mainTextColor: isLight ? "#202738" : "#F4F4F5"
+    property color secondaryTextColor: isLight ? "#68748a" : "#A1A1AA"
+    property color accent: accentColor
+
+    property color backgroundSurfaceColor: Qt.rgba(
+        backgroundBaseColor.r,
+        backgroundBaseColor.g,
+        backgroundBaseColor.b,
+        transparency
+    )
+
+    property color sidebarSurfaceColor: Qt.rgba(
+        sidebarBaseColor.r,
+        sidebarBaseColor.g,
+        sidebarBaseColor.b,
+        transparency
+    )
+
+    property color cardSurfaceColor: Qt.rgba(
+        cardBaseColor.r,
+        cardBaseColor.g,
+        cardBaseColor.b,
+        transparency
+    )
+
+    function loadAppearance(rawText) {
+        try {
+            const data = JSON.parse(rawText)
+
+            root.loadingAppearance = true
+
+            if (typeof data.isLight === "boolean")
+                root.isLight = data.isLight
+
+                if (typeof data.accentColor === "string")
+                    root.accentColor = data.accentColor
+
+                    if (typeof data.transparency === "number")
+                        root.transparency = data.transparency
+
+                        if (typeof data.blurAmount === "number")
+                            root.blurAmount = data.blurAmount
+
+                            if (data.chromatic && typeof data.chromatic === "object") {
+                                root.chromaticPalette = data.chromatic
+                                root.chromaticEnabled = data.chromatic.enabled === true
+                            } else {
+                                root.chromaticPalette = ({})
+                                root.chromaticEnabled = false
+                            }
+
+                            root.loadingAppearance = false
+                            blurApplyTimer.restart()
+
+        } catch (error) {
+            root.loadingAppearance = false
+            console.error("Appearance JSON error:", error)
+        }
+    }
+
+    FileView {
+        id: appearanceFile
+        path: root.configHome + "/yujruu-os/appearance.json"
+        watchChanges: true
+        onLoaded: root.loadAppearance(text())
+        onFileChanged: reload()
+    }
+
+    Process {
+        id: appearanceWriter
+
+        command: [
+            "python",
+            root.projectFile("../../core/appearance.py"),
+            "update",
+            JSON.stringify({
+                accentColor: root.accentColor,
+                isLight: root.isLight,
+                transparency: root.transparency,
+                blurAmount: root.blurAmount
+            })
+        ]
+    }
+
+    onIsLightChanged: {
+        if (!loadingAppearance)
+            saveTimer.restart()
+    }
+
+    onAccentColorChanged: {
+        if (!loadingAppearance)
+            saveTimer.restart()
+    }
+
+    onTransparencyChanged: {
+        if (!loadingAppearance)
+            saveTimer.restart()
+    }
+
+    onBlurAmountChanged: {
+        if (!loadingAppearance) {
+            saveTimer.restart()
+            blurApplyTimer.restart()
+        }
+    }
+
+    Process {
+        id: blurApplier
+
+        command: [
+            "hyprctl",
+            "eval",
+            "hl.config({ decoration = { blur = { size = " +
+            Math.round(root.blurAmount) +
+            " } } })"
+        ]
+    }
+
+    Timer {
+        id: blurApplyTimer
+        interval: 120
+        repeat: false
+
+        onTriggered: {
+            if (!root.loadingAppearance)
+                blurApplier.startDetached()
+        }
+    }
+
+    Timer {
+        id: saveTimer
+        interval: 400
+        repeat: false
+
+        onTriggered: {
+            if (!root.loadingAppearance)
+                appearanceWriter.startDetached()
+        }
+    }
+
+    // READ CURRENT POWER PROFILE
+    Process {
+        id: profileReader
+        command: ["powerprofilesctl", "get"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const profile = text.trim()
+
+                if (profile === "balanced" ||
+                    profile === "performance" ||
+                    profile === "power-saver") {
+                    root.currentProfile = profile
+                    }
+            }
+        }
+    }
+
+    // CHANGE POWER PROFILE
+    Process {
+        id: profileSetter
+
+        command: [
+            "powerprofilesctl",
+            "set",
+            root.pendingProfile
+        ]
+
+        onExited: {
+            root.refreshProfile()
+            root.pendingProfile = ""
+        }
+    }
+
+    Process {
+        id: integrationReader
+        command: ["python3", root.projectFile("../../core/integrations/desktop.py"), "snapshot"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.integrationSnapshot = JSON.parse(text)
+                    root.integrationMessage = "System integrations refreshed"
+                } catch (error) {
+                    root.integrationMessage = "Could not read integration status"
+                    console.error("Integration snapshot:", error)
+                }
+                root.integrationsLoading = false
+            }
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                root.integrationsLoading = false
+                root.integrationMessage = "One or more integrations could not be queried"
+            }
+        }
+    }
+
+    Process {
+        id: integrationAction
+        onExited: (exitCode) => {
+            root.integrationMessage = exitCode === 0 ? "Change applied" : "The requested change failed"
+            root.refreshIntegrations()
+        }
+    }
+
+    Component.onCompleted: {
+        root.refreshProfile()
+        root.refreshServices()
+    }
+
+    // BACKGROUND SERVICES READER
+    Process {
+        id: servicesReader
+
+        command: [
+            "python",
+            root.projectFile("../../core/services_monitor.py")
+        ]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.backgroundServices = JSON.parse(text)
+                } catch (error) {
+                    console.error("Services JSON error:", error)
+                    root.backgroundServices = []
+                }
+
+                root.servicesLoading = false
+            }
+        }
+
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                console.error("Services monitor failed:", exitCode)
+                root.servicesLoading = false
+            }
+        }
+    }
+
+
+    // BACKGROUND SERVICES CONTROLLER
+    Process {
+        id: serviceController
+
+        stdout: StdioCollector {
+            id: serviceControllerStdout
+        }
+
+        stderr: StdioCollector {
+            id: serviceControllerStderr
+        }
+
+        onExited: (exitCode) => {
+            const service = root.pendingService
+            const action = root.pendingAction
+
+            if (exitCode === 0) {
+                root.serviceResultMessage =
+                (action === "start" ? "Started " : "Stopped ")
+                + service + " successfully."
+            } else {
+                const errorText = serviceControllerStderr.text.trim()
+                || serviceControllerStdout.text.trim()
+
+                root.serviceResultMessage =
+                "Failed to " + action + " " + service + ".\n\n"
+                + (errorText || "Process exited with code " + exitCode)
+            }
+
+            root.pendingService = ""
+            root.pendingAction = ""
+
+            root.refreshServices()
+            serviceResultDialog.open()
+        }
+    }
+
+    // SERVICE CONFIRMATION
+    Dialog {
+        id: serviceConfirmDialog
+        title: "Confirm Service Action"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Yes | Dialog.No
+
+        Label {
+            text: "Are you sure you want to "
+            + root.pendingAction + " "
+            + root.pendingService + "?"
+
+            wrapMode: Text.Wrap
+            color: root.mainTextColor
+        }
+
+        onAccepted: {
+            serviceController.command = [
+                "pkexec",
+                "/usr/bin/python",
+                root.projectFile("../../core/service_control.py"),
+                root.pendingAction,
+                root.pendingService
+            ]
+
+            serviceController.running = true
+        }
+    }
+
+    // SERVICE OPERATION RESULT
+    Dialog {
+        id: serviceResultDialog
+        title: "Service Operation Result"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok
+
+        Label {
+            text: root.serviceResultMessage
+            wrapMode: Text.Wrap
+            color: root.mainTextColor
+        }
+    }
+
+
+    // MAIN WINDOW
+    Rectangle {
+        anchors.fill: parent
+        radius: 18
+        color: root.backgroundSurfaceColor
+        border.width: 1
+        border.color: Qt.rgba(
+            root.accent.r,
+            root.accent.g,
+            root.accent.b,
+            0.2
+        )
+
+        Row {
+            anchors.fill: parent
+            spacing: 0
+
+            // SIDEBAR
+            Rectangle {
+                width: 230
+                height: parent.height
+                color: root.sidebarSurfaceColor
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 20
+                    spacing: 12
+
+                    Text {
+                        text: "Yujruu OS"
+                        color: root.mainTextColor
+                        font.pixelSize: 25
+                        font.bold: true
+                    }
+
+                    Text {
+                        text: "SYSTEM SETTINGS"
+                        color: root.secondaryTextColor
+                        font.pixelSize: 10
+                        font.bold: true
+                        font.letterSpacing: 1.2
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: root.secondaryTextColor
+                        opacity: 0.2
+                    }
+
+                    Repeater {
+                        model: ["Appearance", "Display", "System", "About", "Connectivity"]
+
+                        delegate: Rectangle {
+                            required property string modelData
+                            required property int index
+
+                            width: parent.width
+                            height: 46
+                            radius: 10
+
+                            color: root.currentPage === index
+                            ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.14)
+                            : "transparent"
+
+                            Rectangle {
+                                width: 3
+                                height: 24
+                                radius: 2
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: root.accent
+                                visible: root.currentPage === index
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.leftMargin: 14
+                                text: modelData
+                                color: root.currentPage === index
+                                ? root.accent
+                                : root.mainTextColor
+                                font.pixelSize: 14
+                                font.bold: root.currentPage === index
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { root.currentPage = index; if (index === 4) root.refreshIntegrations() }
+                            }
+
+                            Behavior on color {
+                                ColorAnimation { duration: 160 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // CONTENT
+            Rectangle {
+                width: parent.width - 230
+                height: parent.height
+                color: "transparent"
+
+                Flickable {
+                    anchors.fill: parent
+                    anchors.margins: 30
+                    contentWidth: width
+                    contentHeight: contentColumn.implicitHeight
+                    clip: true
+
+                    Column {
+                        id: contentColumn
+                        width: parent.width
+                        spacing: 22
+
+                        // APPEARANCE HEADER
+                        Column {
+                            width: parent.width
+                            spacing: 8
+                            visible: root.currentPage === 0
+
+                            Text {
+                                text: "Appearance"
+                                color: root.mainTextColor
+                                font.pixelSize: 28
+                                font.bold: true
+                            }
+
+                            Text {
+                                text: "Customize the look and feel of Yujruu OS."
+                                color: root.secondaryTextColor
+                                font.pixelSize: 13
+                            }
+                        }
+
+                        // THEME CARD
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 125
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
+
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 14
+
+                                Text {
+                                    text: "Theme"
+                                    color: root.mainTextColor
+                                    font.pixelSize: 17
+                                    font.bold: true
+                                }
+
+                                Row {
+                                    spacing: 10
+
+                                    Repeater {
+                                        model: [
+                                            { label: "Dark", symbol: "☾", light: false },
+                                            { label: "Light", symbol: "☀", light: true }
+                                        ]
+
+                                        delegate: Rectangle {
+                                            required property var modelData
+
+                                            width: 115
+                                            height: 42
+                                            radius: 10
+
+                                            color: root.isLight === modelData.light
+                                            ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
+                                            : Qt.rgba(
+                                                root.secondaryTextColor.r,
+                                                root.secondaryTextColor.g,
+                                                root.secondaryTextColor.b,
+                                                0.06
+                                            )
+
+                                            border.width: root.isLight === modelData.light ? 1 : 0
+                                            border.color: root.accent
+
+                                            Row {
+                                                anchors.centerIn: parent
+                                                spacing: 9
+
+                                                Text {
+                                                    text: modelData.symbol
+                                                    color: root.isLight === modelData.light
+                                                    ? root.accent
+                                                    : root.secondaryTextColor
+                                                    font.pixelSize: 17
+                                                }
+
+                                                Text {
+                                                    text: modelData.label
+                                                    color: root.isLight === modelData.light
+                                                    ? root.accent
+                                                    : root.mainTextColor
+                                                    font.pixelSize: 13
+                                                    font.bold: root.isLight === modelData.light
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.isLight = modelData.light
+                                            }
+
+                                            Behavior on color {
+                                                ColorAnimation { duration: 160 }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ACCENT CARD
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 155
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
+
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 14
+
+                                Text {
+                                    text: "Accent Color"
+                                    color: root.mainTextColor
+                                    font.pixelSize: 17
+                                    font.bold: true
+                                }
+
+                                Row {
+                                    spacing: 12
+
+                                    Repeater {
+                                        model: [
+                                            "#91a9ff",
+                                            "#ff6699",
+                                            "#36d6c5",
+                                            "#e5b96b",
+                                            "#bd93f9",
+                                            "#50fa7b"
+                                        ]
+
+                                        delegate: Rectangle {
+                                            required property string modelData
+
+                                            width: 32
+                                            height: 32
+                                            radius: 16
+                                            color: modelData
+                                            border.width: root.accentColor === modelData ? 3 : 0
+                                            border.color: root.mainTextColor
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.accentColor = modelData
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    text: root.accentColor
+                                    color: root.secondaryTextColor
+                                    font.pixelSize: 12
+                                }
+                            }
+                        }
+
+                        // TRANSPARENCY CARD
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 125
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
+
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 12
+
+                                Text {
+                                    text: "Transparency"
+                                    color: root.mainTextColor
+                                    font.pixelSize: 17
+                                    font.bold: true
+                                }
+
+                                Slider {
+                                    id: transparencySlider
+                                    width: parent.width
+                                    from: 0.3
+                                    to: 1.0
+                                    value: root.transparency
+                                    onMoved: root.transparency = value
+                                }
+
+                                Text {
+                                    text: Math.round(root.transparency * 100) + "%"
+                                    color: root.accent
+                                    font.pixelSize: 12
+                                }
+                            }
+                        }
+
+                        // BLUR CARD
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 125
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(
+                                root.secondaryTextColor.r,
+                                root.secondaryTextColor.g,
+                                root.secondaryTextColor.b,
+                                0.12
+                            )
+
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 12
+
+                                Text {
+                                    text: "Blur Amount"
+                                    color: root.mainTextColor
+                                    font.pixelSize: 17
+                                    font.bold: true
+                                }
+
+                                Slider {
+                                    id: blurSlider
+                                    width: parent.width
+                                    from: 0
+                                    to: 40
+                                    value: root.blurAmount
+                                    onMoved: root.blurAmount = value
+                                }
+
+                                Text {
+                                    text: Math.round(root.blurAmount)
+                                    color: root.accent
+                                    font.pixelSize: 12
+                                }
+                            }
+                        }
+
+                        // DISPLAY PAGE
+                        Column {
+                            visible: root.currentPage === 1
+                            width: parent.width
+                            spacing: 10
+
+                            Text {
+                                text: "Display"
+                                color: root.mainTextColor
+                                font.pixelSize: 28
+                                font.bold: true
+                            }
+
+                            Text {
+                                text: "Display settings are coming soon."
+                                color: root.secondaryTextColor
+                                font.pixelSize: 14
+                            }
+                        }
+
+                        // SYSTEM PAGE
+                        Column {
+                            visible: root.currentPage === 2
+                            width: parent.width
+                            spacing: 18
+
+                            Column {
+                                spacing: 8
+
+                                Text {
+                                    text: "Power Profiles"
+                                    color: root.mainTextColor
+                                    font.pixelSize: 28
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    text: "Choose how your system balances performance and power usage."
+                                    color: root.secondaryTextColor
+                                    font.pixelSize: 13
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 64
+                                radius: 12
+                                color: root.cardSurfaceColor
+                                border.width: 1
+                                border.color: Qt.rgba(
+                                    root.accent.r,
+                                    root.accent.g,
+                                    root.accent.b,
+                                    0.25
+                                )
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: 16
+                                    spacing: 10
+
+                                    Rectangle {
+                                        width: 9
+                                        height: 9
+                                        radius: 5
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: root.accent
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "Active profile: " +
+                                        root.currentProfile.replace("-", " ")
+                                        color: root.mainTextColor
+                                        font.pixelSize: 14
+                                        font.bold: true
+                                    }
+                                }
+                            }
+
+                            Repeater {
+                                model: [
+                                    {
+                                        name: "Balanced",
+                                        description: "Recommended for everyday use.",
+                                        profile: "balanced",
+                                        symbol: "◈"
+                                    },
+                                    {
+                                        name: "Performance",
+                                        description: "Prioritize CPU performance.",
+                                        profile: "performance",
+                                        symbol: "↗"
+                                    },
+                                    {
+                                        name: "Power Saver",
+                                        description: "Reduce power usage when possible.",
+                                        profile: "power-saver",
+                                        symbol: "⌁"
+                                    }
+                                ]
+
+                                delegate: Rectangle {
+                                    required property var modelData
+
+                                    width: contentColumn.width
+                                    height: 100
+                                    radius: 14
+
+                                    color: root.currentProfile === modelData.profile
+                                    ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.12)
+                                    : root.cardSurfaceColor
+
+                                    border.width: 1
+                                    border.color: root.currentProfile === modelData.profile
+                                    ? root.accent
+                                    : Qt.rgba(
+                                        root.secondaryTextColor.r,
+                                        root.secondaryTextColor.g,
+                                        root.secondaryTextColor.b,
+                                        0.12
+                                    )
+
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: 18
+                                        spacing: 14
+
+                                        Text {
+                                            width: 30
+                                            height: parent.height
+                                            text: modelData.symbol
+                                            color: root.accent
+                                            font.pixelSize: 25
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - 100
+                                            spacing: 6
+
+                                            Text {
+                                                text: modelData.name
+                                                color: root.mainTextColor
+                                                font.pixelSize: 16
+                                                font.bold: true
+                                            }
+
+                                            Text {
+                                                text: modelData.description
+                                                color: root.secondaryTextColor
+                                                font.pixelSize: 12
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.currentProfile === modelData.profile
+                                            ? "ACTIVE"
+                                            : "SELECT"
+                                            color: root.currentProfile === modelData.profile
+                                            ? root.accent
+                                            : root.secondaryTextColor
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+
+                                        onClicked: {
+                                            root.selectProfile(modelData.profile)
+                                        }
+                                    }
+
+                                    Behavior on color {
+                                        ColorAnimation { duration: 160 }
+                                    }
+                                }
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: "Power profile changes are applied immediately. Available modes depend on your hardware."
+                                color: root.secondaryTextColor
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+
+                        // BACKGROUND SERVICES
+                        Column {
+                            width: contentColumn.width
+                            spacing: 16
+                            visible: root.currentPage === 2
+
+                            Rectangle {
+                                width: parent.width
+                                height: 1
+                                color: Qt.rgba(
+                                    root.secondaryTextColor.r,
+                                    root.secondaryTextColor.g,
+                                    root.secondaryTextColor.b,
+                                    0.2
+                                )
+                            }
+
+                            Text {
+                                text: "Background Services"
+                                color: root.mainTextColor
+                                font.pixelSize: 21
+                                font.bold: true
+                            }
+
+                            Text {
+                                text: "View currently running system services."
+                                color: root.secondaryTextColor
+                                font.pixelSize: 13
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 12
+
+                                Rectangle {
+                                    width: 130
+                                    height: 38
+                                    radius: 10
+                                    color: root.accentColor
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Refresh"
+                                        color: "#17171c"
+                                        font.bold: true
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.refreshServices()
+                                    }
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: root.backgroundServices.length +
+                                    " running services"
+                                    color: root.secondaryTextColor
+                                    font.pixelSize: 13
+                                }
+                            }
+
+                            Text {
+                                visible: root.servicesLoading
+                                text: "Loading services..."
+                                color: root.secondaryTextColor
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 7
+
+                                Repeater {
+                                    model: [
+                                        "All",
+                                        "Essential",
+                                        "System",
+                                        "Optional",
+                                        "User Session"
+                                    ]
+
+                                    delegate: Rectangle {
+                                        required property string modelData
+
+                                        width: modelData === "User Session" ? 112 : 88
+                                        height: 34
+                                        radius: 9
+
+                                        color: root.serviceFilter === modelData
+                                        ? root.accentColor
+                                        : Qt.rgba(
+                                            root.secondaryTextColor.r,
+                                            root.secondaryTextColor.g,
+                                            root.secondaryTextColor.b,
+                                            0.08
+                                        )
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            color: root.serviceFilter === modelData
+                                            ? "#17171c"
+                                            : root.mainTextColor
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.serviceFilter = modelData
+                                        }
+                                    }
+                                }
+                            }
+
+                            TextField {
+                                width: parent.width
+                                height: 40
+                                placeholderText: "Search services..."
+                                text: root.serviceSearch
+                                onTextChanged: root.serviceSearch = text
+                                color: root.mainTextColor
+                                placeholderTextColor: root.secondaryTextColor
+                                font.pixelSize: 13
+
+                                background: Rectangle {
+                                    radius: 10
+                                    color: root.cardSurfaceColor
+                                    border.width: 1
+                                    border.color: Qt.rgba(
+                                        root.secondaryTextColor.r,
+                                        root.secondaryTextColor.g,
+                                        root.secondaryTextColor.b,
+                                        0.2
+                                    )
+                                }
+                            }
+
+                            Repeater {
+                                model: root.backgroundServices.filter(function(service) {
+                                    if (root.serviceFilter !== "All" &&
+                                        service.category !== root.serviceFilter)
+                                        return false
+
+                                        var query = root.serviceSearch.trim().toLowerCase()
+
+                                        var matchesSearch =
+                                        service.name.toLowerCase().includes(query) ||
+                                        service.description.toLowerCase().includes(query)
+
+                                        return matchesSearch
+                                })
+
+                                delegate: Rectangle {
+                                    width: parent.width
+                                    height: 148
+                                    radius: 12
+
+                                    color: root.cardSurfaceColor
+
+                                    border.width: 1
+                                    border.color: Qt.rgba(
+                                        root.secondaryTextColor.r,
+                                        root.secondaryTextColor.g,
+                                        root.secondaryTextColor.b,
+                                        0.1
+                                    )
+
+                                    Column {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 14
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 28
+                                        spacing: 5
+
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.name
+                                            color: root.mainTextColor
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.description
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.category + "  •  " +
+                                            modelData.reason
+                                            color: root.accentColor
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.protected
+                                            ? "Protected • System changes restricted"
+                                            : "Not Protected • Optional service"
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: "CPU: " +
+                                            (modelData.cpuPercent === null
+                                            ? "N/A"
+                                            : modelData.cpuPercent + "%") +
+                                            "    RAM: " + modelData.memoryMB +
+                                            " MB    Tasks: " + modelData.tasks
+                                            color: root.accentColor
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Row {
+                                            spacing: 8
+
+                                            visible: modelData.category === "Optional" &&
+                                            modelData.protected === false
+
+                                            Rectangle {
+                                                width: 76
+                                                height: 27
+                                                radius: 7
+                                                color: root.accentColor
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: modelData.status === "active"
+                                                    ? "Stop"
+                                                    : "Start"
+                                                    color: "#17171c"
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+
+                                                    onClicked: {
+                                                        root.pendingService = modelData.name
+                                                        root.pendingAction =
+                                                        modelData.status === "active"
+                                                        ? "stop"
+                                                        : "start"
+
+                                                        serviceConfirmDialog.open()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ABOUT PAGE
+                        Column {
+                            visible: root.currentPage === 3
+                            width: parent.width
+                            spacing: 10
+
+                            Text {
+                                text: "About Yujruu OS"
+                                color: root.mainTextColor
+                                font.pixelSize: 28
+                                font.bold: true
+                            }
+
+                            Text {
+                                text: "Yujruu OS"
+                                color: root.accent
+                                font.pixelSize: 18
+                                font.bold: true
+                            }
+                        }
+
+                        // REAL DESKTOP INTEGRATIONS
+                        Column {
+                            visible: root.currentPage === 4
+                            width: parent.width
+                            spacing: 16
+
+                            Row {
+                                width: parent.width
+                                spacing: 12
+                                Column {
+                                    width: parent.width - 150
+                                    spacing: 5
+                                    Text {
+                                        text: "Connectivity & devices"
+                                        color: root.mainTextColor
+                                        font.pixelSize: 27
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        text: "Live controls backed by NetworkManager, PipeWire, BlueZ, and Hyprland."
+                                        color: root.secondaryTextColor
+                                        font.pixelSize: 12
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                                Rectangle {
+                                    width: 126
+                                    height: 38
+                                    radius: 10
+                                    color: root.accentColor
+                                    Text { anchors.centerIn: parent; text: root.integrationsLoading ? "Refreshing…" : "Refresh"; color: "#17171c"; font.pixelSize: 11; font.bold: true }
+                                    MouseArea { anchors.fill: parent; onClicked: root.refreshIntegrations() }
+                                }
+                            }
+
+                            Text {
+                                text: root.integrationMessage
+                                color: root.secondaryTextColor
+                                font.pixelSize: 10
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 130
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 10
+                                    Row {
+                                        width: parent.width
+                                        Text { text: "NETWORK MANAGER"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                        Item { width: Math.max(0, parent.width - 250); height: 1 }
+                                        Text {
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available ? "CONNECTED TO SYSTEM" : "UNAVAILABLE"
+                                            color: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available ? "#8FBFA2" : "#D49A9A"
+                                            font.pixelSize: 9
+                                            font.bold: true
+                                        }
+                                    }
+                                    Row {
+                                        width: parent.width
+                                        spacing: 10
+                                        Column {
+                                            width: parent.width - 130
+                                            spacing: 4
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available
+                                                    ? (root.integrationSnapshot.integrations.network.wifiEnabled ? "Wi-Fi is enabled" : "Wi-Fi is disabled")
+                                                    : (root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network ? root.integrationSnapshot.integrations.network.reason || "NetworkManager is unavailable" : "Checking NetworkManager…")
+                                                color: root.mainTextColor
+                                                font.pixelSize: 14
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.devices
+                                                    ? root.integrationSnapshot.integrations.network.devices.length + " network devices detected"
+                                                    : "Network status is not available"
+                                                color: root.secondaryTextColor
+                                                font.pixelSize: 10
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 112
+                                            height: 36
+                                            radius: 9
+                                            color: root.accentColor
+                                            opacity: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available ? 1 : 0.35
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
+                                                color: "#17171c"
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available
+                                                onClicked: root.runIntegration(["wifi", root.integrationSnapshot.integrations.network.wifiEnabled ? "off" : "on"])
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 166
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 10
+                                    Text { text: "PIPEWIRE AUDIO"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                    Row {
+                                        width: parent.width
+                                        spacing: 12
+                                        Column {
+                                            width: parent.width - 145
+                                            spacing: 4
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output
+                                                    ? "Output · " + Math.round(root.integrationSnapshot.integrations.audio.output.volume * 100) + "%" + (root.integrationSnapshot.integrations.audio.output.muted ? " · Muted" : "")
+                                                    : "Output · Waiting for PipeWire"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                            }
+                                            Slider {
+                                                width: parent.width
+                                                from: 0
+                                                to: 1.5
+                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output ? root.integrationSnapshot.integrations.audio.output.volume : 0
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output && root.integrationSnapshot.integrations.audio.output.available !== false
+                                                onPressedChanged: if (!pressed && enabled) root.runIntegration(["audio-volume", "output", String(value)])
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 120
+                                            height: 34
+                                            radius: 9
+                                            color: "#25212B"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output && root.integrationSnapshot.integrations.audio.output.muted ? "Unmute output" : "Mute output"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 10
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output
+                                                onClicked: root.runIntegration(["audio-mute", "output", root.integrationSnapshot.integrations.audio.output.muted ? "off" : "on"])
+                                            }
+                                        }
+                                    }
+                                    Row {
+                                        width: parent.width
+                                        spacing: 12
+                                        Column {
+                                            width: parent.width - 145
+                                            spacing: 4
+                                            Text {
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input
+                                                    ? "Microphone · " + Math.round(root.integrationSnapshot.integrations.audio.input.volume * 100) + "%" + (root.integrationSnapshot.integrations.audio.input.muted ? " · Muted" : "")
+                                                    : "Microphone · Waiting for PipeWire"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                            }
+                                            Slider {
+                                                width: parent.width
+                                                from: 0
+                                                to: 1.5
+                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input ? root.integrationSnapshot.integrations.audio.input.volume : 0
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input && root.integrationSnapshot.integrations.audio.input.available !== false
+                                                onPressedChanged: if (!pressed && enabled) root.runIntegration(["audio-volume", "input", String(value)])
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 120
+                                            height: 34
+                                            radius: 9
+                                            color: "#25212B"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input && root.integrationSnapshot.integrations.audio.input.muted ? "Unmute mic" : "Mute mic"
+                                                color: root.mainTextColor
+                                                font.pixelSize: 10
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input
+                                                onClicked: root.runIntegration(["audio-mute", "input", root.integrationSnapshot.integrations.audio.input.muted ? "off" : "on"])
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 110
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 12
+                                    Column {
+                                        width: parent.width - 145
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 5
+                                        Text { text: "BLUETOOTH · BLUEZ"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                        Text {
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.available
+                                                ? (root.integrationSnapshot.integrations.bluetooth.powered ? "Bluetooth is on" : "Bluetooth is off")
+                                                : "Bluetooth service or controller unavailable"
+                                            color: root.mainTextColor
+                                            font.pixelSize: 14
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.devices
+                                                ? root.integrationSnapshot.integrations.bluetooth.devices.length + " known devices"
+                                                : "No device information"
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 10
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 112
+                                        height: 36
+                                        radius: 9
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: root.accentColor
+                                        opacity: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.available ? 1 : 0.35
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.powered ? "Power off" : "Power on"
+                                            color: "#17171c"
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.available
+                                            onClicked: root.runIntegration(["bluetooth", root.integrationSnapshot.integrations.bluetooth.powered ? "off" : "on"])
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 105
+                                radius: 14
+                                color: root.cardSurfaceColor
+                                border.color: "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 17
+                                    spacing: 6
+                                    Text { text: "HYPRLAND DESKTOP"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                                    Text {
+                                        text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.hyprland && root.integrationSnapshot.integrations.hyprland.available
+                                            ? root.integrationSnapshot.integrations.hyprland.monitors.length + " monitors · " + root.integrationSnapshot.integrations.hyprland.workspaces.length + " workspaces · " + root.integrationSnapshot.integrations.hyprland.clients.length + " windows"
+                                            : "Hyprland information is unavailable"
+                                        color: root.mainTextColor
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                    }
+                                    Text { text: "Monitor and workspace editing will be added with transaction previews and rollback."; color: root.secondaryTextColor; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
