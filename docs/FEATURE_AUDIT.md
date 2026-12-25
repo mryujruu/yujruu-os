@@ -1,0 +1,152 @@
+# Yujruu OS — Feature Audit and Integration Plan
+
+**Audit basis:** repository source on `work/integration-and-roadmap-2026-12-25`, cross-checked against the foundation and project-hardening branches on 2026-12-25.
+
+This document compares the dotfiles.lol-inspired proposals and previously selected Yujruu OS features with the implementation that actually exists. A roadmap checkbox is not proof of runtime completeness.
+
+## Status vocabulary
+
+- **Implemented:** source implementation exists; runtime validation may still be required.
+- **Partial:** a useful foundation exists, but the complete user-facing feature or integration is missing.
+- **Planned:** no implementation was found in the audited repository tree.
+- **Verify:** source exists, but target-session or hardware testing is required before calling it complete.
+
+## 1. Desktop shell, panels, and navigation
+
+| Feature | Current repository evidence | Status | Decision |
+|---|---|---|---|
+| Quickshell/QML foundation | `shell/main.qml` is currently a small preview window. | Partial | Keep Quickshell; turn the preview into a real shell entry point only after defining lifecycle and multi-monitor behavior. |
+| Dock | `shell/dock.qml`, `core/dock/window_scanner.py`, `core/dock/window_capture.py`; running windows, focus, previews, and power menu exist. | Partial | Preserve and improve; the intended centered horizontal bottom dock and customization are unfinished. |
+| Launcher | `apps/launcher/main.qml`, category data, custom collections, app scanner, and window monitor exist. | Partial | Preserve the existing launcher. Finish search-first behavior, ranking, keyboard navigation, icons, accessibility, and robust app launch. |
+| Dynamic Island | `shell/components/DynamicIsland.qml` exists and uses Quickshell MPRIS with expandable media controls. | Partial | Reuse it. Integrate it into the shell; add notification and temporary system-event sources, settings, and lifecycle handling. |
+| Edge panels | No complete edge-panel implementation was found. | Planned | Add optional left/right panels as independent QML components sharing shell state and design tokens. |
+| Quick Settings panel | Settings contains some system controls, but no unified quick panel was found. | Planned | Add a compact panel for frequent actions; detailed configuration stays in Settings. |
+| Workspace overview | Window-monitor data exists; a full overview UI was not found. | Partial | Reuse Hyprland window data and Dock capture; add workspace grouping, previews, keyboard navigation, and multi-monitor support. |
+| Smart window layouts | No dedicated implementation found. | Planned | Add optional Hyprland layout presets; never replace the compositor or override user layouts silently. |
+| Desktop widgets | No general widget host/framework found. | Planned | Create an opt-in widget host with per-widget settings and resource limits. Start with clock, workspace, and system metrics. |
+| Session drawer | Dock has a basic power menu; a complete session drawer was not found. | Partial | Centralize lock, logout, suspend, reboot, and shutdown with clear confirmation and error reporting. |
+
+**Integration rule:** one coherent Quickshell desktop, not one giant QML file. Keep Launcher, Dock, Island, edge panels, Quick Settings, notifications, and widgets as separate components. Share design tokens, configuration, and documented IPC contracts. Do not start duplicate shell processes or duplicate window/system monitors.
+
+## 2. Appearance, themes, and Chromatic
+
+| Feature | Current repository evidence | Status | Decision |
+|---|---|---|---|
+| Shared appearance configuration | `core/appearance.py` and the XDG appearance configuration path exist. | Implemented foundation | Keep one authoritative configuration and preserve extension keys. Atomic/private writes and validation are included in the audit hardening branch. |
+| Manual accent, light/dark, transparency, blur | Settings exposes these controls. | Partial | Preserve; add validation feedback, preview/apply/cancel where appropriate, and consistent application. |
+| Wallpaper color extraction | `core/wallpaper/chromatic.py` extracts a palette; wallpaper preview/apply calls it. | Implemented foundation | Extend the existing Chromatic engine rather than adding another color engine. |
+| Theme presets | No preset manager or preset library found. | Planned | Add built-in and custom presets, preview, save, import/export, reset, and safe validation. |
+| Palette roles | Extractor returns accent, secondary, background, surface, text, muted, and colors. | Partial | Add semantic roles such as elevated surface, border, accent foreground, success, warning, and error with contrast checks. |
+| System-wide theme application | Dock consumes some Chromatic values; the shell and all apps do not yet share a complete token system. | Partial | Introduce versioned semantic design tokens and adapters for Qt/QML and supported GTK settings. Never claim every Linux app can be recolored. |
+| Wallpaper-driven theme | Palette extraction is already connected to wallpaper preview/apply. | Partial | Make automatic-follow behavior explicit and separately configurable from wallpaper changes. |
+| Independent visual identity | The hardening branch contains the corrected independent design statement. | Implemented in that branch | Preserve the independent Yujruu identity and avoid external-shell dependencies or visual references. |
+
+**Important separation:** wallpaper selection and theme selection are separate user choices. Users may change a wallpaper without changing colors, or enable Chromatic follow mode. Preview cancellation must restore the exact prior appearance configuration.
+
+## 3. Wallpaper Center
+
+| Feature | Current repository evidence | Status | Decision |
+|---|---|---|---|
+| Full-screen cinematic browser | `apps/wallpaper/main.qml` implements a full-screen carousel UI. | Implemented foundation | Preserve the existing interaction design. |
+| Local wallpaper discovery | `core/wallpaper/wallpaper.py` scans project wallpapers, Pictures/Wallpapers, Pictures, and Downloads. | Implemented foundation | Improve filtering, recursive library handling, metadata, and error visibility without breaking offline use. |
+| Thumbnail cache | Backend creates cached thumbnails and a manifest. | Implemented foundation | Add cache invalidation/size limits and verify image loading performance. |
+| Preview / confirm / cancel | QML calls backend preview, commit, and cancel operations. Backend stores rollback data. | Implemented foundation | Keep the transactional flow; strengthen integration tests for failures and interrupted sessions. |
+| Restore wallpaper and appearance | Preview metadata stores prior wallpaper state and prior appearance configuration. | Partial / Verify | Test rollback after each failure point, missing files, process interruption, and restart. Do not mark fully verified based only on storage tests. |
+| Chromatic integration | Preview/apply extracts colors. | Implemented foundation | Make follow mode configurable and ensure rollback restores all palette data. |
+| Collections and playlists | No collection manager found. | Planned | Add user-created collections, favorites, tags, and ordered playlists. |
+| Scheduling | No wallpaper scheduler found. | Planned | Add time-based/manual rotation with pause, quiet hours, and per-monitor choices; no unnecessary always-on daemon. |
+| Online sources | No source-provider implementation found in the audited wallpaper backend. | Planned | Add opt-in provider adapters, source attribution, license metadata, caching, and offline-safe local browsing. |
+| xLonely source | Listed in design/roadmap but not verified in backend. | Verify / Planned | Treat as a planned provider until its API, license, and current availability are checked. |
+| Live/video wallpapers | No video playback engine found. GIF file acceptance is not proof of live wallpaper support. | Planned | Defer until static workflow is reliable; optional, capability-detected, and disabled by default. |
+| Per-monitor wallpapers | No complete per-output workflow found. | Planned | Add only after testing output discovery and rollback with Hyprland. |
+
+## 4. Settings and system integration
+
+| Feature | Current repository evidence | Status | Decision |
+|---|---|---|---|
+| Settings application | `apps/settings/main.qml` exists. | Partial | Keep as the single settings app and add real pages incrementally. |
+| Appearance page | Accent, light/dark, transparency, blur, and Chromatic state are present. | Partial | Integrate presets and semantic tokens. |
+| Display page | UI currently says display settings are coming soon. | Placeholder | Do not count as implemented. Build real Hyprland monitor discovery and safe apply/rollback. |
+| Power profiles | Settings calls `powerprofilesctl` and exposes Balanced, Performance, and Power Saver. | Partial | Capability-detect the provider, report failures, and avoid assuming the daemon exists. |
+| Background services | Service listing and guarded service-control code exist. | Partial | Keep allowlists/protected services, explain dependencies, and avoid broad stop/disable presets. |
+| Network / Wi-Fi | No functional NetworkManager controls found in Settings. | Planned | Integrate NetworkManager through a documented, permission-safe adapter. |
+| Bluetooth | No functional BlueZ control page found in Settings. | Planned | Add device discovery/pairing/status with capability detection. |
+| Audio | No functional PipeWire/WirePlumber control page found in Settings. | Planned | Add device routing, volume, microphone, and mute controls. |
+| Brightness / Night Light | No complete hardware-aware UI found. | Planned | Add only when supported by the display and available services. |
+| Updates | No complete Update Center found. | Planned | Safe package-manager workflow, lock handling, clear summaries, logs, and recovery guidance. |
+| Recovery | Btrfs/Snapper are roadmap targets; no working restore UI/engine found. | Planned | Implement and test real restore, not just snapshot creation. |
+| Hardware Center | Planned in docs; no complete app found. | Planned | Build an on-demand hardware inventory and diagnostics view. |
+
+Quick Settings must not become a second Settings app. It exposes frequent toggles; detailed configuration remains in the existing Settings application.
+
+Service controls must use a strict allowlist and protect critical system services. Firmware update tools are not ordinary toggleable background services.
+
+## 5. Notifications and media
+
+- **Media:** MPRIS support already exists in Dynamic Island. Keep it and improve player selection, capability-aware controls, metadata fallback, and accessibility.
+- **Notifications:** no unified notification service/history/center was found. Add a notification adapter, active notifications, history, per-app preferences, clear/dismiss behavior, and Do Not Disturb.
+- **Dynamic Island:** use it for concise, temporary notification and media summaries; the full history belongs in Notification Center.
+- **Audio visualizer:** optional widget only. Do not run a permanent audio-analysis loop when hidden or disabled.
+- **Clipboard and screenshot tools:** retain as previously planned Yujruu applications. Screenshot workflow should support region/window/screen capture, save path, clipboard copy, and optional annotation; clipboard history needs privacy controls and clear/pin/search.
+
+## 6. Performance, reliability, and security
+
+Add measurable acceptance criteria before optimizing:
+
+- Startup time and shell restart behavior.
+- Idle and active RAM, CPU, and GPU use.
+- Hidden-panel timer/animation suspension.
+- Image cache bounds and thumbnail decode behavior.
+- Multi-monitor and fractional-scale behavior.
+- No duplicated system monitors or window scanners.
+- No busy polling when event-driven updates are available.
+- Clear logs, bounded subprocess timeouts, and recoverable errors.
+- Least-privilege system actions, explicit authorization, protected-service allowlists, and no shell-string interpolation for commands.
+- Transactional settings changes with rollback and preservation of unrelated user changes.
+- Backups and verified restore procedures for system-level operations.
+
+The reported 377 MB idle figure from another setup is contextual only, not a Yujruu target or guarantee. Establish Yujruu's own baseline on target hardware.
+
+## 7. Previously selected Yujruu OS direction — preserve
+
+- Independent Arch-based distribution and independent visual identity.
+- Hyprland + Wayland, Quickshell + Qt 6/QML.
+- Python core for the current implementation; evaluate Rust only for a measured need.
+- systemd, Btrfs, Linux Zen kernel, GRUB, SDDM, Calamares as the selected platform direction.
+- One integrated desktop experience: **Full Experience Switch**.
+- **Hybrid Gaming Mode** is a reversible overlay, not a separate desktop/session.
+- Development toolchains are optional feature bundles, not an OS profile.
+- Lightweight optimizations are individual, reversible settings.
+- No always-on AI assistant in the current scope.
+- Music-player integrations are optional shell features, not a core OS dependency.
+- Keep local desktop development/testing reversible; ISO and installer work come later.
+- Preserve existing work; no merge to `main`, no destructive cleanup, and no local/system configuration changes as part of this GitHub-only work.
+
+## 8. Additional proposals worth adding
+
+1. **Capability Registry:** every optional control reports whether its backend, hardware, and permission are available. Hide or disable unsupported controls with an explanation.
+2. **Settings Transactions:** preview, apply, verify, confirm, and rollback for display, appearance, wallpaper, and mode changes.
+3. **Action Broker:** one permission-aware layer for privileged actions; QML must not directly run arbitrary privileged commands.
+4. **Shared Event Model:** common typed events for media, notifications, power, network, workspace, and wallpaper state.
+5. **Multi-monitor policy:** per-output scale, wallpaper, workspace, and panel placement with hotplug handling.
+6. **Accessibility:** keyboard-only operation, focus visibility, reduced motion, contrast-safe themes, screen-reader labels, and scalable UI.
+7. **First-run setup:** detect capabilities, explain optional components, and let users choose safe defaults without silently changing their system.
+8. **Privacy controls:** notification retention, clipboard exclusions, local-only wallpaper library, and explicit consent for online sources.
+9. **Diagnostics bundle:** collect relevant logs and capability state with secrets and personal paths redacted before export.
+10. **Update/recovery coordination:** create a verified restore point before risky system updates when supported, and never promise rollback until restore has been tested.
+11. **Component packaging:** define versioned boundaries for shell, core, settings, and apps while keeping the initial repository manageable; split repositories only when independent release cadence justifies it.
+12. **Visual regression and runtime smoke tests:** validate QML imports, launch each Quickshell surface, exercise IPC, and capture reference screenshots in a supported test session.
+
+## 9. Recommended delivery order
+
+1. Reconcile branches and land source hardening only after reviewing the combined diff and CI.
+2. Stabilize the existing Launcher, Dock, Wallpaper Center, Chromatic, Settings, service controller, and shared System Monitor.
+3. Establish design tokens, capability reporting, IPC contracts, and the real Quickshell shell entry point.
+4. Integrate Dynamic Island, Dock, Launcher, edge panels, Quick Settings, Session Drawer, and workspace overview.
+5. Complete Settings adapters for display, audio, network, Bluetooth, and power.
+6. Add notifications and media polish, then theme presets and wallpaper collections/scheduling.
+7. Add optional widgets, live wallpapers, audio visualization, and per-monitor enhancements only after performance testing.
+8. Implement Hybrid Gaming Mode and optional development toolsets with state ownership and rollback.
+9. Implement updates, Btrfs/Snapper recovery, diagnostics, packaging, Calamares, ISO, and release verification.
+
+Do not treat a roadmap entry as complete until source tests, QML/runtime validation, and the relevant target-system test have passed.
