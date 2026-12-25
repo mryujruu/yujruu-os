@@ -82,9 +82,12 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
             raise ValueError(f"Wallpaper library field {key!r} is invalid")
 
     defaults = _copy_default()
+    raw_transition = data.get("transition", {})
+    if not isinstance(raw_transition, dict):
+        raise ValueError("Wallpaper transition settings must be an object")
     data["schedule"] = {**defaults["schedule"], **data["schedule"]}
     data["sources"] = {**defaults["sources"], **data["sources"]}
-    data["transition"] = {**defaults["transition"], **data.get("transition", {})}
+    data["transition"] = {**defaults["transition"], **raw_transition}
     data.setdefault("favorites", [])
     if not isinstance(data["favorites"], list) or any(not isinstance(item, str) or not item.strip() for item in data["favorites"]):
         raise ValueError("Wallpaper favorites must be an array of non-empty paths")
@@ -396,11 +399,14 @@ def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[
         if urllib.parse.urlparse(response.geturl()).hostname != "wallhaven.cc":
             raise ValueError("Wallpaper source redirected to an untrusted host")
         payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        raise ValueError("Wallpaper source returned an invalid search response")
     results = []
-    for item in payload.get("data", []):
+    for item in payload["data"]:
         if not isinstance(item, dict):
             continue
-        thumb = item.get("thumbs", {}).get("large")
+        thumbs = item.get("thumbs")
+        thumb = thumbs.get("large") if isinstance(thumbs, dict) else None
         image_url = item.get("path")
         if not isinstance(image_url, str) or urllib.parse.urlparse(image_url).scheme != "https":
             continue
