@@ -310,8 +310,12 @@ def update_chromatic_palette(image_path):
 
         current_appearance = appearance.load()
         current_chromatic = current_appearance.get("chromatic")
-        if not isinstance(current_chromatic, dict) or current_chromatic.get("enabled") is not True:
-            # Wallpaper changes must never silently enable or override the user's theme.
+        if (
+            not isinstance(current_chromatic, dict)
+            or current_chromatic.get("enabled") is not True
+            or current_chromatic.get("autoExtract") is not True
+        ):
+            # Following the wallpaper is a separate opt-in from enabling Chromatic.
             return palette
 
         chromatic_settings = {
