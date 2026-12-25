@@ -156,56 +156,45 @@ IPC implementation details remain an explicit engineering decision until the com
 
 ## 3.2 App Launcher
 
-- [x] Existing QML Launcher and application-discovery backend.
-- [x] Planet/category organization and custom collections backend.
-- [~] Search and navigation experience (requires completion and runtime verification).
-- [ ] Installed application search quality and result ranking.
-- [ ] System Actions and Settings-destination search.
-- [ ] Full keyboard navigation and accessibility audit.
-- [ ] Reliable application icon resolution for every search result.
-- [ ] Launcher customization settings.
-- [ ] Circular Launcher as an optional presentation mode.
+- [x] New reusable Yujruu Launcher component with a complete visual redesign.
+- [x] Installed application discovery through the existing scanner.
+- [x] Planet/category navigation and live application counts.
+- [x] Search across application names, descriptions, IDs, and keywords.
+- [x] Keyboard selection and launch shortcuts.
+- [x] Right-click app organizer with category reassignment.
+- [x] Existing custom collection panel retained and integrated.
+- [~] Runtime behavior, icon resolution, keyboard focus, and Quickshell compatibility still require on-device validation.
+- [ ] Search ranking and command/settings destination search.
+- [ ] Accessibility, customization settings, and automated QML component checks.
 
-The search-focused Launcher remains the default experience.
-Circular Launcher is optional.
+The new search-first Yujruu design is the default.
 
 ## 3.3 Dynamic Island
 
-- [x] Standalone expandable QML component.
-- [x] Basic MPRIS player discovery, metadata, and playback controls.
-- [x] Animated compact/expanded presentation.
-- [ ] Integrate into the real top-level Quickshell session.
+- [x] Expandable QML component with MPRIS discovery, metadata, playback controls, and animations.
+- [x] Added to the unified top-level ShellRoot and shared top bar.
+- [~] Runtime integration and focus behavior still require on-device testing.
 - [ ] Notification and temporary system-event integration.
-- [ ] Optional quick controls and status indicators.
-- [ ] Auto-dismiss and user-controlled visibility.
-- [ ] Shared design tokens and accessibility.
+- [ ] Optional quick controls, auto-dismiss, shared tokens, and accessibility.
 
 ## 3.4 Quick Settings Panel
 
-- [ ] Wi-Fi controls.
-- [ ] Bluetooth controls.
-- [ ] Audio volume controls.
-- [ ] Audio output selection.
-- [ ] Microphone controls.
-- [ ] Brightness controls.
-- [ ] Night Light control.
-- [ ] Airplane Mode where supported.
-- [ ] Power profile selection.
-- [ ] Panel customization.
-
-Quick Settings provides fast access to existing system controls.
-It must not duplicate the full Settings application.
+- [x] Unified quick-settings panel and shell navigation actions.
+- [x] Wi-Fi radio control through NetworkManager.
+- [x] Bluetooth power control through BlueZ.
+- [x] PipeWire default output volume control.
+- [x] Do Not Disturb toggle through the shared notification service.
+- [x] Entry points for Launcher, Wallpaper Center, Settings, Workspace Overview, Widgets, and Smart Layouts.
+- [~] Device availability and error handling are surfaced; runtime testing is required.
+- [ ] Audio device selection, microphone controls, brightness, Night Light, airplane mode, and power-profile control.
+- [ ] Panel customization and per-screen behavior.
 
 ## 3.5 Desktop Widgets
 
 ### Desktop Clock
 
-- [ ] Optional desktop clock.
-- [ ] 12-hour and 24-hour formats.
-- [ ] Custom positioning.
-- [ ] Custom typography.
-- [ ] Minimal visual styles.
-- [ ] Visibility controls.
+- [x] Optional clock/date widget in the Widgets panel.
+- [~] Current 24-hour display; format, positioning, typography, and visibility preferences remain planned.
 
 ### Weather Widget
 
@@ -221,23 +210,18 @@ Widgets must remain optional and lightweight.
 
 ## 3.6 Workspace Overview
 
-- [ ] Workspace overview interface.
-- [ ] Window previews.
-- [ ] Workspace switching.
-- [ ] Window selection.
-- [ ] Keyboard navigation.
-- [ ] Smooth transitions.
+- [x] Initial overview grouped by monitor.
+- [x] Workspace cards with window titles.
+- [x] Workspace activation and window focus through Hyprland.
+- [~] Multi-monitor data is represented; layout and focus behavior need runtime validation.
+- [ ] Keyboard navigation, thumbnails, animations, and customization.
 
 ### Smart Window Layouts
 
-- [ ] Optional predefined window arrangements.
-- [ ] Smart window arrangement suggestions where practical.
-- [ ] Hyprland integration.
-- [ ] Keyboard-driven layout selection.
-- [ ] Preserve user control over window placement.
-- [ ] Lightweight implementation without unnecessary background services.
-
-Smart Window Layouts must complement Workspace Overview and Hyprland rather than introduce a competing window manager.
+- [x] Runtime-only Dwindle and Master presets through a strict Hyprland allowlist.
+- [x] Previous layout retained for an explicit restore action.
+- [~] Runtime behavior and unsupported-layout handling still require testing.
+- [ ] Additional presets, keyboard navigation, and context-aware suggestions.
 
 ## 3.7 Session Drawer
 
@@ -261,22 +245,22 @@ with the Chromatic Engine.
 
 ## 4.1 Wallpaper Browser
 
-- [x] Full-screen wallpaper picker and cinematic preview.
-- [x] Horizontal carousel and animated local navigation.
-- [x] Local wallpaper discovery and thumbnail cache.
-- [ ] Wallpaper search and useful metadata.
-- [ ] Wallpaper Collections and collection management.
-- [ ] Online wallpaper source adapters with attribution and license metadata.
-- [ ] Verify xLonely provider availability, API, and licensing before integration.
+- [x] Full-screen picker, cinematic preview, carousel, local discovery, and thumbnail cache.
+- [x] New Collections / Playlists / Schedule / Online Sources library panel.
+- [x] Wallhaven search adapter restricted to SFW results and verified image hosts.
+- [x] Imported image size/type limits and source attribution metadata.
+- [~] Online import and image preview require runtime/network testing.
+- [ ] Additional providers only after API, licensing, attribution, and safe-content review.
 
 ## 4.2 Wallpaper Collections
 
-- [ ] Create collections.
-- [ ] Rename collections.
-- [ ] Add and remove wallpapers.
-- [ ] Browse collections.
-- [ ] Set collection wallpapers.
-- [ ] Optional automatic rotation.
+- [x] Create and delete collections.
+- [x] Add and remove wallpapers through the library backend.
+- [x] Persist collections in a private, atomic JSON store.
+- [x] Create ordered playlists and update playlist contents.
+- [x] Configure automatic rotation intervals and playlist selection.
+- [x] Timer-driven scheduler worker integrated into the unified shell.
+- [~] Rename/reorder UI, missing-file recovery, and end-to-end scheduling tests remain.
 
 ## 4.3 Wallpaper Engine
 
@@ -306,13 +290,12 @@ improved rather than replaced without a technical reason.
 - [x] Live preview through the existing wallpaper backend.
 - [x] Enter or click to confirm.
 - [x] Escape to cancel.
-- [x] Backend records the previous wallpaper and appearance before preview changes.
-- [x] Cancel path restores the previous wallpaper, appearance configuration, and wallpaper state when successful.
-- [x] Temporary preview metadata is kept separate from committed wallpaper state.
+- [x] Backend records previous wallpaper and appearance before preview changes.
+- [x] Cancel path restores wallpaper, appearance configuration, and wallpaper state when successful.
+- [x] Temporary preview metadata remains separate from committed state.
+- [~] QML now tracks an active preview and routes close/Escape through rollback when needed.
 - [ ] Integration tests for success, cancel, missing prior wallpaper, interrupted preview, and rollback failures.
-- [ ] Keep the UI open and recoverable if rollback fails (current QML exits after a failed cancel attempt).
-
----
+- [ ] Verify rollback-failure UI remains open and retryable on the target Quickshell build.
 
 # 5. Chromatic Engine
 
@@ -320,30 +303,21 @@ Centralized appearance and color management.
 
 ## 5.1 Dynamic Colors
 
-- [x] Shared appearance configuration.
-- [x] Accent color configuration.
-- [x] Transparency configuration.
-- [x] Blur configuration.
-- [x] Chromatic palette extraction from wallpaper images.
+- [x] Shared appearance configuration and existing wallpaper palette extraction.
 - [x] Wallpaper preview/apply calls the existing Chromatic extractor.
-- [~] Persisted dynamic palette is consumed by some components, but not yet the complete desktop.
-- [ ] Automatic-follow preference separate from wallpaper selection.
-- [ ] Manual semantic palette editing and contrast validation.
-- [ ] Consistent design-token application across all shell components and apps.
+- [x] Semantic token engine for backgrounds, surfaces, text, accents, borders, focus, and status roles.
+- [x] Contrast-aware foreground selection and validation.
+- [x] Deep Dark, Midnight, Paper, and Chromatic preset definitions.
+- [~] Appearance persistence refreshes semantic tokens; complete consumption by every shell/app component remains.
+- [ ] Automatic-follow preference, manual semantic editing, and per-component contrast audit.
 
 ## 5.2 Theme Presets
 
-- [ ] Built-in theme presets.
-- [ ] Save custom themes.
-- [ ] Apply themes.
-- [ ] Rename and delete custom themes.
-- [ ] Import and export themes.
-- [ ] Theme preview.
-- [ ] Wallpaper and accent color synchronization.
-- [ ] Restore default appearance.
-
-Theme Presets should use the existing appearance system
-rather than creating a separate configuration engine.
+- [x] Built-in Deep Dark, Midnight, Paper, and Chromatic presets.
+- [x] Preset selection persisted through the existing appearance configuration.
+- [x] Wallpaper Chromatic accent can take priority when Chromatic is enabled.
+- [~] Preview and shared token generation exist; all QML consumers still need conversion to semantic tokens.
+- [ ] Custom theme save/rename/delete/import/export and restore-default workflow.
 
 ## 5.3 Appearance Integration
 
@@ -389,24 +363,12 @@ desktop components. They remain independent of system feature modes.
 
 # 7. Notification System
 
-A centralized notification management system.
-
-- [ ] Notification service.
-- [ ] Desktop notification presentation.
-- [ ] Dynamic Island integration.
-- [ ] Notification Center.
-- [ ] Notification History.
-- [ ] Clear individual notifications.
-- [ ] Clear all notifications.
-- [ ] Notification categories.
-- [ ] Application notification preferences.
-- [ ] Do Not Disturb mode.
-- [ ] Notification persistence settings.
-
-Notification History stores previous notifications
-separately from currently active notifications.
-
----
+- [x] Quickshell NotificationServer service with plain-text notification handling.
+- [x] Persistent history store capped at 100 entries.
+- [x] Notification Center with unread count, mark-all-read, individual removal, and clear history.
+- [x] Do Not Disturb state persisted with notification settings.
+- [~] NotificationServer ownership, coexistence with an existing notification daemon, and replacement behavior need target-version runtime testing.
+- [ ] Popup presentation, categories, per-app preferences, and Dynamic Island notification integration.
 
 # 8. System Monitor
 
@@ -485,34 +447,12 @@ summary and provide access to the full Hardware Center.
 
 # 10. Settings Application
 
-Centralized system configuration.
-
-Pages:
-
-- [~] Appearance (accent, light/dark, transparency, blur; theme presets remain planned).
-- [ ] Display (current page is a placeholder).
-- [ ] Sound (no functional PipeWire/WirePlumber page found).
-- [ ] Network (no functional NetworkManager page found).
-- [ ] Bluetooth (no functional BlueZ page found).
-- [ ] Keyboard & Mouse.
-- [~] Power & Battery (basic power-profile selector only).
-- [ ] Hardware.
-- [ ] Gaming.
-- [~] System (service listing/control exists; full system settings remain planned).
-- [ ] About.
-- [ ] Dock settings.
-- [ ] Launcher settings.
-- [ ] Desktop Widgets settings.
-- [ ] Quick Settings configuration.
-- [ ] Notification preferences.
-- [ ] Theme Presets management.
-- [ ] Desktop Layout management.
-- [ ] Background Services management.
-
-Existing settings pages should be extended instead of creating
-duplicate applications.
-
----
+- [~] Appearance: accent, light/dark, transparency, blur, and theme preset selector; complete token propagation remains.
+- [ ] Display: monitor inventory is available through Hyprland; configuration/preview/rollback UI remains.
+- [~] Connectivity page reads NetworkManager, PipeWire, BlueZ, and Hyprland state and provides Wi-Fi, volume/mute, and Bluetooth power controls; runtime testing required.
+- [ ] Audio device selection, microphone controls, network connection editing, Bluetooth pairing, and display configuration remain.
+- [ ] Keyboard & Mouse, Hardware, Gaming, and remaining settings pages.
+- [~] System service listing/control remains available; full system settings are planned.
 
 # 11. Yujruu Core Services
 
@@ -558,25 +498,16 @@ The system keeps one coherent desktop and switches feature behavior through expl
 
 ## 11.4 Diagnostics
 
-- [ ] System diagnostics.
-- [ ] Hardware checks.
-- [ ] Service diagnostics.
-- [ ] Boot diagnostics.
-- [ ] Error reporting.
-- [ ] Diagnostic reports.
+- [x] Read-only probes for kernel, failed systemd units, network, audio, and Bluetooth.
+- [x] Diagnostic output redacts common secret fields and home-directory paths.
+- [~] Hardware, boot, and export/report workflows remain; diagnostic commands need target-system validation.
 
 ## 11.5 Recovery Engine
 
-- [ ] Btrfs snapshot integration.
-- [ ] Snapper integration.
-- [ ] System Restore Points.
-- [ ] Restore point management.
-- [ ] Recovery interface.
-- [ ] Configuration backup.
-- [ ] Settings Backup and Restore.
-- [ ] Verify that restore points can actually be restored.
-- [ ] Test configuration restoration and recovery failure handling.
-- [ ] Preserve user data and clearly report recovery limitations.
+- [~] Read-only Snapper root snapshot status probe with unavailable/not-configured states.
+- [ ] Btrfs snapshot creation, restore-point management, rollback UI, and permission broker.
+- [ ] Configuration backup and Settings Backup/Restore.
+- [ ] Verify actual restore operations, rollback failure handling, and user-data preservation.
 
 ---
 
@@ -656,17 +587,10 @@ Development tooling is an optional application/toolset collection, not a separat
 
 # 16. Update Center
 
-- [ ] Pacman integration.
-- [ ] yay integration.
-- [ ] Pacmangr integration.
-- [ ] Update availability.
-- [ ] Update details.
-- [ ] Update history.
-- [ ] Safe update workflow.
-- [ ] Update notifications.
-- [ ] Recovery integration.
-
----
+- [~] Read-only update availability check through checkupdates, including explicit no-update/error states.
+- [ ] Package detail review, update history, and notifications.
+- [ ] Privileged update workflow with explicit confirmation and a pre-update recovery point.
+- [ ] yay and Pacmangr integration only after the pacman workflow is safe and tested.
 
 # 17. ISO and Installer
 
@@ -715,17 +639,14 @@ where technically possible.
 
 ## Desktop Testing
 
-- [ ] Dock functionality.
-- [ ] Launcher functionality, including application icons in search results.
-- [ ] Window management.
-- [ ] Workspace Overview and Smart Window Layouts.
-- [ ] Notification integration.
-- [ ] Wallpaper transitions.
-- [ ] Wallpaper preview confirmation and cancellation.
-- [ ] Verify wallpaper cancellation restores the previous appearance state.
-- [ ] Quick Settings.
-- [ ] Desktop Widgets.
-- [ ] Appearance consistency.
+- [~] Python unit coverage added for wallpaper library/scheduler, desktop adapters, reliability probes, and theme tokens.
+- [ ] Quickshell/QML runtime smoke test for the new Launcher, unified ShellRoot, Dock, Dynamic Island, edge panel, and overlays.
+- [ ] Launcher keyboard focus, category reassignment, and icon resolution.
+- [ ] Workspace overview and per-monitor window focus.
+- [ ] Notification daemon ownership, persistence, and DND.
+- [ ] Wallpaper preview/cancel/rollback and scheduled rotation end-to-end tests.
+- [ ] Quick Settings actions against real NetworkManager, PipeWire, and BlueZ sessions.
+- [ ] Chromatic token propagation across every app and component.
 
 ## System Testing
 
