@@ -15,7 +15,10 @@ if [[ ! -f "$CONFIG" ]]; then
     exit 1
 fi
 
-if qs ipc --path "$CONFIG" show 2>/dev/null | grep -q "function open"; then
+# Avoid grep -q on a pipe under pipefail: grep may close the pipe early and
+# make the producer fail with SIGPIPE even when the match was found.
+ipc_info="$(qs ipc --path "$CONFIG" show 2>/dev/null || true)"
+if grep -q "function open" <<< "$ipc_info"; then
     qs ipc --path "$CONFIG" call yujruuSettings open
 else
     qs -p "$CONFIG" &
