@@ -21,6 +21,13 @@ FloatingWindow {
     property real blurAmount: 20
     property int currentPage: 0
 
+    property string homeDirectory: String(Quickshell.env("HOME") || "")
+    property string configHome: String(Quickshell.env("XDG_CONFIG_HOME") || (root.homeDirectory + "/.config"))
+
+    function projectFile(relativePath) {
+        return decodeURIComponent(Qt.resolvedUrl(relativePath).toString().replace("file://", ""))
+    }
+
     // CHROMATIC ENGINE
     property var chromaticPalette: ({})
     property bool chromaticEnabled: false
@@ -141,7 +148,7 @@ FloatingWindow {
 
     FileView {
         id: appearanceFile
-        path: "/home/yujruu/.config/yujruu-os/appearance.json"
+        path: root.configHome + "/yujruu-os/appearance.json"
         watchChanges: true
         onLoaded: root.loadAppearance(text())
         onFileChanged: reload()
@@ -152,7 +159,7 @@ FloatingWindow {
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/appearance.py",
+            root.projectFile("../../core/appearance.py"),
             "update",
             JSON.stringify({
                 accentColor: root.accentColor,
@@ -264,7 +271,7 @@ FloatingWindow {
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/services_monitor.py"
+            root.projectFile("../../core/services_monitor.py")
         ]
 
         stdout: StdioCollector {
@@ -347,7 +354,7 @@ FloatingWindow {
             serviceController.command = [
                 "pkexec",
                 "/usr/bin/python",
-                "/home/yujruu/Projects/yujruu-os/core/service_control.py",
+                root.projectFile("../../core/service_control.py"),
                 root.pendingAction,
                 root.pendingService
             ]
