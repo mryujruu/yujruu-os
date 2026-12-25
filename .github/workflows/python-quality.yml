@@ -47,4 +47,8 @@ jobs:
         run: |
           QMLLINT="$(command -v qmllint || printf '/usr/lib/qt6/bin/qmllint')"
           test -x "$QMLLINT"
-          find . -type f -name '*.qml' -print0 | xargs -0 -r -n1 "$QMLLINT" --ignore-settings
+          find . -type f -name '*.qml' -print0 | xargs -0 -r -n1 "$QMLLINT" --ignore-settings 2>&1 | tee qml-lint.log
+          if grep -E 'duplicated-name|Syntax error|Expected token|Unexpected token' qml-lint.log; then
+            echo "QML contains duplicate declarations or syntax errors."
+            exit 1
+          fi
