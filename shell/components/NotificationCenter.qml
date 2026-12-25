@@ -7,6 +7,8 @@ import Quickshell.Widgets
 PanelWindow {
     id: root
 
+    property var themeTokens: ({})
+
     property var notificationService
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
@@ -35,7 +37,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: "#09090B"
+        color: root.themeTokens["background.canvas"] || "#09090B"
         border.width: 1
         border.color: "#38313D"
 
@@ -49,8 +51,8 @@ PanelWindow {
                 height: 42
                 Column {
                     spacing: 3
-                    Text { text: "NOTIFICATIONS"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
-                    Text { text: "Your activity"; color: "#F4F4F5"; font.pixelSize: 22; font.bold: true }
+                    Text { text: "NOTIFICATIONS"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
+                    Text { text: "Your activity"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 22; font.bold: true }
                 }
                 Item { width: Math.max(0, parent.width - 220); height: 1 }
                 Rectangle {
@@ -70,7 +72,7 @@ PanelWindow {
                     Text {
                         anchors.centerIn: parent
                         text: root.notificationService && root.notificationService.dnd ? "Do Not Disturb · On" : "Do Not Disturb · Off"
-                        color: "#F4F4F5"
+                        color: root.themeTokens["text.primary"] || "#F4F4F5"
                         font.pixelSize: 10
                         font.bold: true
                     }
@@ -137,7 +139,7 @@ PanelWindow {
                                     Text {
                                         anchors.centerIn: parent
                                         text: "•"
-                                        color: "#AC8FAB"
+                                        color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                         font.pixelSize: 20
                                         visible: !modelData.appIcon
                                     }
@@ -150,21 +152,21 @@ PanelWindow {
                                         Text {
                                             width: parent.width - 80
                                             text: modelData.appName
-                                            color: "#AC8FAB"
+                                            color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                             font.pixelSize: 9
                                             font.bold: true
                                             elide: Text.ElideRight
                                         }
                                         Text {
                                             text: Qt.formatDateTime(new Date(modelData.timestamp), "hh:mm")
-                                            color: "#77727D"
+                                            color: root.themeTokens["text.muted"] || "#77727D"
                                             font.pixelSize: 8
                                         }
                                     }
                                     Text {
                                         width: parent.width
                                         text: modelData.summary
-                                        color: "#F4F4F5"
+                                        color: root.themeTokens["text.primary"] || "#F4F4F5"
                                         font.pixelSize: 11
                                         font.bold: true
                                         elide: Text.ElideRight
@@ -173,7 +175,7 @@ PanelWindow {
                                         width: parent.width
                                         height: 32
                                         text: modelData.body
-                                        color: "#A1A1AA"
+                                        color: root.themeTokens["text.secondary"] || "#A1A1AA"
                                         font.pixelSize: 9
                                         textFormat: Text.PlainText
                                         wrapMode: Text.WordWrap
@@ -194,8 +196,8 @@ PanelWindow {
                         width: parent.width
                         visible: !root.notificationService || root.notificationService.history.length === 0
                         spacing: 7
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "All quiet here"; color: "#F4F4F5"; font.pixelSize: 15; font.bold: true }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "New notifications will appear in this history."; color: "#A1A1AA"; font.pixelSize: 10 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "All quiet here"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 15; font.bold: true }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "New notifications will appear in this history."; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 10 }
                     }
                 }
             }
@@ -205,13 +207,13 @@ PanelWindow {
                 height: 34
                 Text {
                     text: root.notificationService ? root.notificationService.history.length + " / 100 stored" : ""
-                    color: "#77727D"
+                    color: root.themeTokens["text.muted"] || "#77727D"
                     font.pixelSize: 9
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Item { width: Math.max(0, parent.width - 150); height: 1 }
                 Rectangle {
-                    width: 128; height: 32; radius: 8; color: "#29232D"
+                    width: 128; height: 32; radius: 8; color: root.themeTokens["accent.subtle"] || "#29232D"
                     Text { anchors.centerIn: parent; text: "CLEAR HISTORY"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                     MouseArea { anchors.fill: parent; enabled: root.notificationService !== null; onClicked: root.notificationService.clearHistory() }
                 }
