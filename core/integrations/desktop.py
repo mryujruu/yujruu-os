@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Permission-conscious adapters for NetworkManager, PipeWire, BlueZ, and Hyprland."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from typing import Any
+
+
+class IntegrationError(RuntimeError):
+    """A desktop integration command failed or returned invalid data."""
+
+
+def _run(command: list[str], timeout: int = 5) -> str:
+    if not command or not shutil.which(command[0]):
+        raise IntegrationError(f"Required command is unavailable: {command[0] if command else 'unknown'}")
+    try:
+        result = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise IntegrationError(f"{command[0]} timed out") from error
+    except OSError as error:
+        raise IntegrationError(f"Could not run {command[0]}: {error}") from error
+    if result.returncode != 0:
+        message = result.stderr.strip() or result.stdout.strip() or f"{command[0]} failed"
+        raise IntegrationError(message)
+    return result.stdout.strip()
+
+
+def capabilities() -> dict[str, bool]:
+    return {
+        "networkManager": shutil.which("nmcli") is not None,
+        "pipeWire": shutil.which("wpctl") is not None,
+        "bluez": shutil.which("bluetoothctl") is not None,
+        "hyprland": shutil.which("hyprctl") is not None,
+    }
+
+
+def network_snapshot() -> dict[str, Any]:
+    if not shutil.which("nmcli"):
+        return {"available": False, "reason": "NetworkManager CLI (nmcli) is not installed"}
+    radio = _run(["nmcli", "radio", "wifi"])
+    devices = _run(["nmcli", "-t", "--escape", "no", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"])
+    parsed = []
+    for line in devices.splitlines():
+        fields = line.split(":", 3)
+        if len(fields) == 4:
+            parsed.append({"device": fields[0], "type": fields[1], "state": fields[2], "connection": fields[3]})
+    return {"available": True, "wifiEnabled": radio.lower() == "enabled", "devices": parsed}
+
+
+def audio_snapshot() -> dict[str, Any]:
+    if not shutil.which("wpctl"):
+        return {"available": False, "reason": "PipeWire control utility (wpctl) is not installed"}
+    result: dict[str, Any] = {"available": True}
+    for kind, target in (("output", "@DEFAULT_AUDIO_SINK@"), ("input", "@DEFAULT_AUDIO_SOURCE@")):
+        try:
+            output = _run(["wpctl", "get-volume", target])
+            match = re.search(r"Volume:\s*([0-9]+(?:\.[0-9]+)?)", output)
+            if not match:
+                raise IntegrationError(f"Could not parse default audio {kind} volume")
+            result[kind] = {
+                "volume": min(1.5, max(0.0, float(match.group(1)))),
+                "muted": "[MUTED]" in output.upper(),
+            }
+        except IntegrationError as error:
+            result[kind] = {"available": False, "reason": str(error)}
+    return result
+
+
+def bluetooth_snapshot() -> dict[str, Any]:
+    if not shutil.which("bluetoothctl"):
+        return {"available": False, "reason": "BlueZ control utility (bluetoothctl) is not installed"}
+    details = _run(["bluetoothctl", "show"])
+    powered = re.search(r"^\s*Powered:\s*(yes|no)\s*$", details, re.MULTILINE | re.IGNORECASE)
+    discovering = re.search(r"^\s*Discovering:\s*(yes|no)\s*$", details, re.MULTILINE | re.IGNORECASE)
+    devices_output = _run(["bluetoothctl", "devices"])
+    devices = []
+    for line in devices_output.splitlines():
+        match = re.match(r"^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$", line)
+        if match:
+            devices.append({"address": match.group(1), "name": match.group(2)})
+    return {
+        "available": True,
+        "powered": powered.group(1).lower() == "yes" if powered else False,
+        "discovering": discovering.group(1).lower() == "yes" if discovering else False,
+        "devices": devices,
+    }
+
+
+def hyprland_snapshot() -> dict[str, Any]:
+    if not shutil.which("hyprctl"):
+        return {"available": False, "reason": "Hyprland control utility (hyprctl) is not installed"}
+    try:
+        monitors = json.loads(_run(["hyprctl", "-j", "monitors"]))
+        workspaces = json.loads(_run(["hyprctl", "-j", "workspaces"]))
+        clients = json.loads(_run(["hyprctl", "-j", "clients"]))
+    except json.JSONDecodeError as error:
+        raise IntegrationError("Hyprland returned invalid JSON") from error
+    if not all(isinstance(value, list) for value in (monitors, workspaces, clients)):
+        raise IntegrationError("Hyprland returned an unexpected data structure")
+    return {
+        "available": True,
+        "monitors": monitors,
+        "workspaces": workspaces,
+        "clients": clients,
+    }
+
+
+def set_wifi_enabled(enabled: bool) -> dict[str, Any]:
+    if not isinstance(enabled, bool):
+        raise ValueError("Wi-Fi state must be a boolean")
+    _run(["nmcli", "radio", "wifi", "on" if enabled else "off"])
+    return network_snapshot()
+
+
+def set_audio_volume(kind: str, volume: float) -> dict[str, Any]:
+    if kind not in {"output", "input"}:
+        raise ValueError("Audio target must be output or input")
+    if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not 0 <= volume <= 1.5:
+        raise ValueError("Volume must be between 0 and 1.5")
+    target = "@DEFAULT_AUDIO_SINK@" if kind == "output" else "@DEFAULT_AUDIO_SOURCE@"
+    _run(["wpctl", "set-volume", target, f"{float(volume):.2f}"])
+    return audio_snapshot()
+
+
+def set_audio_muted(kind: str, muted: bool) -> dict[str, Any]:
+    if kind not in {"output", "input"} or not isinstance(muted, bool):
+        raise ValueError("Audio target or mute state is invalid")
+    target = "@DEFAULT_AUDIO_SINK@" if kind == "output" else "@DEFAULT_AUDIO_SOURCE@"
+    _run(["wpctl", "set-mute", target, "1" if muted else "0"])
+    return audio_snapshot()
+
+
+def set_bluetooth_powered(powered: bool) -> dict[str, Any]:
+    if not isinstance(powered, bool):
+        raise ValueError("Bluetooth power state must be a boolean")
+    _run(["bluetoothctl", "power", "on" if powered else "off"])
+    return bluetooth_snapshot()
+
+
+def snapshot() -> dict[str, Any]:
+    result: dict[str, Any] = {"capabilities": capabilities(), "integrations": {}}
+    readers = {
+        "network": network_snapshot,
+        "audio": audio_snapshot,
+        "bluetooth": bluetooth_snapshot,
+        "hyprland": hyprland_snapshot,
+    }
+    for name, reader in readers.items():
+        try:
+            result["integrations"][name] = reader()
+        except IntegrationError as error:
+            result["integrations"][name] = {"available": False, "error": str(error)}
+    return result
+
+
+def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description="Yujruu desktop integration adapter")
+    parser.add_argument("command", choices=("snapshot",))
+    args = parser.parse_args()
+    if args.command == "snapshot":
+        print(json.dumps(snapshot(), ensure_ascii=False, indent=2))
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
