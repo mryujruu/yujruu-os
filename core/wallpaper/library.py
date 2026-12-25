@@ -12,7 +12,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from ..paths import DATA_DIR
+try:
+    from ..paths import DATA_DIR
+except ImportError:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from paths import DATA_DIR
 
 LIBRARY_FILE = DATA_DIR / "wallpaper" / "library.json"
 WALLHAVEN_API = "https://wallhaven.cc/api/v1/search"
