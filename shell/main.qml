@@ -13,7 +13,7 @@ ShellRoot {
 
     property string clockText: Qt.formatDateTime(new Date(), "hh:mm")
     property string dateText: Qt.formatDateTime(new Date(), "ddd, d MMM")
-    property color accentColor: "#AC8FAB"
+    property color accentColor: themeService.tokens["accent.primary"] || "#AC8FAB"
 
     function openLauncher() { launcher.openLauncher() }
     function openWallpaper() { wallpaperCenter.openCenter() }
@@ -57,6 +57,10 @@ ShellRoot {
         }
     }
 
+    Services.ThemeService {
+        id: themeService
+    }
+
     Services.NotificationService {
         id: notificationService
     }
@@ -71,10 +75,12 @@ ShellRoot {
 
     WallpaperModule.WallpaperCenter {
         id: wallpaperCenter
+        accentColor: root.accentColor
     }
 
     SettingsModule.Settings {
         id: settingsWindow
+        themeTokens: themeService.tokens
     }
 
     Components.NotificationCenter {
@@ -128,8 +134,8 @@ ShellRoot {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: "#101014"
-                    border.color: "#302B35"
+                    color: themeService.tokens["background.sidebar"] || "#101014"
+                    border.color: themeService.tokens["border.default"] || "#302B35"
                     border.width: 1
 
                     Row {
@@ -143,7 +149,7 @@ ShellRoot {
                             spacing: 2
                             Text {
                                 text: "YUJRuu OS"
-                                color: "#F4F4F5"
+                                color: themeService.tokens["text.primary"] || "#F4F4F5"
                                 font.pixelSize: 12
                                 font.bold: true
                                 font.letterSpacing: 1.5
@@ -161,6 +167,9 @@ ShellRoot {
                         Components.DynamicIsland {
                             anchors.verticalCenter: parent.verticalCenter
                             accentColor: root.accentColor
+                            surfaceColor: themeService.tokens["surface.card"] || "#17171d"
+                            textColor: themeService.tokens["text.primary"] || "#f3eff5"
+                            mutedColor: themeService.tokens["text.secondary"] || "#aaa3b0"
                         }
 
                         Item { width: Math.max(0, (parent.width - 780) / 2); height: 1 }
@@ -236,6 +245,7 @@ ShellRoot {
                 required property var modelData
                 targetScreen: modelData
                 windowService: windowService
+                themeTokens: themeService.tokens
                 onSettingsRequested: root.openSettings()
             }
         }
