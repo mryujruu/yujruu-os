@@ -36,6 +36,7 @@ FloatingWindow {
     // CHROMATIC ENGINE
     property var chromaticPalette: ({})
     property bool chromaticEnabled: false
+    property var themeTokens: ({})
     property var customThemes: []
     property string customThemeName: ""
     property string selectedCustomThemeName: ""
@@ -145,12 +146,12 @@ FloatingWindow {
     // COLORS
     // Deep Dark palette — independent from Chromatic wallpaper colors.
 
-    property color backgroundBaseColor: isLight ? "#edf1f8" : "#09090B"
-    property color sidebarBaseColor: isLight ? "#f8faff" : "#101014"
-    property color cardBaseColor: isLight ? "#ffffff" : "#18181D"
-    property color mainTextColor: isLight ? "#202738" : "#F4F4F5"
-    property color secondaryTextColor: isLight ? "#68748a" : "#A1A1AA"
-    property color accent: accentColor
+    property color backgroundBaseColor: themeTokens["background.canvas"] || (isLight ? "#edf1f8" : "#09090B")
+    property color sidebarBaseColor: themeTokens["background.sidebar"] || (isLight ? "#f8faff" : "#101014")
+    property color cardBaseColor: themeTokens["surface.card"] || (isLight ? "#ffffff" : "#18181D")
+    property color mainTextColor: themeTokens["text.primary"] || (isLight ? "#202738" : "#F4F4F5")
+    property color secondaryTextColor: themeTokens["text.secondary"] || (isLight ? "#68748a" : "#A1A1AA")
+    property color accent: themeTokens["accent.primary"] || accentColor
 
     property color backgroundSurfaceColor: Qt.rgba(
         backgroundBaseColor.r,
