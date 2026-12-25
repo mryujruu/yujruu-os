@@ -41,6 +41,7 @@ PanelWindow {
     property bool previewBusy: false
     property bool confirmRequested: false
     property bool cancelRequested: false
+    property bool previewActive: false
     property bool libraryOpen: false
 
     property color accentColor: "#e5b96b"
@@ -74,6 +75,8 @@ PanelWindow {
 
     function schedulePreview() {
         if (closing || selectedPath() === "")
+            return
+        if (selectedPath() === previousWallpaper && !previewActive)
             return
 
             pendingPreview = selectedPath()
@@ -113,6 +116,8 @@ PanelWindow {
             pendingPreview = ""
             return
         }
+
+        previewActive = true
 
         if (pendingPreview !== "") {
             const next = pendingPreview
@@ -191,6 +196,7 @@ PanelWindow {
     }
 
     function openCenter() {
+        libraryOpen = false
         if (!visible)
             visible = true
         keyboardTarget.forceActiveFocus()
@@ -201,7 +207,7 @@ PanelWindow {
         target: "yujruuWallpaper"
         function open() { root.openCenter() }
         function close() {
-            if (root.previewBusy || root.pendingPreview !== "" || root.previewWallpaper.running)
+            if (root.previewActive || root.previewBusy || root.pendingPreview !== "" || root.previewWallpaper.running)
                 root.cancelSelection()
             else
                 root.visible = false
@@ -217,7 +223,7 @@ PanelWindow {
         id: loadStatus
 
         command: [
-            "python",
+            "python3",
             root.enginePath,
             "status"
         ]
@@ -310,6 +316,7 @@ PanelWindow {
 
         onExited: (exitCode) => {
             if (exitCode === 0) {
+                root.previewActive = false
                 root.visible = false
                 root.libraryOpen = false
                 root.closing = false
@@ -331,7 +338,10 @@ PanelWindow {
 
         onExited: (exitCode) => {
             if (exitCode === 0) {
-                Qt.quit()
+                root.previewActive = false
+                root.visible = false
+                root.libraryOpen = false
+                root.closing = false
             } else {
                 // Keep the wallpaper center open so the user can retry or
                 // choose another action if rollback did not complete.
@@ -428,7 +438,12 @@ PanelWindow {
                             root.confirmSelection()
                             event.accepted = true
                             } else if (event.key === Qt.Key_Escape) {
-                                root.cancelSelection()
+                                if (root.libraryOpen)
+                                    root.libraryOpen = false
+                                else if (root.previewActive || root.previewBusy || root.pendingPreview !== "")
+                                    root.cancelSelection()
+                                else
+                                    root.visible = false
                                 event.accepted = true
                             }
             }
