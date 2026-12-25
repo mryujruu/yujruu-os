@@ -8,6 +8,8 @@ import "."
 PanelWindow {
     id: root
 
+    property var themeTokens: ({})
+
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
     implicitWidth: targetScreen ? targetScreen.width : 1280
@@ -322,7 +324,7 @@ PanelWindow {
                             width: 40
                             height: 40
                             radius: 13
-                            color: "#29232D"
+                            color: root.themeTokens["accent.subtle"] || "#29232D"
                             border.color: "#5B4B60"
                             Text {
                                 anchors.centerIn: parent
@@ -355,7 +357,7 @@ PanelWindow {
 
                     Text {
                         text: "LIBRARY"
-                        color: "#77727D"
+                        color: root.themeTokens["text.muted"] || "#77727D"
                         font.pixelSize: 9
                         font.bold: true
                         font.letterSpacing: 1.8
@@ -369,7 +371,7 @@ PanelWindow {
                         radius: 12
                         color: root.selectedCategory === "All" ? "#29232D" : "transparent"
                         border.width: root.selectedCategory === "All" ? 1 : 0
-                        border.color: "#514455"
+                        border.color: root.themeTokens["border.focus"] || "#514455"
                         Row {
                             anchors.fill: parent
                             anchors.leftMargin: 12
@@ -411,7 +413,7 @@ PanelWindow {
                             radius: 11
                             color: root.selectedCategory === modelData.name ? "#29232D" : "transparent"
                             border.width: root.selectedCategory === modelData.name ? 1 : 0
-                            border.color: "#514455"
+                            border.color: root.themeTokens["border.focus"] || "#514455"
                             Row {
                                 anchors.fill: parent
                                 anchors.leftMargin: 12
@@ -500,7 +502,7 @@ PanelWindow {
                     Text {
                         width: parent.width
                         text: root.statusText
-                        color: "#77727D"
+                        color: root.themeTokens["text.muted"] || "#77727D"
                         font.pixelSize: 9
                         wrapMode: Text.WordWrap
                     }
@@ -572,7 +574,7 @@ PanelWindow {
                                 Text {
                                     anchors.fill: parent
                                     text: "Search applications…"
-                                    color: "#77727D"
+                                    color: root.themeTokens["text.muted"] || "#77727D"
                                     font: parent.font
                                     verticalAlignment: Text.AlignVCenter
                                     visible: !parent.text && !parent.activeFocus
@@ -581,7 +583,7 @@ PanelWindow {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "⌘"
-                                color: "#77727D"
+                                color: root.themeTokens["text.muted"] || "#77727D"
                                 font.pixelSize: 11
                             }
                         }
@@ -751,7 +753,7 @@ PanelWindow {
                 height: Math.min(parent.height - 50, 650)
                 radius: 22
                 color: "#141318"
-                border.color: "#514455"
+                border.color: root.themeTokens["border.focus"] || "#514455"
                 border.width: 1
 
                 Column {
@@ -772,7 +774,7 @@ PanelWindow {
                             width: 84
                             height: 36
                             radius: 10
-                            color: "#29232D"
+                            color: root.themeTokens["accent.subtle"] || "#29232D"
                             Text { anchors.centerIn: parent; text: "DONE  ×"; color: root.textColor; font.pixelSize: 10; font.bold: true }
                             MouseArea { anchors.fill: parent; onClicked: root.organizerOpen = false }
                         }
@@ -797,7 +799,7 @@ PanelWindow {
                             Text {
                                 anchors.fill: parent
                                 text: "Find an application…"
-                                color: "#77727D"
+                                color: root.themeTokens["text.muted"] || "#77727D"
                                 font: parent.font
                                 verticalAlignment: Text.AlignVCenter
                                 visible: !parent.text && !parent.activeFocus
@@ -828,7 +830,7 @@ PanelWindow {
                                     height: 66
                                     radius: 11
                                     color: "#1D1B22"
-                                    border.color: "#302C36"
+                                    border.color: root.themeTokens["border.default"] || "#302C36"
                                     Row {
                                         anchors.fill: parent
                                         anchors.margins: 10
