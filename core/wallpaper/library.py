@@ -383,6 +383,22 @@ def mark_schedule_applied(now: datetime | None = None, path: Path | None = None)
     return schedule
 
 
+def _trusted_https_url(value: Any, allowed_hosts: set[str]) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = urllib.parse.urlparse(value)
+        return (
+            parsed.scheme == "https"
+            and parsed.hostname in allowed_hosts
+            and parsed.port in (None, 443)
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except ValueError:
+        return False
+
+
 def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[str, Any]]:
     if not isinstance(query, str) or not query.strip() or len(query) > 120:
         raise ValueError("Search query must contain between 1 and 120 characters")
@@ -396,8 +412,8 @@ def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Wallpaper source returned HTTP {response.status}")
-        if urllib.parse.urlparse(response.geturl()).hostname != "wallhaven.cc":
-            raise ValueError("Wallpaper source redirected to an untrusted host")
+        if not _trusted_https_url(response.geturl(), {"wallhaven.cc"}):
+            raise ValueError("Wallpaper source redirected to an untrusted URL")
         payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
         raise ValueError("Wallpaper source returned an invalid search response")
@@ -408,13 +424,9 @@ def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[
         thumbs = item.get("thumbs")
         thumb = thumbs.get("large") if isinstance(thumbs, dict) else None
         image_url = item.get("path")
-        if not isinstance(image_url, str) or urllib.parse.urlparse(image_url).scheme != "https":
+        if not _trusted_https_url(image_url, WALLHAVEN_IMAGE_HOSTS):
             continue
-        host = urllib.parse.urlparse(image_url).hostname
-        if host not in WALLHAVEN_IMAGE_HOSTS:
-            continue
-        thumb_host = urllib.parse.urlparse(thumb).hostname if isinstance(thumb, str) else None
-        if thumb_host not in WALLHAVEN_THUMB_HOSTS:
+        if not _trusted_https_url(thumb, WALLHAVEN_THUMB_HOSTS):
             thumb = ""
         results.append({
             "id": str(item.get("id", "")),
@@ -436,9 +448,9 @@ def download_wallhaven_image(
     attribution_url: str | None = None,
     wallhaven_id: str | None = None,
 ) -> Path:
-    parsed = urllib.parse.urlparse(image_url)
-    if parsed.scheme != "https" or parsed.hostname not in WALLHAVEN_IMAGE_HOSTS:
+    if not _trusted_https_url(image_url, WALLHAVEN_IMAGE_HOSTS):
         raise ValueError("Only verified Wallhaven image URLs can be imported")
+    parsed = urllib.parse.urlparse(image_url)
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)
     suffix = Path(parsed.path).suffix.lower()
     if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
@@ -466,8 +478,8 @@ def download_wallhaven_image(
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Image download returned HTTP {response.status}")
-        if urllib.parse.urlparse(response.geturl()).hostname not in WALLHAVEN_IMAGE_HOSTS:
-            raise ValueError("Image download redirected to an untrusted host")
+        if not _trusted_https_url(response.geturl(), WALLHAVEN_IMAGE_HOSTS):
+            raise ValueError("Image download redirected to an untrusted URL")
         content_type = response.headers.get_content_type()
         if not content_type.startswith("image/"):
             raise ValueError("Wallpaper source did not return an image")
