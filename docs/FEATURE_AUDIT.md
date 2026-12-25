@@ -1,6 +1,6 @@
 # Yujruu OS — Feature Audit and Integration Plan
 
-**Audit basis:** repository source on `work/integration-and-roadmap-2026-12-25`, cross-checked against the foundation and project-hardening branches on 2026-12-25.
+**Audit basis:** repository source on `work/launcher-and-desktop-systems-2026-12-25`, cross-checked against the stacked foundation, hardening, and desktop integration branches on 2026-12-25. Runtime status remains separate from source presence.
 
 This document compares the dotfiles.lol-inspired proposals and previously selected Yujruu OS features with the implementation that actually exists. A roadmap checkbox is not proof of runtime completeness.
 
@@ -15,15 +15,15 @@ This document compares the dotfiles.lol-inspired proposals and previously select
 
 | Feature | Current repository evidence | Status | Decision |
 |---|---|---|---|
-| Quickshell/QML foundation | `shell/main.qml` is currently a small preview window. | Partial | Keep Quickshell; turn the preview into a real shell entry point only after defining lifecycle and multi-monitor behavior. |
-| Dock | `shell/dock.qml`, `core/dock/window_scanner.py`, `core/dock/window_capture.py`; running windows, focus, previews, and power menu exist. | Partial | Preserve and improve; the intended centered horizontal bottom dock and customization are unfinished. |
+| Quickshell/QML foundation | `shell/main.qml` is now the unified `ShellRoot` composition for the desktop surfaces. | Implemented source / Verify | Keep one shell process and validate lifecycle, focus, startup, and multi-monitor behavior on the target Quickshell build. |
+| Dock | `shell/Dock.qml` restores the horizontal Dock with app grouping, window focus/previews, and power actions; per-screen instances consume `shell/services/WindowService.qml`. | Implemented source / Verify | Keep the existing implementation, share one window scanner, and validate target-session behavior; customization and polish remain. |
 | Launcher | `apps/launcher/main.qml`, category data, custom collections, app scanner, and window monitor exist. | Partial | Preserve the existing launcher. Finish search-first behavior, ranking, keyboard navigation, icons, accessibility, and robust app launch. |
-| Dynamic Island | `shell/components/DynamicIsland.qml` exists and uses Quickshell MPRIS with expandable media controls. | Partial | Reuse it. Integrate it into the shell; add notification and temporary system-event sources, settings, and lifecycle handling. |
-| Edge panels | No complete edge-panel implementation was found. | Planned | Add optional left/right panels as independent QML components sharing shell state and design tokens. |
-| Quick Settings panel | Settings contains some system controls, but no unified quick panel was found. | Planned | Add a compact panel for frequent actions; detailed configuration stays in Settings. |
-| Workspace overview | Window-monitor data exists; a full overview UI was not found. | Partial | Reuse Hyprland window data and Dock capture; add workspace grouping, previews, keyboard navigation, and multi-monitor support. |
-| Smart window layouts | No dedicated implementation found. | Planned | Add optional Hyprland layout presets; never replace the compositor or override user layouts silently. |
-| Desktop widgets | No general widget host/framework found. | Planned | Create an opt-in widget host with per-widget settings and resource limits. Start with clock, workspace, and system metrics. |
+| Dynamic Island | `shell/components/DynamicIsland.qml` uses Quickshell MPRIS and is composed in the shared top bar in `shell/main.qml`. | Implemented source / Verify | Reuse it; add notification and temporary system-event sources, settings, and lifecycle handling. |
+| Edge panels | `shell/components/EdgePanel.qml` provides a per-screen navigation panel connected to shared ShellRoot actions. | Implemented source / Verify | Keep it optional and validate focus, screen hotplug, and shared state. |
+| Quick Settings panel | `shell/components/QuickSettingsPanel.qml` provides frequent controls through the shared desktop integration adapter. | Partial / Verify | Keep it focused on frequent actions; detailed configuration stays in Settings. Test backend availability and failure feedback. |
+| Workspace overview | `shell/components/WorkspaceOverview.qml` groups workspace/window information and invokes Hyprland focus actions. | Partial / Verify | Reuse shared window data; validate thumbnails, keyboard navigation, focus, and multi-monitor behavior. |
+| Smart window layouts | `shell/components/SmartLayoutPanel.qml` provides Dwindle/Master runtime presets with restore behavior. | Partial / Verify | Keep strict allowlisting and session-only changes; test unsupported layouts and restoration. |
+| Desktop widgets | `shell/components/DesktopWidgets.qml` provides an initial optional widgets panel and clock. | Partial | Keep widgets optional and lightweight; expand settings only after lifecycle and resource behavior are tested. |
 | Session drawer | Dock has a basic power menu; a complete session drawer was not found. | Partial | Centralize lock, logout, suspend, reboot, and shutdown with clear confirmation and error reporting. |
 
 **Integration rule:** one coherent Quickshell desktop, not one giant QML file. Keep Launcher, Dock, Island, edge panels, Quick Settings, notifications, and widgets as separate components. Share design tokens, configuration, and documented IPC contracts. Do not start duplicate shell processes or duplicate window/system monitors.
@@ -84,7 +84,7 @@ Service controls must use a strict allowlist and protect critical system service
 ## 5. Notifications and media
 
 - **Media:** MPRIS support already exists in Dynamic Island. Keep it and improve player selection, capability-aware controls, metadata fallback, and accessibility.
-- **Notifications:** no unified notification service/history/center was found. Add a notification adapter, active notifications, history, per-app preferences, clear/dismiss behavior, and Do Not Disturb.
+- **Notifications:** `shell/services/NotificationService.qml` and `shell/components/NotificationCenter.qml` provide a NotificationServer adapter, bounded persistent history, unread state, and Do Not Disturb. Popup presentation, app preferences, action support, and coexistence with another notification daemon still require validation.
 - **Dynamic Island:** use it for concise, temporary notification and media summaries; the full history belongs in Notification Center.
 - **Audio visualizer:** optional widget only. Do not run a permanent audio-analysis loop when hidden or disabled.
 - **Clipboard and screenshot tools:** retain as previously planned Yujruu applications. Screenshot workflow should support region/window/screen capture, save path, clipboard copy, and optional annotation; clipboard history needs privacy controls and clear/pin/search.
