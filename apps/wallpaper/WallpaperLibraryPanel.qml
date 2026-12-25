@@ -6,6 +6,8 @@ import "."
 Item {
     id: root
 
+    property var themeTokens: ({})
+
     anchors.fill: parent
     visible: false
 
@@ -139,8 +141,8 @@ Item {
         width: Math.min(parent.width - 44, 1040)
         height: Math.min(parent.height - 44, 700)
         radius: 24
-        color: "#101014"
-        border.color: "#514455"
+        color: root.themeTokens["background.sidebar"] || "#101014"
+        border.color: root.themeTokens["border.focus"] || "#514455"
         border.width: 1
         clip: true
 
@@ -156,8 +158,8 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 20
                     spacing: 10
-                    Text { text: "WALLPAPER"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
-                    Text { text: "Your library"; color: "#F4F4F5"; font.pixelSize: 21; font.bold: true }
+                    Text { text: "WALLPAPER"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
+                    Text { text: "Your library"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 21; font.bold: true }
                     Item { width: 1; height: 18 }
                     Repeater {
                         model: ["Collections", "Playlists", "Favorites", "Schedule", "Online sources", "Maintenance"]
@@ -186,7 +188,7 @@ Item {
                     Text {
                         width: parent.width
                         text: root.statusText
-                        color: "#77727D"
+                        color: root.themeTokens["text.muted"] || "#77727D"
                         font.pixelSize: 9
                         wrapMode: Text.WordWrap
                     }
@@ -220,13 +222,13 @@ Item {
                             spacing: 3
                             Text {
                                 text: root.activeTab
-                                color: "#F4F4F5"
+                                color: root.themeTokens["text.primary"] || "#F4F4F5"
                                 font.pixelSize: 23
                                 font.bold: true
                             }
                             Text {
                                 text: "Curate your desktop atmosphere"
-                                color: "#A1A1AA"
+                                color: root.themeTokens["text.secondary"] || "#A1A1AA"
                                 font.pixelSize: 10
                             }
                         }
@@ -262,18 +264,18 @@ Item {
                                     anchors.leftMargin: 12
                                     anchors.rightMargin: 12
                                     verticalAlignment: Text.AlignVCenter
-                                    color: "#F4F4F5"
+                                    color: root.themeTokens["text.primary"] || "#F4F4F5"
                                     font.pixelSize: 11
                                     text: root.newName
                                     onTextChanged: root.newName = text
-                                    Text { anchors.fill: parent; text: "New collection name…"; color: "#77727D"; font: parent.font; verticalAlignment: Text.AlignVCenter; visible: !parent.text && !parent.activeFocus }
+                                    Text { anchors.fill: parent; text: "New collection name…"; color: root.themeTokens["text.muted"] || "#77727D"; font: parent.font; verticalAlignment: Text.AlignVCenter; visible: !parent.text && !parent.activeFocus }
                                 }
                             }
                             Rectangle {
                                 width: 110
                                 height: 42
                                 radius: 10
-                                color: "#AC8FAB"
+                                color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                 Text { anchors.centerIn: parent; text: "CREATE"; color: "#17141A"; font.pixelSize: 10; font.bold: true }
                                 MouseArea {
                                     anchors.fill: parent
@@ -303,8 +305,8 @@ Item {
                                         width: collectionList.width
                                         height: 66
                                         radius: 11
-                                        color: "#1B1A20"
-                                        border.color: "#302C36"
+                                        color: root.themeTokens["surface.card"] || "#1B1A20"
+                                        border.color: root.themeTokens["border.default"] || "#302C36"
                                         Row {
                                             anchors.fill: parent
                                             anchors.margins: 12
@@ -313,13 +315,13 @@ Item {
                                                 width: parent.width - 220
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 spacing: 3
-                                                Text { text: modelData.name; color: "#F4F4F5"; font.pixelSize: 12; font.bold: true }
-                                                Text { text: modelData.items.length + " wallpapers"; color: "#A1A1AA"; font.pixelSize: 9 }
+                                                Text { text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 12; font.bold: true }
+                                                Text { text: modelData.items.length + " wallpapers"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9 }
                                             }
                                             Rectangle {
                                                 width: 94; height: 32; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                color: "#29232D"
+                                                color: root.themeTokens["accent.subtle"] || "#29232D"
                                                 Text { anchors.centerIn: parent; text: "ADD CURRENT"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.addCurrentToCollection(modelData.id) }
                                             }
@@ -358,16 +360,16 @@ Item {
                                     anchors.leftMargin: 12
                                     anchors.rightMargin: 12
                                     verticalAlignment: Text.AlignVCenter
-                                    color: "#F4F4F5"
+                                    color: root.themeTokens["text.primary"] || "#F4F4F5"
                                     font.pixelSize: 11
-                                    Text { anchors.fill: parent; text: "New playlist name…"; color: "#77727D"; font: parent.font; verticalAlignment: Text.AlignVCenter; visible: !parent.text && !parent.activeFocus }
+                                    Text { anchors.fill: parent; text: "New playlist name…"; color: root.themeTokens["text.muted"] || "#77727D"; font: parent.font; verticalAlignment: Text.AlignVCenter; visible: !parent.text && !parent.activeFocus }
                                 }
                             }
                             Rectangle {
                                 width: 110
                                 height: 42
                                 radius: 10
-                                color: "#AC8FAB"
+                                color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                 Text { anchors.centerIn: parent; text: "CREATE"; color: "#17141A"; font.pixelSize: 10; font.bold: true }
                                 MouseArea {
                                     anchors.fill: parent
@@ -408,13 +410,13 @@ Item {
                                                 width: parent.width - 150
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 spacing: 3
-                                                Text { text: modelData.name; color: "#F4F4F5"; font.pixelSize: 12; font.bold: true }
-                                                Text { text: modelData.items.length + " ordered wallpapers"; color: "#A1A1AA"; font.pixelSize: 9 }
+                                                Text { text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 12; font.bold: true }
+                                                Text { text: modelData.items.length + " ordered wallpapers"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9 }
                                             }
                                             Rectangle {
                                                 width: 110; height: 32; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                color: "#29232D"
+                                                color: root.themeTokens["accent.subtle"] || "#29232D"
                                                 Text { anchors.centerIn: parent; text: root.selectedPlaylistId === modelData.id ? "SELECTED" : "SELECT"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.selectedPlaylistId = modelData.id }
                                             }
@@ -431,14 +433,14 @@ Item {
                         width: parent.width
                         height: parent.height - 70
                         spacing: 16
-                        Text { text: "Rotate wallpapers automatically"; color: "#F4F4F5"; font.pixelSize: 15; font.bold: true }
+                        Text { text: "Rotate wallpapers automatically"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 15; font.bold: true }
                         Text {
                             text: "The desktop scheduler checks this policy periodically. Rotation is paused unless you enable it."
-                            color: "#A1A1AA"
+                            color: root.themeTokens["text.secondary"] || "#A1A1AA"
                             font.pixelSize: 10
                             wrapMode: Text.WordWrap
                         }
-                        Text { text: "ROTATION INTERVAL"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
+                        Text { text: "ROTATION INTERVAL"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
                         Row {
                             spacing: 8
                             Repeater {
@@ -452,7 +454,7 @@ Item {
                                 }
                             }
                         }
-                        Text { text: "PLAYLIST"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
+                        Text { text: "PLAYLIST"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
                         Column {
                             width: parent.width
                             spacing: 6
@@ -472,7 +474,7 @@ Item {
                             spacing: 10
                             Rectangle {
                                 width: 150; height: 40; radius: 10
-                                color: "#AC8FAB"
+                                color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                 Text { anchors.centerIn: parent; text: "ENABLE ROTATION"; color: "#17141A"; font.pixelSize: 9; font.bold: true }
                                 MouseArea {
                                     anchors.fill: parent
@@ -505,9 +507,9 @@ Item {
                             color: root.libraryData.schedule && root.libraryData.schedule.enabled && !root.libraryData.schedule.paused ? "#8FBFA2" : "#A1A1AA"
                             font.pixelSize: 10
                         }
-                        Rectangle { width: parent.width; height: 1; color: "#302C36" }
-                        Text { text: "QUIET HOURS"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
-                        Text { text: "Pause automatic changes during your chosen local-time window."; color: "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                        Rectangle { width: parent.width; height: 1; color: root.themeTokens["border.default"] || "#302C36" }
+                        Text { text: "QUIET HOURS"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
+                        Text { text: "Pause automatic changes during your chosen local-time window."; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
                         Row {
                             spacing: 8
                             Rectangle {
@@ -524,12 +526,12 @@ Item {
                                 }
                             }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: (root.libraryData.schedule.quietHours || {}).start || "22:00"; color: "#DDD5E0"; font.pixelSize: 10 }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: "#77727D"; font.pixelSize: 10 }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 10 }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: (root.libraryData.schedule.quietHours || {}).end || "08:00"; color: "#DDD5E0"; font.pixelSize: 10 }
                         }
-                        Text { text: "Quiet hours use local system time."; color: "#77727D"; font.pixelSize: 9; wrapMode: Text.WordWrap }
-                        Rectangle { width: parent.width; height: 1; color: "#302C36" }
-                        Text { text: "WALLPAPER TRANSITION"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
+                        Text { text: "Quiet hours use local system time."; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                        Rectangle { width: parent.width; height: 1; color: root.themeTokens["border.default"] || "#302C36" }
+                        Text { text: "WALLPAPER TRANSITION"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.2 }
                         Row {
                             spacing: 7
                             Repeater {
@@ -545,7 +547,7 @@ Item {
                         }
                         Row {
                             spacing: 7
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: "Duration"; color: "#A1A1AA"; font.pixelSize: 9 }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "Duration"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9 }
                             Repeater {
                                 model: [0, 1, 2, 3, 5]
                                 delegate: Rectangle {
@@ -558,7 +560,7 @@ Item {
                             }
                         }
                         Rectangle {
-                            width: 145; height: 36; radius: 9; color: "#29232D"
+                            width: 145; height: 36; radius: 9; color: root.themeTokens["accent.subtle"] || "#29232D"
                             Text { anchors.centerIn: parent; text: "SAVE TRANSITION"; color: "#E8E4EA"; font.pixelSize: 8; font.bold: true }
                             MouseArea { anchors.fill: parent; onClicked: root.runCommand(["transition-set", "--type", root.transitionType, "--duration", String(root.transitionDuration)], "transition-set") }
                         }
@@ -570,10 +572,10 @@ Item {
                         width: parent.width
                         height: parent.height - 70
                         spacing: 12
-                        Text { text: "Keep a shortlist of wallpapers you want to find again."; color: "#A1A1AA"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                        Text { text: "Keep a shortlist of wallpapers you want to find again."; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 10; wrapMode: Text.WordWrap }
                         Rectangle {
                             width: 180; height: 40; radius: 10
-                            color: "#AC8FAB"
+                            color: root.themeTokens["accent.primary"] || "#AC8FAB"
                             Text { anchors.centerIn: parent; text: "SAVE CURRENT WALLPAPER"; color: "#17141A"; font.pixelSize: 8; font.bold: true }
                             MouseArea {
                                 anchors.fill: parent
@@ -600,7 +602,7 @@ Item {
                                         width: favoritesList.width
                                         height: 48
                                         radius: 9
-                                        color: "#1B1A20"
+                                        color: root.themeTokens["surface.card"] || "#1B1A20"
                                         Row {
                                             anchors.fill: parent
                                             anchors.margins: 10
@@ -616,7 +618,7 @@ Item {
                                             Rectangle {
                                                 width: 78; height: 28; radius: 7
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                color: "#29232D"
+                                                color: root.themeTokens["accent.subtle"] || "#29232D"
                                                 Text { anchors.centerIn: parent; text: "REMOVE"; color: "#D49A9A"; font.pixelSize: 8; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.runCommand(["favorite", modelData, "off"], "favorite") }
                                             }
@@ -625,7 +627,7 @@ Item {
                                 }
                             }
                         }
-                        Text { visible: (root.libraryData.favorites || []).length === 0; text: "No favorites saved yet."; color: "#77727D"; font.pixelSize: 10 }
+                        Text { visible: (root.libraryData.favorites || []).length === 0; text: "No favorites saved yet."; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 10 }
                     }
 
                     // LIBRARY MAINTENANCE
@@ -634,13 +636,13 @@ Item {
                         width: parent.width
                         height: parent.height - 70
                         spacing: 14
-                        Text { text: "Library health"; color: "#F4F4F5"; font.pixelSize: 16; font.bold: true }
+                        Text { text: "Library health"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 16; font.bold: true }
                         Text {
                             text: "Check collection, playlist, and favorite entries that point to files that are no longer available. Scanning is read-only."
-                            color: "#A1A1AA"; font.pixelSize: 10; wrapMode: Text.WordWrap
+                            color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 10; wrapMode: Text.WordWrap
                         }
                         Rectangle {
-                            width: 190; height: 40; radius: 10; color: "#29232D"
+                            width: 190; height: 40; radius: 10; color: root.themeTokens["accent.subtle"] || "#29232D"
                             Text { anchors.centerIn: parent; text: "SCAN FOR MISSING FILES"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                             MouseArea { anchors.fill: parent; onClicked: root.runCommand(["missing"], "missing") }
                         }
@@ -692,8 +694,8 @@ Item {
                             Column {
                                 width: parent.width - 140
                                 spacing: 4
-                                Text { text: "Wallhaven · Safe wallpapers"; color: "#F4F4F5"; font.pixelSize: 14; font.bold: true }
-                                Text { text: "Search is restricted to SFW results. Source attribution is retained."; color: "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                                Text { text: "Wallhaven · Safe wallpapers"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 14; font.bold: true }
+                                Text { text: "Search is restricted to SFW results. Source attribution is retained."; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
                             }
                             Rectangle {
                                 width: 128; height: 36; radius: 9
@@ -720,16 +722,16 @@ Item {
                                     anchors.leftMargin: 12
                                     anchors.rightMargin: 12
                                     verticalAlignment: Text.AlignVCenter
-                                    color: "#F4F4F5"
+                                    color: root.themeTokens["text.primary"] || "#F4F4F5"
                                     font.pixelSize: 11
                                     text: root.onlineQuery
                                     onTextChanged: root.onlineQuery = text
-                                    Text { anchors.fill: parent; text: "Search safe wallpapers…"; color: "#77727D"; font: parent.font; verticalAlignment: Text.AlignVCenter; visible: !parent.text && !parent.activeFocus }
+                                    Text { anchors.fill: parent; text: "Search safe wallpapers…"; color: root.themeTokens["text.muted"] || "#77727D"; font: parent.font; verticalAlignment: Text.AlignVCenter; visible: !parent.text && !parent.activeFocus }
                                 }
                             }
                             Rectangle {
                                 width: 100; height: 40; radius: 9
-                                color: "#AC8FAB"
+                                color: root.themeTokens["accent.primary"] || "#AC8FAB"
                                 Text { anchors.centerIn: parent; text: "SEARCH"; color: "#17141A"; font.pixelSize: 9; font.bold: true }
                                 MouseArea {
                                     anchors.fill: parent
@@ -757,8 +759,8 @@ Item {
                                         width: onlineList.width
                                         height: 84
                                         radius: 11
-                                        color: "#1B1A20"
-                                        border.color: "#302C36"
+                                        color: root.themeTokens["surface.card"] || "#1B1A20"
+                                        border.color: root.themeTokens["border.default"] || "#302C36"
                                         Row {
                                             anchors.fill: parent
                                             anchors.margins: 9
@@ -771,13 +773,13 @@ Item {
                                                 width: parent.width - 220
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 spacing: 4
-                                                Text { text: modelData.name; color: "#F4F4F5"; font.pixelSize: 10; font.bold: true }
-                                                Text { text: modelData.resolution + " · Wallhaven"; color: "#A1A1AA"; font.pixelSize: 9 }
+                                                Text { text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 10; font.bold: true }
+                                                Text { text: modelData.resolution + " · Wallhaven"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9 }
                                             }
                                             Rectangle {
                                                 width: 86; height: 32; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                color: "#29232D"
+                                                color: root.themeTokens["accent.subtle"] || "#29232D"
                                                 Text { anchors.centerIn: parent; text: "IMPORT"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.runCommand(["online-import", modelData.url], "online-import") }
                                             }
