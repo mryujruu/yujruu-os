@@ -105,7 +105,7 @@ PanelWindow {
     }
 
     function previewImage(address) {
-        return "file://" + previewDirectory + "/"
+        return "file://" + encodeURI(previewDirectory) + "/"
         + safeAddress(address)
         + ".png?rev=" + previewImageRevision
     }
