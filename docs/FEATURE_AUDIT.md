@@ -1,6 +1,6 @@
 # Yujruu OS — Feature Audit and Integration Plan
 
-**Audit basis:** repository source on `work/launcher-and-desktop-systems-2026-12-25`, cross-checked against the stacked foundation, hardening, and desktop integration branches on 2026-12-25. Runtime status remains separate from source presence.
+**Audit basis:** repository source on `work/launcher-and-desktop-systems-2026-12-25`, including the current Launcher/Desktop systems implementation and its latest CI run. Runtime status remains separate from source presence.
 
 This document compares the dotfiles.lol-inspired proposals and previously selected Yujruu OS features with the implementation that actually exists. A roadmap checkbox is not proof of runtime completeness.
 
@@ -35,8 +35,8 @@ This document compares the dotfiles.lol-inspired proposals and previously select
 | Shared appearance configuration | `core/appearance.py` and the XDG appearance configuration path exist. | Implemented foundation | Keep one authoritative configuration and preserve extension keys. Atomic/private writes and validation are included in the audit hardening branch. |
 | Manual accent, light/dark, transparency, blur | Settings exposes these controls. | Partial | Preserve; add validation feedback, preview/apply/cancel where appropriate, and consistent application. |
 | Wallpaper color extraction | `core/wallpaper/chromatic.py` extracts a palette; wallpaper preview/apply calls it. | Implemented foundation | Extend the existing Chromatic engine rather than adding another color engine. |
-| Theme presets | No preset manager or preset library found. | Planned | Add built-in and custom presets, preview, save, import/export, reset, and safe validation. |
-| Palette roles | Extractor returns accent, secondary, background, surface, text, muted, and colors. | Partial | Add semantic roles such as elevated surface, border, accent foreground, success, warning, and error with contrast checks. |
+| Theme presets | `core/theme/tokens.py` defines Deep Dark, Midnight, Paper, and Chromatic token generation with validation. | Partial / Verify | Built-in presets exist in source; custom preset save/import/export, preview, and full QML adoption remain. |
+| Palette roles | `core/theme/tokens.py` generates semantic surface, text, accent, border, and status tokens with contrast checks. | Implemented source / Verify | Migrate remaining QML components to consume shared tokens and validate contrast in the actual UI. |
 | System-wide theme application | Dock consumes some Chromatic values; the shell and all apps do not yet share a complete token system. | Partial | Introduce versioned semantic design tokens and adapters for Qt/QML and supported GTK settings. Never claim every Linux app can be recolored. |
 | Wallpaper-driven theme | Palette extraction is already connected to wallpaper preview/apply. | Partial | Make automatic-follow behavior explicit and separately configurable from wallpaper changes. |
 | Independent visual identity | The hardening branch contains the corrected independent design statement. | Implemented in that branch | Preserve the independent Yujruu identity and avoid external-shell dependencies or visual references. |
@@ -53,9 +53,9 @@ This document compares the dotfiles.lol-inspired proposals and previously select
 | Preview / confirm / cancel | QML calls backend preview, commit, and cancel operations. Backend stores rollback data. | Implemented foundation | Keep the transactional flow; strengthen integration tests for failures and interrupted sessions. |
 | Restore wallpaper and appearance | Preview metadata stores prior wallpaper state and prior appearance configuration. | Partial / Verify | Test rollback after each failure point, missing files, process interruption, and restart. Do not mark fully verified based only on storage tests. |
 | Chromatic integration | Preview/apply extracts colors. | Implemented foundation | Make follow mode configurable and ensure rollback restores all palette data. |
-| Collections and playlists | No collection manager found. | Planned | Add user-created collections, favorites, tags, and ordered playlists. |
-| Scheduling | No wallpaper scheduler found. | Planned | Add time-based/manual rotation with pause, quiet hours, and per-monitor choices; no unnecessary always-on daemon. |
-| Online sources | No source-provider implementation found in the audited wallpaper backend. | Planned | Add opt-in provider adapters, source attribution, license metadata, caching, and offline-safe local browsing. |
+| Collections and playlists | `core/wallpaper/library.py` persists collections and ordered playlists; `WallpaperLibraryPanel.qml` exposes the library UI. | Partial / Verify | Core collection and playlist operations exist; favorites, tags, richer editing, and full UI/runtime coverage remain. |
+| Scheduling | `core/wallpaper/scheduler.py` performs one-shot rotation; the unified shell triggers it on a timer and the library validates schedule state. | Partial / Verify | Basic timed rotation exists; pause/resume, quiet hours, per-monitor scheduling, and target-session reliability tests remain. |
+| Online sources | `core/wallpaper/library.py` provides an opt-in Wallhaven search/import adapter fixed to SFW results and verified image hosts. | Partial / Verify | Provider source exists; licensing metadata review, attribution UX, cache policy, and live network behavior still need validation. |
 | xLonely source | Listed in design/roadmap but not verified in backend. | Verify / Planned | Treat as a planned provider until its API, license, and current availability are checked. |
 | Live/video wallpapers | No video playback engine found. GIF file acceptance is not proof of live wallpaper support. | Planned | Defer until static workflow is reliable; optional, capability-detected, and disabled by default. |
 | Per-monitor wallpapers | No complete per-output workflow found. | Planned | Add only after testing output discovery and rollback with Hyprland. |
@@ -69,13 +69,13 @@ This document compares the dotfiles.lol-inspired proposals and previously select
 | Display page | UI currently says display settings are coming soon. | Placeholder | Do not count as implemented. Build real Hyprland monitor discovery and safe apply/rollback. |
 | Power profiles | Settings calls `powerprofilesctl` and exposes Balanced, Performance, and Power Saver. | Partial | Capability-detect the provider, report failures, and avoid assuming the daemon exists. |
 | Background services | Service listing and guarded service-control code exist. | Partial | Keep allowlists/protected services, explain dependencies, and avoid broad stop/disable presets. |
-| Network / Wi-Fi | No functional NetworkManager controls found in Settings. | Planned | Integrate NetworkManager through a documented, permission-safe adapter. |
-| Bluetooth | No functional BlueZ control page found in Settings. | Planned | Add device discovery/pairing/status with capability detection. |
-| Audio | No functional PipeWire/WirePlumber control page found in Settings. | Planned | Add device routing, volume, microphone, and mute controls. |
+| Network / Wi-Fi | `core/integrations/desktop.py` reads NetworkManager state and exposes a guarded Wi-Fi radio toggle used by Connectivity/Quick Settings. | Partial / Verify | Basic status and Wi-Fi enable/disable exist; saved-network management, connect/disconnect flows, permissions, and device errors remain. |
+| Bluetooth | `core/integrations/desktop.py` reads BlueZ power/device state and exposes a Bluetooth power toggle. | Partial / Verify | Basic status and power control exist; discovery, pairing, connection management, and hardware testing remain. |
+| Audio | `core/integrations/desktop.py` reads default PipeWire sink/source volume and mute state and exposes volume/mute actions. | Partial / Verify | Default-device volume and mute exist; device routing, microphone selection, and real hardware validation remain. |
 | Brightness / Night Light | No complete hardware-aware UI found. | Planned | Add only when supported by the display and available services. |
-| Updates | No complete Update Center found. | Planned | Safe package-manager workflow, lock handling, clear summaries, logs, and recovery guidance. |
-| Recovery | Btrfs/Snapper are roadmap targets; no working restore UI/engine found. | Planned | Implement and test real restore, not just snapshot creation. |
-| Hardware Center | Planned in docs; no complete app found. | Planned | Build an on-demand hardware inventory and diagnostics view. |
+| Updates | `core/system/reliability.py` has a read-only `checkupdates` availability probe. | Partial | No package installation/update transaction, lock workflow, history, or Update Center UI is implemented. |
+| Recovery | `core/system/reliability.py` reports Snapper availability and read-only root snapshot status. | Partial | Snapshot creation, restore UI/engine, rollback verification, and recovery tests are not implemented. |
+| Hardware Center | No complete hardware inventory UI was found; diagnostics probes exist in `core/system/reliability.py`. | Planned / Partial foundation | Build on-demand hardware inventory and diagnostics presentation without claiming a complete Hardware Center. |
 
 Quick Settings must not become a second Settings app. It exposes frequent toggles; detailed configuration remains in the existing Settings application.
 
@@ -85,6 +85,7 @@ Service controls must use a strict allowlist and protect critical system service
 
 - **Media:** MPRIS support already exists in Dynamic Island. Keep it and improve player selection, capability-aware controls, metadata fallback, and accessibility.
 - **Notifications:** `shell/services/NotificationService.qml` and `shell/components/NotificationCenter.qml` provide a NotificationServer adapter, bounded persistent history, unread state, and Do Not Disturb. Popup presentation, app preferences, action support, and coexistence with another notification daemon still require validation.
+- **Diagnostics:** `core/system/reliability.py` provides read-only update/recovery probes and diagnostic output with secret and home-path redaction; export UI and broader probe coverage remain.
 - **Dynamic Island:** use it for concise, temporary notification and media summaries; the full history belongs in Notification Center.
 - **Audio visualizer:** optional widget only. Do not run a permanent audio-analysis loop when hidden or disabled.
 - **Clipboard and screenshot tools:** retain as previously planned Yujruu applications. Screenshot workflow should support region/window/screen capture, save path, clipboard copy, and optional annotation; clipboard history needs privacy controls and clear/pin/search.
@@ -139,14 +140,14 @@ The reported 377 MB idle figure from another setup is contextual only, not a Yuj
 
 ## 9. Recommended delivery order
 
-1. Reconcile branches and land source hardening only after reviewing the combined diff and CI.
-2. Stabilize the existing Launcher, Dock, Wallpaper Center, Chromatic, Settings, service controller, and shared System Monitor.
-3. Establish design tokens, capability reporting, IPC contracts, and the real Quickshell shell entry point.
-4. Integrate Dynamic Island, Dock, Launcher, edge panels, Quick Settings, Session Drawer, and workspace overview.
-5. Complete Settings adapters for display, audio, network, Bluetooth, and power.
-6. Add notifications and media polish, then theme presets and wallpaper collections/scheduling.
-7. Add optional widgets, live wallpapers, audio visualization, and per-monitor enhancements only after performance testing.
+1. Review the stacked branch diffs and CI; keep all work off `main` until explicitly approved.
+2. Stabilize the Launcher, Dock, unified shell, Wallpaper Center, Chromatic, Settings, service controller, and shared system integrations with target-session tests.
+3. Complete semantic-token adoption, capability reporting, IPC contracts, and accessibility checks.
+4. Finish Dynamic Island, edge panels, Quick Settings, Session Drawer, workspace overview, and widgets.
+5. Complete Settings adapters for display, audio routing, network connection management, Bluetooth discovery/pairing, and power.
+6. Finish wallpaper collections/scheduling, online-source attribution/licensing review, and rollback tests.
+7. Add optional live wallpapers, audio visualization, and per-monitor enhancements only after performance testing.
 8. Implement Hybrid Gaming Mode and optional development toolsets with state ownership and rollback.
-9. Implement updates, Btrfs/Snapper recovery, diagnostics, packaging, Calamares, ISO, and release verification.
+9. Implement safe updates, tested Btrfs/Snapper recovery, diagnostics export, packaging, Calamares, ISO, and release verification.
 
 Do not treat a roadmap entry as complete until source tests, QML/runtime validation, and the relevant target-system test have passed.
