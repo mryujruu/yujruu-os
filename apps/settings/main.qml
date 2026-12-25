@@ -22,7 +22,8 @@ FloatingWindow {
     property int currentPage: 0
 
     property string homeDirectory: String(Quickshell.env("HOME") || "")
-    property string configHome: String(Quickshell.env("XDG_CONFIG_HOME") || (root.homeDirectory + "/.config"))
+    property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
+    property string configHome: root.requestedConfigHome.startsWith("/") ? root.requestedConfigHome : (root.homeDirectory + "/.config")
 
     function projectFile(relativePath) {
         return decodeURIComponent(Qt.resolvedUrl(relativePath).toString().replace("file://", ""))
