@@ -72,8 +72,8 @@ def recovery_status() -> dict[str, Any]:
 
 
 _SECRET_PATTERNS = (
-    re.compile(r"(?i)(password|passwd|psk|token|secret|authorization)(\\s*[:=]\\s*)([^\\s,;]+)"),
-    re.compile(r"(?i)(wifi|wireless).{0,40}(password|psk)(\\s*[:=]\\s*)([^\\s,;]+)"),
+    re.compile(r"(?i)(password|passwd|psk|token|secret|authorization)(\s*[:=]\s*)([^\s,;]+)"),
+    re.compile(r"(?i)(wifi|wireless).{0,40}(password|psk)(\s*[:=]\s*)([^\s,;]+)"),
 )
 
 
