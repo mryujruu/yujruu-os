@@ -48,6 +48,42 @@ class WallpaperLibraryTests(unittest.TestCase):
         self.assertEqual(updated["lastAppliedAt"], due_at.isoformat())
         self.assertFalse(library.schedule_due(due_at - timedelta(minutes=1), self.path))
 
+    def test_scheduled_playlist_cannot_be_emptied(self):
+        playlist = library.create_playlist("Scheduled", ["/tmp/a.png"], self.path)
+        library.configure_schedule(True, 2, playlist["id"], self.path)
+
+        with self.assertRaisesRegex(ValueError, "Cannot empty"):
+            library.set_playlist_items(playlist["id"], [], self.path)
+
+        stored = library.load_library(self.path)
+        self.assertEqual(stored["playlists"][0]["items"], [str(Path("/tmp/a.png").resolve())])
+        self.assertTrue(stored["schedule"]["enabled"])
+
+    def test_naive_schedule_timestamps_are_rejected(self):
+        data = library._copy_default()
+        data["playlists"] = [{"id": "p", "name": "Rotation", "items": ["/tmp/a.png"]}]
+        data["schedule"].update({
+            "enabled": True,
+            "playlistId": "p",
+            "nextRunAt": "2026-12-25T12:00:00",
+        })
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            library.load_library(self.path)
+
+    def test_enabled_schedule_must_reference_existing_playlist(self):
+        data = library._copy_default()
+        data["schedule"].update({
+            "enabled": True,
+            "playlistId": "missing",
+            "nextRunAt": datetime.now(timezone.utc).isoformat(),
+        })
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "non-empty existing playlist"):
+            library.load_library(self.path)
+
     def test_schedule_rejects_out_of_range_interval(self):
         with self.assertRaises(ValueError):
             library.configure_schedule(True, 0, None, self.path)
