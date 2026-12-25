@@ -16,7 +16,8 @@ FloatingWindow {
     // STATE
     property bool loadingAppearance: true
     property bool isLight: false
-    property string accentColor: "#91a9ff"
+    property string accentColor: "#AC8FAB"
+    property string themePreset: "deep-dark"
     property real transparency: 0.95
     property real blurAmount: 20
     property int currentPage: 0
@@ -138,6 +139,9 @@ FloatingWindow {
             if (typeof data.isLight === "boolean")
                 root.isLight = data.isLight
 
+                if (typeof data.themePreset === "string")
+                    root.themePreset = data.themePreset
+
                 if (typeof data.accentColor === "string")
                     root.accentColor = data.accentColor
 
@@ -183,9 +187,16 @@ FloatingWindow {
                 accentColor: root.accentColor,
                 isLight: root.isLight,
                 transparency: root.transparency,
-                blurAmount: root.blurAmount
+                blurAmount: root.blurAmount,
+                themePreset: root.themePreset,
+                chromatic: Object.assign({}, root.chromaticPalette, { enabled: root.chromaticEnabled })
             })
         ]
+    }
+
+    onThemePresetChanged: {
+        if (!loadingAppearance)
+            saveTimer.restart()
     }
 
     onIsLightChanged: {
@@ -654,6 +665,69 @@ FloatingWindow {
 
                                             Behavior on color {
                                                 ColorAnimation { duration: 160 }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // THEME PRESETS
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 126
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 12
+                                Text {
+                                    text: "Theme Presets"
+                                    color: root.mainTextColor
+                                    font.pixelSize: 17
+                                    font.bold: true
+                                }
+                                Row {
+                                    width: parent.width
+                                    spacing: 8
+                                    Repeater {
+                                        model: [
+                                            { label: "Deep Dark", key: "deep-dark", light: false, accent: "#AC8FAB" },
+                                            { label: "Midnight", key: "midnight", light: false, accent: "#91A9FF" },
+                                            { label: "Paper", key: "paper", light: true, accent: "#7D5A87" },
+                                            { label: "Chromatic", key: "chromatic", light: false, accent: "#AC8FAB" }
+                                        ]
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            width: (parent.width - 24) / 4
+                                            height: 44
+                                            radius: 9
+                                            color: root.themePreset === modelData.key ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.18) : Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.06)
+                                            border.width: root.themePreset === modelData.key ? 1 : 0
+                                            border.color: root.accent
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: modelData.label
+                                                color: root.themePreset === modelData.key ? root.accent : root.mainTextColor
+                                                font.pixelSize: 9
+                                                font.bold: root.themePreset === modelData.key
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                onClicked: {
+                                                    root.themePreset = modelData.key
+                                                    root.isLight = modelData.light
+                                                    root.chromaticEnabled = modelData.key === "chromatic"
+                                                    if (modelData.key !== "chromatic")
+                                                        root.accentColor = modelData.accent
+                                                    else if (root.chromaticPalette.accent)
+                                                        root.accentColor = root.chromaticPalette.accent
+                                                }
                                             }
                                         }
                                     }
