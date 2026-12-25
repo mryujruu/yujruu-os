@@ -72,7 +72,7 @@ Shared logic used by desktop components and applications.
 - System monitoring.
 - Wallpaper management.
 - Service management.
-- Environment profiles.
+- Reversible feature modes.
 - Diagnostics and recovery.
 
 ## Layer 4 — Background Services
@@ -503,7 +503,7 @@ Future modules may include:
 - Diagnostics.
 - Hardware detection.
 - Notifications.
-- Environment profiles.
+- Reversible feature modes.
 - Recovery.
 - Updates.
 - Inter-process communication.
