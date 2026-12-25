@@ -1,4 +1,9 @@
+import json
+import stat
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from core import appearance
 
@@ -49,6 +54,52 @@ class AppearanceValidationTests(unittest.TestCase):
                 "accent": "#91a9ff",
             }
         })
+
+
+    def test_write_config_is_atomic_and_private(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "config" / "appearance.json"
+
+            def create_config_directory():
+                config.parent.mkdir(parents=True, exist_ok=True)
+
+            with (
+                mock.patch.object(appearance, "APPEARANCE_CONFIG", config),
+                mock.patch.object(
+                    appearance,
+                    "ensure_user_directories",
+                    side_effect=create_config_directory,
+                ),
+            ):
+                appearance.write_config({"accentColor": "#abcdef"})
+
+            self.assertEqual(
+                json.loads(config.read_text(encoding="utf-8")),
+                {"accentColor": "#abcdef"},
+            )
+            self.assertEqual(stat.S_IMODE(config.stat().st_mode), 0o600)
+
+    def test_invalid_write_does_not_replace_existing_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "config" / "appearance.json"
+            config.parent.mkdir(parents=True)
+            config.write_text("preserve-me", encoding="utf-8")
+
+            def create_config_directory():
+                config.parent.mkdir(parents=True, exist_ok=True)
+
+            with (
+                mock.patch.object(appearance, "APPEARANCE_CONFIG", config),
+                mock.patch.object(
+                    appearance,
+                    "ensure_user_directories",
+                    side_effect=create_config_directory,
+                ),
+            ):
+                with self.assertRaises(ValueError):
+                    appearance.write_config({"blurAmount": 41})
+
+            self.assertEqual(config.read_text(encoding="utf-8"), "preserve-me")
 
 
 if __name__ == "__main__":
