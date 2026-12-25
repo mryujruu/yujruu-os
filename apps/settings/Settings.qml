@@ -42,16 +42,32 @@ FloatingWindow {
     property string customThemeName: ""
     property string selectedCustomThemeName: ""
     property string customThemeMessage: ""
+    property string pendingCustomThemeAction: "manage"
+    property var customPaletteDraft: ({
+        background: "#09090B", sidebar: "#101014", surface: "#18181D",
+        elevated: "#202027", text: "#F4F4F5", secondary: "#A1A1AA",
+        muted: "#77727D", accent: "#AC8FAB"
+    })
 
     function refreshCustomThemes() {
         if (!customThemeReader.running)
             customThemeReader.running = true
     }
 
-    function runCustomTheme(args) {
+    function runCustomTheme(args, action) {
         if (customThemeAction.running) return
+        pendingCustomThemeAction = action || "manage"
         customThemeAction.command = ["python3", root.projectFile("../../core/theme/presets.py")].concat(args)
         customThemeAction.running = true
+    }
+
+    function refreshPaletteDraft() {
+        customPaletteDraft = currentThemeColors()
+    }
+
+    function applyPaletteDraft() {
+        const name = root.customThemeName.trim() || "Custom Palette"
+        root.runCustomTheme(["save", name, JSON.stringify(root.customPaletteDraft)], "apply")
     }
 
     function applyCustomTheme(item) {
@@ -62,6 +78,7 @@ FloatingWindow {
         root.chromaticEnabled = true
         root.chromaticPalette = Object.assign({}, item.colors, {enabled: true, autoExtract: false})
         root.accentColor = item.colors.accent
+        root.customPaletteDraft = Object.assign({}, item.colors)
         root.loadingAppearance = false
         saveTimer.restart()
         customThemeMessage = "Applied " + item.name
@@ -205,6 +222,7 @@ FloatingWindow {
                             }
 
                             root.loadingAppearance = false
+                            root.refreshPaletteDraft()
                             blurApplyTimer.restart()
 
         } catch (error) {
@@ -247,7 +265,10 @@ FloatingWindow {
                     const result = JSON.parse(text)
                     if (result.deleted && result.deleted.toLowerCase() === root.selectedCustomThemeName.toLowerCase())
                         root.selectedCustomThemeName = ""
-                    root.customThemeMessage = result.name ? "Saved " + result.name : "Theme action completed"
+                    if (root.pendingCustomThemeAction === "apply" && result.colors)
+                        root.applyCustomTheme(result)
+                    root.pendingCustomThemeAction = "manage"
+                    root.customThemeMessage = result.name ? (root.pendingCustomThemeAction === "apply" ? "Applied " + result.name : "Saved " + result.name) : "Theme action completed"
                 } catch (error) {
                     root.customThemeMessage = "Theme action completed"
                 }
@@ -882,6 +903,77 @@ FloatingWindow {
                                             }
                                             root.saveTimer.restart()
                                         }
+                                    }
+                                }
+                            }
+                        }
+
+                        // CUSTOM SEMANTIC PALETTE EDITOR
+                        Rectangle {
+                            visible: root.currentPage === 0
+                            width: parent.width
+                            height: 206
+                            radius: 14
+                            color: root.cardSurfaceColor
+                            border.width: 1
+                            border.color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.12)
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 9
+                                Text { text: "Custom Palette Editor"; color: root.mainTextColor; font.pixelSize: 15; font.bold: true }
+                                Text { text: "Edit the semantic colors used across the integrated desktop."; color: root.secondaryTextColor; font.pixelSize: 9 }
+                                Grid {
+                                    width: parent.width
+                                    columns: 2
+                                    spacing: 7
+                                    Repeater {
+                                        model: [
+                                            {key:"background", label:"Canvas"},
+                                            {key:"sidebar", label:"Sidebar"},
+                                            {key:"surface", label:"Surface"},
+                                            {key:"elevated", label:"Elevated"},
+                                            {key:"text", label:"Primary text"},
+                                            {key:"secondary", label:"Secondary text"},
+                                            {key:"muted", label:"Muted text"},
+                                            {key:"accent", label:"Accent"}
+                                        ]
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            width: (parent.width - 7) / 2
+                                            height: 31
+                                            radius: 7
+                                            color: Qt.rgba(root.secondaryTextColor.r, root.secondaryTextColor.g, root.secondaryTextColor.b, 0.06)
+                                            Row {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 8
+                                                anchors.rightMargin: 6
+                                                spacing: 6
+                                                Text { width: 88; anchors.verticalCenter: parent.verticalCenter; text: modelData.label; color: root.secondaryTextColor; font.pixelSize: 8; elide: Text.ElideRight }
+                                                TextInput {
+                                                    width: parent.width - 94
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    color: root.mainTextColor
+                                                    font.pixelSize: 9
+                                                    maximumLength: 7
+                                                    text: root.customPaletteDraft[modelData.key] || ""
+                                                    onEditingFinished: root.customPaletteDraft = Object.assign({}, root.customPaletteDraft, {[modelData.key]: text.trim()})
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Row {
+                                    spacing: 8
+                                    Rectangle {
+                                        width: 126; height: 32; radius: 8; color: root.accent
+                                        Text { anchors.centerIn: parent; text: "SAVE & APPLY"; color: "#17141A"; font.pixelSize: 8; font.bold: true }
+                                        MouseArea { anchors.fill: parent; onClicked: root.applyPaletteDraft() }
+                                    }
+                                    Rectangle {
+                                        width: 90; height: 32; radius: 8; color: root.themeTokens["accent.subtle"] || "#29232D"
+                                        Text { anchors.centerIn: parent; text: "RESET DRAFT"; color: root.mainTextColor; font.pixelSize: 8; font.bold: true }
+                                        MouseArea { anchors.fill: parent; onClicked: root.refreshPaletteDraft() }
                                     }
                                 }
                             }
