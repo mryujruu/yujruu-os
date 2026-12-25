@@ -8,6 +8,8 @@ import Quickshell.Widgets
 Item {
     id: root
 
+    property var themeTokens: ({})
+
     property string managerPath: decodeURIComponent(Qt.resolvedUrl("../../core/launcher/custom_lists.py").toString().replace("file://", ""))
 
     property var apps: []
@@ -252,7 +254,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 height: 1
-                color: "#302C36"
+                color: root.themeTokens["border.default"] || "#302C36"
             }
 
             // MAIN CONTENT
@@ -603,7 +605,7 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             height: 1
-                            color: "#302C36"
+                            color: root.themeTokens["border.default"] || "#302C36"
                         }
 
                         // APPLICATIONS TITLE
