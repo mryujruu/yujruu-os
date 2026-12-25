@@ -295,11 +295,16 @@ FloatingWindow {
                 }
             }
         }
+        stderr: StdioCollector {
+            id: customThemeErrors
+        }
         onExited: (exitCode) => {
-            if (exitCode === 0)
+            if (exitCode === 0) {
                 root.refreshCustomThemes()
-            else
-                root.customThemeMessage = "Theme action failed — check the selected file and theme name"
+            } else {
+                root.customThemeMessage = customThemeErrors.text.trim() || "Theme action failed — check the selected file and theme name"
+                root.pendingCustomThemeAction = "manage"
+            }
         }
     }
 
