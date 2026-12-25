@@ -303,33 +303,46 @@ Item {
                                     delegate: Rectangle {
                                         required property var modelData
                                         width: collectionList.width
-                                        height: 66
+                                        height: 78
                                         radius: 11
                                         color: root.themeTokens["surface.card"] || "#1B1A20"
                                         border.color: root.themeTokens["border.default"] || "#302C36"
                                         Row {
                                             anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 10
+                                            anchors.margins: 10
+                                            spacing: 8
                                             Column {
-                                                width: parent.width - 220
+                                                width: 150
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 spacing: 3
-                                                Text { text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 12; font.bold: true }
+                                                Text { width: parent.width; text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight }
                                                 Text { text: modelData.items.length + " wallpapers"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9 }
                                             }
                                             Rectangle {
-                                                width: 94; height: 32; radius: 8
+                                                width: 130; height: 32; radius: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: "#17161C"
+                                                TextInput {
+                                                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    color: root.themeTokens["text.primary"] || "#F4F4F5"
+                                                    font.pixelSize: 9
+                                                    text: modelData.name
+                                                    onAccepted: root.runCommand(["collection-rename", modelData.id, text.trim()], "collection-rename")
+                                                }
+                                            }
+                                            Rectangle {
+                                                width: 88; height: 32; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: root.themeTokens["accent.subtle"] || "#29232D"
-                                                Text { anchors.centerIn: parent; text: "ADD CURRENT"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
+                                                Text { anchors.centerIn: parent; text: "ADD CURRENT"; color: "#DDD5E0"; font.pixelSize: 7; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.addCurrentToCollection(modelData.id) }
                                             }
                                             Rectangle {
-                                                width: 66; height: 32; radius: 8
+                                                width: 62; height: 32; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: "#24212A"
-                                                Text { anchors.centerIn: parent; text: "DELETE"; color: "#D49A9A"; font.pixelSize: 8; font.bold: true }
+                                                Text { anchors.centerIn: parent; text: "DELETE"; color: "#D49A9A"; font.pixelSize: 7; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.runCommand(["collection-delete", modelData.id], "collection-delete") }
                                             }
                                         }
@@ -398,27 +411,47 @@ Item {
                                     delegate: Rectangle {
                                         required property var modelData
                                         width: playlistList.width
-                                        height: 76
+                                        height: 78
                                         radius: 11
                                         color: root.selectedPlaylistId === modelData.id ? "#29232D" : "#1B1A20"
                                         border.color: root.selectedPlaylistId === modelData.id ? "#68566D" : "#302C36"
                                         Row {
                                             anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 10
+                                            anchors.margins: 9
+                                            spacing: 7
                                             Column {
-                                                width: parent.width - 150
+                                                width: 120
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 spacing: 3
-                                                Text { text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 12; font.bold: true }
-                                                Text { text: modelData.items.length + " ordered wallpapers"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9 }
+                                                Text { width: parent.width; text: modelData.name; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 10; font.bold: true; elide: Text.ElideRight }
+                                                Text { text: modelData.items.length + " ordered wallpapers"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8 }
                                             }
                                             Rectangle {
-                                                width: 110; height: 32; radius: 8
+                                                width: 112; height: 30; radius: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: "#17161C"
+                                                TextInput {
+                                                    anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 7
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    color: root.themeTokens["text.primary"] || "#F4F4F5"
+                                                    font.pixelSize: 8
+                                                    text: modelData.name
+                                                    onAccepted: root.runCommand(["playlist-rename", modelData.id, text.trim()], "playlist-rename")
+                                                }
+                                            }
+                                            Rectangle {
+                                                width: 74; height: 30; radius: 8
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: root.themeTokens["accent.subtle"] || "#29232D"
-                                                Text { anchors.centerIn: parent; text: root.selectedPlaylistId === modelData.id ? "SELECTED" : "SELECT"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
+                                                Text { anchors.centerIn: parent; text: root.selectedPlaylistId === modelData.id ? "SELECTED" : "SELECT"; color: "#DDD5E0"; font.pixelSize: 7; font.bold: true }
                                                 MouseArea { anchors.fill: parent; onClicked: root.selectedPlaylistId = modelData.id }
+                                            }
+                                            Rectangle {
+                                                width: 58; height: 30; radius: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: "#3A2529"
+                                                Text { anchors.centerIn: parent; text: "DELETE"; color: "#E5B8B8"; font.pixelSize: 7; font.bold: true }
+                                                MouseArea { anchors.fill: parent; onClicked: root.runCommand(["playlist-delete", modelData.id], "playlist-delete") }
                                             }
                                         }
                                     }
