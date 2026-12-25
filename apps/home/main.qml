@@ -68,7 +68,7 @@ FloatingWindow {
     FileView {
         id: appearanceFile
 
-        path: "/home/yujruu/.config/yujruu-os/appearance.json"
+        path: root.configHome + "/yujruu-os/appearance.json"
         watchChanges: true
 
         onLoaded: {
@@ -134,7 +134,7 @@ FloatingWindow {
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/system_monitor.py"
+            root.projectFile("../../core/system_monitor.py")
         ]
 
         running: true
@@ -172,7 +172,7 @@ FloatingWindow {
         command: [
             "qs",
             "-p",
-            "/home/yujruu/Projects/yujruu-os/apps/settings/main.qml"
+            root.projectFile("../settings/main.qml")
         ]
     }
 
