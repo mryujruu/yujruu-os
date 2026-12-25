@@ -1,7 +1,7 @@
 
 # Yujruu OS — Project Roadmap
 
-> An intelligent, lightweight, modular Linux distribution for Gaming, Development, and Daily Use.
+> An independent, intelligent, lightweight Arch-based operating system with a unified desktop experience and reversible system modes.
 
 ## 1. Project Vision
 
@@ -14,11 +14,10 @@ layer.
 - Lightweight and performance-focused.
 - Linux-native design and behavior.
 - Modular architecture.
-- Three primary environment profiles:
-  - Daily
-  - Development
-  - Gaming
-- Optional Lightweight Mode.
+- One integrated desktop experience, controlled by Full Experience Switch.
+- Hybrid Gaming Mode, which applies reversible gaming optimizations without creating a separate desktop or user environment.
+- Development tooling and workspace presets remain optional feature sets, not separate operating-system profiles.
+- Lightweight optimizations remain user-controlled settings, not a competing environment.
 - User-controlled customization.
 - Minimal background services.
 - No unnecessary applications or visual clutter.
@@ -74,7 +73,7 @@ Shared system logic and APIs.
 
 Components:
 
-- Rust Core.
+- Python-based core services for the current implementation; evaluate Rust later only when a measured performance, safety, or concurrency need justifies it.
 - Configuration Manager.
 - IPC Communication.
 - D-Bus Integration.
@@ -529,24 +528,21 @@ Shared services and system management.
 - [ ] Permission handling.
 - [ ] Hardware detection APIs.
 
-## 11.2 Environment Engine
+## 11.2 Full Experience Switch
 
-Three primary profiles:
+The system keeps one coherent desktop and switches feature behavior through explicit, reversible modes.
 
-- [ ] Daily Profile.
-- [ ] Development Profile.
-- [ ] Gaming Profile.
-- [ ] Profile switching.
-- [ ] Profile-specific services.
-- [ ] Profile-specific application configuration.
-- [ ] Restore previous profile settings.
-- [ ] Treat profile transitions as reversible operations.
-- [ ] Attempt to restore the previous configuration if a transition fails.
-- [ ] Report transition and recovery errors clearly.
-- [ ] Never silently remove installed applications or user data during profile switching.
-
-Lightweight Mode remains a separate system optimization
-option, not a fourth environment profile.
+- [ ] Define a versioned mode configuration and capability model.
+- [ ] Implement a normal daily-use state as the default.
+- [ ] Implement Hybrid Gaming Mode as an overlay on the existing session.
+- [ ] Apply only supported, measurable gaming optimizations (power profile, GameMode, optional compositor settings).
+- [ ] Record each setting changed by a mode and its previous value.
+- [ ] Restore only values owned by the mode when it exits; never overwrite unrelated user changes.
+- [ ] Roll back partial transitions when an operation fails.
+- [ ] Expose current mode, pending actions, and errors in Settings.
+- [ ] Keep development tools and workspace presets optional and independent of system-mode switching.
+- [ ] Keep lightweight behavior as individual user-controlled optimizations, not a separate environment.
+- [ ] Never uninstall applications, stop protected services, or alter user data as a side effect of switching modes.
 
 ## 11.3 Service Manager
 
@@ -615,48 +611,45 @@ option, not a fourth environment profile.
 
 ---
 
-# 13. Gaming Environment
+# 13. Hybrid Gaming Mode
 
-- [ ] Gaming environment profile.
-- [ ] Gaming performance configuration.
-- [ ] GameMode integration.
-- [ ] MangoHud integration.
-- [ ] Gamescope integration where appropriate.
-- [ ] Controller support.
-- [ ] Gaming application management.
-- [ ] Gaming performance monitoring.
-- [ ] Reversible gaming optimizations.
+- [ ] Gaming Mode activation and status UI.
+- [ ] Detect GameMode availability and current status.
+- [ ] Optional power-profile integration with capability detection.
+- [ ] Optional per-game profiles for supported launchers.
+- [ ] MangoHud integration as an optional overlay.
+- [ ] Gamescope integration where supported and requested.
+- [ ] Controller and gaming-device status.
+- [ ] Performance telemetry using the existing system monitor.
+- [ ] Save previous values before applying any optimization.
+- [ ] Restore owned settings when Gaming Mode exits or the session ends.
+- [ ] Handle missing tools gracefully without breaking normal desktop use.
 
-Gaming optimizations should be safe, measurable, and reversible.
+Gaming Mode is a reversible optimization layer over the current desktop session, not a separate OS profile. It must not force-stop services or change unrelated user settings.
 
 ---
 
-# 14. Development Environment
+# 14. Development Tooling
 
-- [ ] Development environment profile.
-- [ ] Developer tools selection.
-- [ ] Programming language toolchains.
+- [ ] Optional developer-tools selection.
+- [ ] Programming-language toolchain discovery.
 - [ ] Git integration.
-- [ ] Container tooling where appropriate.
+- [ ] Optional container tooling.
 - [ ] Development application presets.
 - [ ] Development workspace configuration.
 
-Development tools should remain modular and optional.
+Development tooling is an optional application/toolset collection, not a separate system profile. Installing or removing toolchains must be explicit and must preserve project data.
 
 ---
 
-# 15. Lightweight Mode
+# 15. Lightweight Optimizations
 
-- [ ] Lightweight Mode.
-- [ ] Reduce unnecessary visual effects.
-- [ ] Reduce optional background services.
-- [ ] Optimize desktop animations.
-- [ ] Preserve essential system services.
-- [ ] Restore normal configuration.
-- [ ] User-controlled activation.
-
-Lightweight Mode is independent of Daily, Development,
-and Gaming profiles.
+- [ ] Per-setting controls for animations, blur, and optional effects.
+- [ ] Show the impact and current value before applying changes.
+- [ ] Preserve essential and protected services.
+- [ ] Avoid broad service-disabling presets.
+- [ ] Restore only settings changed by the optimization.
+- [ ] Keep every optimization optional and reversible.
 
 ---
 
@@ -815,11 +808,11 @@ where technically possible.
 - Recovery Engine and restore verification.
 - Backup Management.
 
-## Phase 6 — Gaming and Development
+## Phase 6 — Hybrid Gaming and Development Tooling
 
-- Gaming Profile.
-- Development Profile.
-- Lightweight Mode.
+- Hybrid Gaming Mode with reversible settings ownership.
+- Optional developer toolsets and workspace presets.
+- Per-setting lightweight optimizations.
 - Performance integration.
 - Developer tooling.
 
