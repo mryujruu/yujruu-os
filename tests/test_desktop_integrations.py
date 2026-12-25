@@ -56,6 +56,22 @@ class DesktopIntegrationTests(unittest.TestCase):
         self.assertTrue(result["available"])
         self.assertEqual(result["monitors"], [])
 
+    def test_get_layout_reads_the_runtime_layout(self):
+        with mock.patch.object(desktop, "_run", return_value='{"str":"dwindle"}'):
+            self.assertEqual(desktop.get_layout(), "dwindle")
+
+    def test_set_layout_is_allowlisted_and_returns_previous_value(self):
+        with mock.patch.object(desktop, "_run", side_effect=['{"str":"dwindle"}', ""] ) as run:
+            result = desktop.set_layout("master")
+        self.assertEqual(result, {"previous": "dwindle", "current": "master"})
+        self.assertEqual(run.call_args.args[0], ["hyprctl", "keyword", "general:layout", "master"])
+
+    def test_invalid_layout_is_rejected_before_command(self):
+        with mock.patch.object(desktop, "_run") as run:
+            with self.assertRaises(ValueError):
+                desktop.set_layout("arbitrary-command")
+            run.assert_not_called()
+
     def test_invalid_audio_volume_is_rejected_before_command(self):
         with mock.patch.object(desktop, "_run") as run:
             with self.assertRaises(ValueError):
