@@ -35,8 +35,10 @@ PanelWindow {
     property var runningWindows: []
 
     property string homeDirectory: String(Quickshell.env("HOME") || "")
-    property string configHome: String(Quickshell.env("XDG_CONFIG_HOME") || (root.homeDirectory + "/.config"))
-    property string cacheHome: String(Quickshell.env("XDG_CACHE_HOME") || (root.homeDirectory + "/.cache"))
+    property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
+    property string requestedCacheHome: String(Quickshell.env("XDG_CACHE_HOME") || "")
+    property string configHome: root.requestedConfigHome.startsWith("/") ? root.requestedConfigHome : (root.homeDirectory + "/.config")
+    property string cacheHome: root.requestedCacheHome.startsWith("/") ? root.requestedCacheHome : (root.homeDirectory + "/.cache")
     property string previewDirectory: root.cacheHome + "/yujruu-os/dock-previews"
 
     function projectFile(relativePath) {
