@@ -1,0 +1,81 @@
+import unittest
+from unittest import mock
+
+from core.integrations import desktop
+
+
+class DesktopIntegrationTests(unittest.TestCase):
+    def test_capabilities_are_reported_without_assuming_services_exist(self):
+        with mock.patch.object(desktop.shutil, "which", side_effect=lambda name: "/usr/bin/" + name if name == "nmcli" else None):
+            self.assertEqual(desktop.capabilities(), {
+                "networkManager": True,
+                "pipeWire": False,
+                "bluez": False,
+                "hyprland": False,
+            })
+
+    def test_network_snapshot_parses_devices_and_wifi_state(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/nmcli"),
+            mock.patch.object(desktop, "_run", side_effect=[
+                "enabled",
+                "wlan0:wifi:connected:Home Wi-Fi\neth0:ethernet:unavailable:",
+            ]),
+        ):
+            result = desktop.network_snapshot()
+        self.assertTrue(result["wifiEnabled"])
+        self.assertEqual(result["devices"][0]["device"], "wlan0")
+        self.assertEqual(result["devices"][0]["connection"], "Home Wi-Fi")
+
+    def test_audio_snapshot_parses_volume_and_mute(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/wpctl"),
+            mock.patch.object(desktop, "_run", side_effect=["Volume: 0.72", "Volume: 0.35 [MUTED]"]),
+        ):
+            result = desktop.audio_snapshot()
+        self.assertEqual(result["output"]["volume"], 0.72)
+        self.assertFalse(result["output"]["muted"])
+        self.assertTrue(result["input"]["muted"])
+
+    def test_bluetooth_snapshot_parses_power_and_devices(self):
+        details = "Controller AA:BB:CC:DD:EE:FF\n\tPowered: yes\n\tDiscovering: no"
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/bluetoothctl"),
+            mock.patch.object(desktop, "_run", side_effect=[details, "Device 11:22:33:44:55:66 Headphones"]),
+        ):
+            result = desktop.bluetooth_snapshot()
+        self.assertTrue(result["powered"])
+        self.assertEqual(result["devices"][0]["name"], "Headphones")
+
+    def test_hyprland_snapshot_requires_json_arrays(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/hyprctl"),
+            mock.patch.object(desktop, "_run", side_effect=["[]", "[]", "[]"]),
+        ):
+            result = desktop.hyprland_snapshot()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["monitors"], [])
+
+    def test_invalid_audio_volume_is_rejected_before_command(self):
+        with mock.patch.object(desktop, "_run") as run:
+            with self.assertRaises(ValueError):
+                desktop.set_audio_volume("output", 2.0)
+            run.assert_not_called()
+
+    def test_invalid_wifi_state_is_rejected_before_command(self):
+        with mock.patch.object(desktop, "_run") as run:
+            with self.assertRaises(ValueError):
+                desktop.set_wifi_enabled("yes")
+            run.assert_not_called()
+
+    def test_command_timeout_is_reported(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/nmcli"),
+            mock.patch.object(desktop.subprocess, "run", side_effect=desktop.subprocess.TimeoutExpired("nmcli", 5)),
+        ):
+            with self.assertRaises(desktop.IntegrationError):
+                desktop._run(["nmcli", "radio", "wifi"])
+
+
+if __name__ == "__main__":
+    unittest.main()
