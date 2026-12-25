@@ -36,6 +36,7 @@ PanelWindow {
     }
 
     property var windowService: null
+    property var themeTokens: ({})
     readonly property var runningWindows: root.windowService ? root.windowService.windows : []
     signal settingsRequested()
 
@@ -72,35 +73,32 @@ PanelWindow {
     property bool chromaticEnabled: false
 
     property color effectiveAccentColor:
-    !isLight && chromaticEnabled && chromaticPalette.accent
-    ? chromaticPalette.accent
-    : accentColor
+    root.themeTokens["accent.primary"] || (
+        !isLight && chromaticEnabled && chromaticPalette.accent
+        ? chromaticPalette.accent
+        : accentColor
+    )
 
     property color dockBackground:
-    !isLight && chromaticEnabled && chromaticPalette.surface
-    ? Qt.rgba(
-        Qt.color(chromaticPalette.surface).r,
-              Qt.color(chromaticPalette.surface).g,
-              Qt.color(chromaticPalette.surface).b,
-              transparency * 0.92
-    )
-    : isLight
-    ? Qt.rgba(1, 1, 1, transparency * 0.92)
-    : Qt.rgba(0.067, 0.09, 0.13, transparency * 0.92)
+    root.themeTokens["surface.card"]
+    ? Qt.rgba(Qt.color(root.themeTokens["surface.card"]).r,
+              Qt.color(root.themeTokens["surface.card"]).g,
+              Qt.color(root.themeTokens["surface.card"]).b,
+              transparency * 0.92)
+    : !isLight && chromaticEnabled && chromaticPalette.surface
+    ? Qt.rgba(Qt.color(chromaticPalette.surface).r, Qt.color(chromaticPalette.surface).g, Qt.color(chromaticPalette.surface).b, transparency * 0.92)
+    : isLight ? Qt.rgba(1, 1, 1, transparency * 0.92) : Qt.rgba(0.067, 0.09, 0.13, transparency * 0.92)
 
     property color iconColor:
-    !isLight && chromaticEnabled && chromaticPalette.text
-    ? chromaticPalette.text
-    : isLight ? "#263044" : "#e8edfa"
+    root.themeTokens["text.primary"] || (
+        !isLight && chromaticEnabled && chromaticPalette.text
+        ? chromaticPalette.text
+        : isLight ? "#263044" : "#e8edfa"
+    )
 
     property color borderColor:
-    isLight
-    ? "#30000000"
-    : Qt.rgba(
-        iconColor.r,
-        iconColor.g,
-        iconColor.b,
-        0.20
+    root.themeTokens["border.default"] || (
+        isLight ? "#30000000" : Qt.rgba(iconColor.r, iconColor.g, iconColor.b, 0.20)
     )
 
     // --------------------------------------------------
