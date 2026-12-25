@@ -7,6 +7,8 @@ import QtQuick.Controls
 PanelWindow {
     id: root
 
+    property var themeTokens: ({})
+
     property var notificationService
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
@@ -91,7 +93,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         radius: 20
-        color: "#101014"
+        color: root.themeTokens["background.sidebar"] || "#101014"
         border.color: "#453B4A"
 
         Column {
@@ -104,12 +106,12 @@ PanelWindow {
                 height: 40
                 Column {
                     spacing: 3
-                    Text { text: "YUJRUU CONTROL"; color: "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.6 }
-                    Text { text: "Quick settings"; color: "#F4F4F5"; font.pixelSize: 20; font.bold: true }
+                    Text { text: "YUJRUU CONTROL"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.6 }
+                    Text { text: "Quick settings"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 20; font.bold: true }
                 }
                 Item { width: Math.max(0, parent.width - 210); height: 1 }
                 Text {
-                    text: "×"; color: "#A1A1AA"; font.pixelSize: 18
+                    text: "×"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 18
                     MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.visible = false }
                 }
             }
@@ -126,8 +128,8 @@ PanelWindow {
                     Column {
                         anchors.centerIn: parent
                         spacing: 4
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "◉"; color: "#AC8FAB"; font.pixelSize: 17 }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.systemState.integrations && root.systemState.integrations.network && root.systemState.integrations.network.wifiEnabled ? "Wi-Fi On" : "Wi-Fi Off"; color: "#F4F4F5"; font.pixelSize: 10; font.bold: true }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "◉"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 17 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.systemState.integrations && root.systemState.integrations.network && root.systemState.integrations.network.wifiEnabled ? "Wi-Fi On" : "Wi-Fi Off"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 10; font.bold: true }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -144,8 +146,8 @@ PanelWindow {
                     Column {
                         anchors.centerIn: parent
                         spacing: 4
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "ᛒ"; color: "#AC8FAB"; font.pixelSize: 17 }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.systemState.integrations && root.systemState.integrations.bluetooth && root.systemState.integrations.bluetooth.powered ? "Bluetooth On" : "Bluetooth Off"; color: "#F4F4F5"; font.pixelSize: 10; font.bold: true }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "ᛒ"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 17 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.systemState.integrations && root.systemState.integrations.bluetooth && root.systemState.integrations.bluetooth.powered ? "Bluetooth On" : "Bluetooth Off"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 10; font.bold: true }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -159,19 +161,19 @@ PanelWindow {
                 width: parent.width
                 height: 112
                 radius: 12
-                color: "#1B1A20"
-                border.color: "#302C36"
+                color: root.themeTokens["surface.card"] || "#1B1A20"
+                border.color: root.themeTokens["border.default"] || "#302C36"
                 Column {
                     anchors.fill: parent
                     anchors.margins: 12
                     spacing: 5
                     Row {
                         width: parent.width
-                        Text { text: "AUDIO OUTPUT"; color: "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.3 }
+                        Text { text: "AUDIO OUTPUT"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.3 }
                         Item { width: Math.max(0, parent.width - 140); height: 1 }
                         Text {
                             text: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.output ? Math.round(root.systemState.integrations.audio.output.volume * 100) + "%" : "—"
-                            color: "#A1A1AA"; font.pixelSize: 9
+                            color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9
                         }
                     }
                     Slider {
@@ -183,11 +185,11 @@ PanelWindow {
                     }
                     Row {
                         width: parent.width
-                        Text { text: "Default PipeWire sink"; color: "#A1A1AA"; font.pixelSize: 8 }
+                        Text { text: "Default PipeWire sink"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8 }
                         Item { width: Math.max(0, parent.width - 155); height: 1 }
                         Text {
                             text: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.output && root.systemState.integrations.audio.output.muted ? "MUTED" : "ACTIVE"
-                            color: "#AC8FAB"; font.pixelSize: 8; font.bold: true
+                            color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true
                         }
                     }
                 }
@@ -247,7 +249,7 @@ PanelWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.notificationService && root.notificationService.dnd ? "Do Not Disturb is on" : "Do Not Disturb is off"
-                        color: "#F4F4F5"
+                        color: root.themeTokens["text.primary"] || "#F4F4F5"
                         font.pixelSize: 10
                         font.bold: true
                     }
@@ -255,7 +257,7 @@ PanelWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "TOGGLE"
-                        color: "#AC8FAB"
+                        color: root.themeTokens["accent.primary"] || "#AC8FAB"
                         font.pixelSize: 8
                         font.bold: true
                     }
@@ -267,13 +269,13 @@ PanelWindow {
                 width: parent.width
                 height: 42
                 radius: 10
-                color: "#29232D"
+                color: root.themeTokens["accent.subtle"] || "#29232D"
                 Text { anchors.centerIn: parent; text: "OPEN NOTIFICATION CENTER"; color: "#DDD5E0"; font.pixelSize: 9; font.bold: true }
                 MouseArea { anchors.fill: parent; onClicked: root.request("notifications") }
             }
 
             Item { width: 1; height: 1 }
-            Text { text: root.statusText; color: "#77727D"; font.pixelSize: 8 }
+            Text { text: root.statusText; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 8 }
         }
     }
 }
