@@ -373,7 +373,7 @@ Controls the overall desktop layout and presentation.
 - [ ] Reset to default layout.
 
 Layout presets control the arrangement and visibility of
-desktop components. They must not duplicate Environment Profiles.
+desktop components. They remain independent of system feature modes.
 
 ## 6.2 Customization
 
