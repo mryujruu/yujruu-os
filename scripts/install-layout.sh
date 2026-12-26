@@ -48,7 +48,7 @@ for command_name in "${!entrypoints[@]}"; do
     wrapper="$DESTDIR/usr/bin/$command_name"
     cat > "$wrapper" <<EOF
 #!/usr/bin/env bash
-export PYTHONPATH="$RUNTIME_DATA_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$RUNTIME_DATA_ROOT\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m "$module_name" "\$@"
 EOF
     chmod 0755 "$wrapper"
