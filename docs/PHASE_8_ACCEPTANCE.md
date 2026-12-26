@@ -38,7 +38,7 @@
 - Validate shell syntax for the ISO and package scripts.
 - Validate profiledef required values, package manifest entries, absence of duplicates, and the Archiso initramfs hook configuration.
 - Validate Calamares module sequence (package installation before user creation), manual partitioning, GRUB, and SDDM configuration.
-- Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, the live-account creation hook and helper permissions, and the fixed update helper.
+- Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, `systemd-sysusers` live-account provisioning, `systemd-tmpfiles` home setup, and the fixed update helper.
 - Do not claim a bootable ISO until an actual Archiso build succeeds.
 
 ## Deferred runtime/release test gate
