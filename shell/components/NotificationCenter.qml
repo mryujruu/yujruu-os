@@ -92,7 +92,7 @@ PanelWindow {
                 Rectangle {
                     width: 156; height: 36; radius: 9; color: "#211D26"
                     Text { anchors.centerIn: parent; text: "MARK ALL READ"; color: "#C8C0CC"; font.pixelSize: 9; font.bold: true }
-                    MouseArea { anchors.fill: parent; enabled: root.notificationService !== null; onClicked: root.notificationService.markAllRead() }
+                    MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.markAllRead() }
                 }
             }
 
@@ -133,6 +133,7 @@ PanelWindow {
                     Repeater {
                         model: root.notificationService ? root.notificationService.knownApps : []
                         delegate: Rectangle {
+                            id: appPreferenceCard
                             required property var modelData
                             width: preferencesColumn.width
                             height: 112
@@ -167,12 +168,12 @@ PanelWindow {
                                             height: 30
                                             radius: 7
                                             property bool active: root.notificationService
-                                                ? root.notificationService.appPreference(modelData.key === "enabled" ? parent.parent.parent.modelData.key : parent.parent.parent.modelData.key)[modelData.key]
+                                                ? root.notificationService.appPreference(appPreferenceCard.modelData.key)[modelData.key]
                                                 : false
                                             color: active ? "#4B3549" : "#29232D"
                                             Text {
                                                 anchors.centerIn: parent
-                                                text: parent.parent.modelData.label + (parent.parent.active ? " ON" : " OFF")
+                                                text: parent.modelData.label + (parent.active ? " ON" : " OFF")
                                                 color: "#E8E4EA"
                                                 font.pixelSize: 7
                                                 font.bold: true
@@ -181,8 +182,8 @@ PanelWindow {
                                                 anchors.fill: parent
                                                 enabled: !!root.notificationService
                                                 onClicked: {
-                                                    const current = root.notificationService.appPreference(parent.parent.parent.modelData.key)
-                                                    root.notificationService.setAppPreference(parent.parent.parent.modelData.key, modelData.key, !current[modelData.key])
+                                                    const current = root.notificationService.appPreference(appPreferenceCard.modelData.key)
+                                                    root.notificationService.setAppPreference(appPreferenceCard.modelData.key, modelData.key, !current[modelData.key])
                                                 }
                                             }
                                         }
@@ -310,7 +311,7 @@ PanelWindow {
                 Rectangle {
                     width: 128; height: 32; radius: 8; color: root.themeTokens["accent.subtle"] || "#29232D"
                     Text { anchors.centerIn: parent; text: "CLEAR HISTORY"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
-                    MouseArea { anchors.fill: parent; enabled: root.notificationService !== null; onClicked: root.notificationService.clearHistory() }
+                    MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.clearHistory() }
                 }
             }
         }
