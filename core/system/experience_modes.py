@@ -107,6 +107,7 @@ def set_full_experience(enabled: bool) -> dict[str, Any]:
 def _enter_gaming(state: dict[str, Any]) -> dict[str, Any]:
     next_state = _default_state()
     next_state["mode"] = "hybrid-gaming"
+    next_state["fullExperienceEnabled"] = state.get("fullExperienceEnabled", True)
     next_state["updatedAt"] = time.time()
     power = desktop.power_profile_snapshot()
     if not power.get("available"):
@@ -164,6 +165,7 @@ def _leave_gaming(state: dict[str, Any]) -> dict[str, Any]:
         else:
             warnings.append("Power profile changed outside Gaming Mode; left the user's newer value untouched")
     next_state = _default_state()
+    next_state["fullExperienceEnabled"] = state.get("fullExperienceEnabled", True)
     next_state["updatedAt"] = time.time()
     next_state["warnings"] = warnings
     try:
