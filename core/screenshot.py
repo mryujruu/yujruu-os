@@ -53,7 +53,9 @@ def capture(mode: str = "fullscreen", copy_to_clipboard: bool = False, output_di
     if result.returncode != 0 or not output.is_file():
         output.unlink(missing_ok=True)
         raise ScreenshotError(result.stderr.strip() or "grim did not create the screenshot")
-    if output.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+    with output.open("rb") as image_file:
+        signature = image_file.read(8)
+    if signature != b"\x89PNG\r\n\x1a\n":
         output.unlink(missing_ok=True)
         raise ScreenshotError("grim output is not a valid PNG file")
     os.chmod(output, 0o600)
