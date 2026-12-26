@@ -1,3 +1,4 @@
 # Python runtime dependencies used by Yujruu OS core modules.
 # Pillow 9.1 introduced Image.Resampling, used by the wallpaper thumbnail pipeline.
 Pillow>=9.1
+dbus-next>=0.2.3
