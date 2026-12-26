@@ -11,6 +11,8 @@ archiso
 grub
 efibootmgr
 sddm
+xorg-server
+xorg-xauth
 hyprland
 quickshell
 qt6-base
@@ -34,6 +36,7 @@ polkit-gnome
 thunar
 foot
 firefox
+awww
 gtk3
 # Resolved from the temporary local repository assembled by build-iso.sh.
 calamares
