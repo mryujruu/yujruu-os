@@ -147,9 +147,13 @@ FloatingWindow {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: root.preflightData.ready
-                        ? "Btrfs root and Snapper root configuration detected. A pre-update snapshot is required before pacman runs."
-                        : (root.preflightData.reason || "Checking system snapshot support…")
+                    text: !root.preflightData.ready
+                        ? (root.preflightData.reason || "Checking system snapshot support…")
+                        : (!root.preflightData.authorizationAvailable
+                            ? "pkexec is unavailable; install and enable PolicyKit authorization."
+                            : (!root.preflightData.terminalAvailable
+                                ? "foot is unavailable; an interactive terminal is required."
+                                : "Btrfs root and Snapper root configuration detected. A pre-update snapshot is required before pacman runs."))
                     color: "#A1A1AA"
                     wrapMode: Text.WordWrap
                     font.pixelSize: 10
@@ -251,6 +255,8 @@ FloatingWindow {
                         Layout.fillWidth: true
                         text: terminal.running ? "Update terminal open…" : "Open authorized update terminal"
                         enabled: root.preflightData.ready
+                            && root.preflightData.authorizationAvailable
+                            && root.preflightData.terminalAvailable
                             && root.updatesData.available
                             && root.updatesData.count > 0
                             && root.confirmationText === root.confirmationPhrase
