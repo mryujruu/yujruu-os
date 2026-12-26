@@ -288,7 +288,8 @@ def snapshot() -> dict[str, Any]:
     result: dict[str, Any] = {"capabilities": capabilities(), "integrations": {}}
     readers = {
         "network": network_snapshot,
-        "audio": audio_snapshot,\n        "audioDevices": audio_devices,
+        "audio": audio_snapshot,
+        "audioDevices": audio_devices,
         "bluetooth": bluetooth_snapshot,
         "hyprland": hyprland_snapshot,
         "powerProfiles": power_profile_snapshot,
@@ -315,7 +316,12 @@ def main() -> int:
     volume.add_argument("kind", choices=("output", "input"))
     volume.add_argument("value", type=float)
 
-    commands.add_parser("audio-devices")\n    audio_device = commands.add_parser("audio-device-set")\n    audio_device.add_argument("kind", choices=("output", "input"))\n    audio_device.add_argument("device_id", type=int)\n\n    mute = commands.add_parser("audio-mute")
+    commands.add_parser("audio-devices")
+    audio_device = commands.add_parser("audio-device-set")
+    audio_device.add_argument("kind", choices=("output", "input"))
+    audio_device.add_argument("device_id", type=int)
+
+    mute = commands.add_parser("audio-mute")
     mute.add_argument("kind", choices=("output", "input"))
     mute.add_argument("state", choices=("on", "off"))
 
