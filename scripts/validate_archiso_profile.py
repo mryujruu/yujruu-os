@@ -20,6 +20,8 @@ REQUIRED_PACKAGES = {
     "hyprland",
     "quickshell",
     "sddm",
+    "xorg-server",
+    "xorg-xauth",
     "python",
     "python-pillow",
     "python-dbus-next",
