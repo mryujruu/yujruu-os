@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Explicit, root-only Snapper snapshot creation and read-only Btrfs checks.
+"""Explicit Snapper snapshot operations and read-only Btrfs checks.
 
-No rollback, deletion, mount, or package installation command is exposed.
+Snapshot creation and rollback are root-only and require explicit confirmation.
+No snapshot deletion, mount, or package installation command is exposed.
 """
 from __future__ import annotations
 
@@ -126,10 +127,6 @@ def main() -> int:
         parser.exit(1, f"Error: {error}\n")
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
-
 def rollback_snapshot(number: int, confirmation: str, config: str = "root") -> dict[str, Any]:
     """Request a Snapper rollback after two explicit safety gates; never reboot."""
     if os.geteuid() != 0:
@@ -165,3 +162,7 @@ def rollback_snapshot(number: int, confirmation: str, config: str = "root") -> d
         "message": "Snapper prepared the rollback. Review its output and reboot manually when the system is ready.",
         "output": stdout,
     }
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
