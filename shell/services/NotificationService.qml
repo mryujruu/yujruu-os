@@ -245,8 +245,12 @@ QtObject {
             root.historyStatus = "Local notification history loaded"
             if (!Array.isArray(historyStore.history))
                 historyStore.history = []
+            else
+                historyStore.history = historyStore.history.filter(item => item && typeof item === "object" && typeof item.recordId === "string")
             if (historyStore.history.length > 100)
                 historyStore.history = historyStore.history.slice(0, 100)
+            if (typeof historyStore.dnd !== "boolean")
+                historyStore.dnd = false
             if (!historyStore.appPreferences || typeof historyStore.appPreferences !== "object"
                     || Array.isArray(historyStore.appPreferences))
                 historyStore.appPreferences = ({})
