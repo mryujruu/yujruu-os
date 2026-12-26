@@ -1,0 +1,51 @@
+import unittest
+
+from core.ipc.contracts import ContractError, EVENT_NAMES, validate_event
+from core.services.event_bus import EventBus
+
+
+class CoreIPCTests(unittest.TestCase):
+    def test_all_public_events_accept_json_objects(self):
+        for name in EVENT_NAMES:
+            self.assertEqual(validate_event(name, {"ok": True}), '{"ok":true}')
+
+    def test_unknown_event_is_rejected(self):
+        with self.assertRaises(ContractError):
+            validate_event("org.example.Unknown", {})
+
+    def test_non_object_payload_is_rejected(self):
+        with self.assertRaises(ContractError):
+            validate_event(next(iter(EVENT_NAMES)), [1, 2])
+
+    def test_non_json_payload_is_rejected(self):
+        with self.assertRaises(ContractError):
+            validate_event(next(iter(EVENT_NAMES)), {"invalid": object()})
+
+    def test_oversized_payload_is_rejected(self):
+        with self.assertRaises(ContractError):
+            validate_event(next(iter(EVENT_NAMES)), {"data": "x" * 70000})
+
+    def test_event_bus_delivers_in_order_and_unsubscribes(self):
+        bus = EventBus()
+        name = "org.yujruu.Core1.SystemStateChanged"
+        received = []
+        unsubscribe = bus.subscribe(name, received.append)
+        first = bus.publish(name, {"state": "ready"})
+        unsubscribe()
+        bus.publish(name, {"state": "idle"})
+        self.assertEqual(first.sequence, 1)
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0].payload, {"state": "ready"})
+
+    def test_subscriber_failure_does_not_block_other_subscribers(self):
+        bus = EventBus()
+        name = "org.yujruu.Core1.SystemStateChanged"
+        received = []
+        bus.subscribe(name, lambda event: (_ for _ in ()).throw(RuntimeError("consumer failed")))
+        bus.subscribe(name, received.append)
+        bus.publish(name, {"state": "ready"})
+        self.assertEqual(len(received), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
