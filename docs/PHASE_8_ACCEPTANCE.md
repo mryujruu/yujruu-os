@@ -15,7 +15,9 @@
 
 - The profile does not yet install or launch the complete Yujruu desktop shell from a packaged application tree.
 - Calamares is not integrated or enabled. A signed, reproducible package source and complete tested installer configuration are prerequisites.
-- No signed release repository, package signing policy, update channel, or ISO release pipeline exists yet.
+- The repository has no LICENSE file. Do not redistribute the software or publish a release image until the project owner selects and adds an explicit license.
+- No Yujruu OS binary package is built yet; packaging the application tree is blocked on the licensing decision and a reviewed install layout.
+- No signed release repository, package signing policy, update channel, or release signing pipeline exists yet.
 - GRUB/SDDM configuration is a starting point, not proof of successful boot or login on target hardware.
 - Secure Boot signing, encryption, Btrfs subvolume layout, rollback UX, hardware compatibility, and upgrade migration are not certified.
 - No release version, checksum, signature, or stable ISO is published by this branch.
