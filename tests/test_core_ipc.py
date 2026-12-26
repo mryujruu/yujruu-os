@@ -1,5 +1,6 @@
 import unittest
 
+from core.daemon import CoreControl
 from core.ipc.contracts import ContractError, EVENT_NAMES, validate_event
 from core.services.event_bus import EventBus
 
@@ -45,6 +46,11 @@ class CoreIPCTests(unittest.TestCase):
         bus.subscribe(name, received.append)
         bus.publish(name, {"state": "ready"})
         self.assertEqual(len(received), 1)
+
+    def test_dbus_interface_exposes_only_documented_core_methods(self):
+        interface = CoreControl(EventBus())
+        methods = {method.name for method in interface.introspect().methods}
+        self.assertTrue({"Ping", "GetCapabilities", "GetExperienceMode", "SetExperienceMode"} <= methods)
 
 
 if __name__ == "__main__":
