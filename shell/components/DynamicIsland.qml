@@ -193,6 +193,7 @@ Item {
                         color: root.accentColor
                         font.pixelSize: 8
                         font.bold: true
+                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                     }
                     Text {
