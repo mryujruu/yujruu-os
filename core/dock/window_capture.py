@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
 
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
 
-OUTPUT_DIR = Path("/tmp/yujruu-dock-previews")
+def get_output_dir():
+    cache_home = os.environ.get("XDG_CACHE_HOME")
+    if cache_home:
+        candidate = Path(cache_home).expanduser()
+        if candidate.is_absolute():
+            return candidate / "yujruu-os" / "dock-previews"
+    return Path.home() / ".cache" / "yujruu-os" / "dock-previews"
+
+
+OUTPUT_DIR = get_output_dir()
 
 
 def run(command):
     try:
-        return subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=8
-        )
+        return subprocess.run(command, capture_output=True, text=True, timeout=8)
     except (subprocess.TimeoutExpired, OSError):
         return None
 
@@ -25,75 +31,74 @@ def safe_name(address):
     return re.sub(r"[^a-zA-Z0-9_-]", "_", str(address))
 
 
+def ensure_private_output_dir():
+    if OUTPUT_DIR.is_symlink():
+        raise PermissionError(f"Refusing symlinked preview directory: {OUTPUT_DIR}")
+    OUTPUT_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = OUTPUT_DIR.stat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise PermissionError(f"Preview directory is not owned by the current user: {OUTPUT_DIR}")
+    OUTPUT_DIR.chmod(0o700)
+
+
 def capture_windows(app_class):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    result = run(["hyprctl", "clients", "-j"])
-    if result is None or result.returncode != 0:
-        return
-
+    previous_umask = os.umask(0o077)
     try:
-        clients = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return
-
-    for client in clients:
-        if not client.get("mapped", False):
-            continue
-
-        if client.get("class", "").lower() != app_class.lower():
-            continue
-
-        address = client.get("address", "")
-        if not address:
-            continue
-
-        position = client.get("at", [0, 0])
-        size = client.get("size", [0, 0])
-
+        ensure_private_output_dir()
+        result = run(["hyprctl", "clients", "-j"])
+        if result is None or result.returncode != 0:
+            return
         try:
-            x, y = map(int, position)
-            width, height = map(int, size)
-        except (TypeError, ValueError):
-            continue
+            clients = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            return
+        if not isinstance(clients, list):
+            return
 
-        if width < 50 or height < 50:
-            continue
+        for client in clients:
+            if not isinstance(client, dict) or not client.get("mapped", False):
+                continue
+            window_class = client.get("class", "")
+            if not isinstance(window_class, str) or window_class.lower() != app_class.lower():
+                continue
+            address = client.get("address", "")
+            if not address:
+                continue
+            position = client.get("at", [0, 0])
+            size = client.get("size", [0, 0])
+            try:
+                x, y = map(int, position)
+                width, height = map(int, size)
+            except (TypeError, ValueError):
+                continue
+            if width < 50 or height < 50:
+                continue
 
-        filename = safe_name(address)
-        output = OUTPUT_DIR / f"{filename}.png"
-        temporary = OUTPUT_DIR / f"{filename}.tmp.png"
-
-        geometry = f"{x},{y} {width}x{height}"
-
-        screenshot = run([
-            "grim",
-            "-g",
-            geometry,
-            str(output)
-        ])
-
-        if screenshot is None or screenshot.returncode != 0:
-            continue
-
-        resized = run([
-            "magick",
-            str(output),
-            "-thumbnail", "240x240^",
-            "-gravity", "center",
-            "-extent", "240x240",
-            str(temporary)
-        ])
-
-        if resized is not None and resized.returncode == 0:
-            temporary.replace(output)
-        else:
-            if temporary.exists():
+            filename = safe_name(address)
+            output = OUTPUT_DIR / f"{filename}.png"
+            temporary = OUTPUT_DIR / f"{filename}.tmp.png"
+            if output.is_symlink() or temporary.is_symlink():
+                continue
+            if output.exists():
+                output.chmod(0o600)
+            geometry = f"{x},{y} {width}x{height}"
+            screenshot = run(["grim", "-g", geometry, str(output)])
+            if screenshot is None or screenshot.returncode != 0:
+                continue
+            resized = run([
+                "magick", str(output), "-thumbnail", "240x240^",
+                "-gravity", "center", "-extent", "240x240", str(temporary)
+            ])
+            if resized is not None and resized.returncode == 0:
+                temporary.replace(output)
+                output.chmod(0o600)
+            elif temporary.exists() and not temporary.is_symlink():
                 temporary.unlink()
+    finally:
+        os.umask(previous_umask)
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(1)
-
     capture_windows(sys.argv[1])

@@ -21,8 +21,9 @@ PanelWindow {
     exclusiveZone: -1
     color: "transparent"
 
-    property string enginePath:
-    "/home/yujruu/Projects/yujruu-os/core/wallpaper/wallpaper.py"
+    property string enginePath: decodeURIComponent(
+        Qt.resolvedUrl("../../core/wallpaper/wallpaper.py").toString().replace("file://", "")
+    )
 
     property var wallpapers: []
     property int selectedIndex: 0

@@ -17,6 +17,14 @@ FloatingWindow {
     property real transparency: 0.95
     property real blurAmount: 20
 
+    property string homeDirectory: String(Quickshell.env("HOME") || "")
+    property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
+    property string configHome: root.requestedConfigHome.startsWith("/") ? root.requestedConfigHome : (root.homeDirectory + "/.config")
+
+    function projectFile(relativePath) {
+        return decodeURIComponent(Qt.resolvedUrl(relativePath).toString().replace("file://", ""))
+    }
+
     // Chromatic Engine
     property bool chromaticEnabled: false
     property var chromaticPalette: ({})
@@ -68,7 +76,7 @@ FloatingWindow {
     FileView {
         id: appearanceFile
 
-        path: "/home/yujruu/.config/yujruu-os/appearance.json"
+        path: root.configHome + "/yujruu-os/appearance.json"
         watchChanges: true
 
         onLoaded: {
@@ -134,7 +142,7 @@ FloatingWindow {
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/system_monitor.py"
+            root.projectFile("../../core/system_monitor.py")
         ]
 
         running: true
@@ -172,7 +180,7 @@ FloatingWindow {
         command: [
             "qs",
             "-p",
-            "/home/yujruu/Projects/yujruu-os/apps/settings/main.qml"
+            root.projectFile("../settings/main.qml")
         ]
     }
 

@@ -4,15 +4,20 @@
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 
 
-CONFIG_DIR = Path(
-    os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
+_xdg_config_home = Path(os.environ.get("XDG_CONFIG_HOME", "")).expanduser()
+CONFIG_DIR = (
+    _xdg_config_home
+    if _xdg_config_home.is_absolute()
+    else Path.home() / ".config"
 ) / "yujruu" / "launcher"
 
 DATA_FILE = CONFIG_DIR / "lists.json"
@@ -34,37 +39,74 @@ def load_data():
     try:
         with DATA_FILE.open("r", encoding="utf-8") as file:
             data = json.load(file)
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Could not read launcher lists: {error}") from error
 
-        if not isinstance(data, dict):
-            raise ValueError("Invalid data format")
+    if not isinstance(data, dict):
+        raise ValueError("Invalid data format")
 
-        data.setdefault("version", 1)
-        data.setdefault("lists", [])
-        data.setdefault("last_mode", "cosmic")
-        data.setdefault("last_state", {})
+    data.setdefault("version", 1)
+    data.setdefault("lists", [])
+    data.setdefault("last_mode", "cosmic")
+    data.setdefault("last_state", {})
 
-        if not isinstance(data["lists"], list):
-            raise ValueError("Lists must be an array")
+    if data["version"] != 1 or isinstance(data["version"], bool):
+        raise ValueError("Unsupported launcher list data version")
+    if not isinstance(data["lists"], list):
+        raise ValueError("Lists must be an array")
+    if data["last_mode"] not in ("cosmic", "focus", "constellation"):
+        raise ValueError("Saved launcher mode is invalid")
+    if not isinstance(data["last_state"], dict):
+        raise ValueError("Saved launcher state must be an object")
 
-        return data
+    ids = set()
+    names = set()
+    for index, item in enumerate(data["lists"]):
+        if not isinstance(item, dict):
+            raise ValueError(f"List entry {index + 1} must be an object")
+        list_id = item.get("id")
+        name = item.get("name")
+        apps = item.get("apps")
+        created = item.get("created")
+        if not isinstance(list_id, str) or not list_id.strip():
+            raise ValueError(f"List entry {index + 1} has an invalid ID")
+        if not isinstance(name, str) or not name.strip() or len(name) > 80:
+            raise ValueError(f"List entry {index + 1} has an invalid name")
+        if list_id in ids or name.casefold() in names:
+            raise ValueError("Duplicate launcher list ID or name")
+        if not isinstance(apps, list) or any(
+            not isinstance(app_id, str) or not app_id.strip() for app_id in apps
+        ):
+            raise ValueError(f"List {name!r} has invalid application IDs")
+        if len(apps) != len(set(apps)):
+            raise ValueError(f"List {name!r} contains duplicate applications")
+        if (
+            isinstance(created, bool)
+            or not isinstance(created, (int, float))
+            or not math.isfinite(created)
+        ):
+            raise ValueError(f"List {name!r} has an invalid creation timestamp")
+        ids.add(list_id)
+        names.add(name.casefold())
 
-    except (OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"Could not read launcher lists: {error}", file=sys.stderr)
-        return empty_data()
-
+    return data
 
 def save_data(data):
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-
-    temporary = DATA_FILE.with_suffix(".tmp")
-
-    with temporary.open("w", encoding="utf-8") as file:
-        json.dump(data, file, ensure_ascii=False, indent=2)
-        file.flush()
-        os.fsync(file.fileno())
-
-    temporary.replace(DATA_FILE)
-
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, temporary_path = tempfile.mkstemp(
+        prefix=".lists.", suffix=".tmp", dir=CONFIG_DIR, text=True
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            os.fchmod(file.fileno(), 0o600)
+            json.dump(data, file, ensure_ascii=False, indent=2, allow_nan=False)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary_path, DATA_FILE)
+    finally:
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 def clean_text(value, field):
     value = str(value).strip()
@@ -237,9 +279,8 @@ def main():
     state.add_argument("--json")
 
     args = parser.parse_args()
-    data = load_data()
-
     try:
+        data = load_data()
         if args.command == "list":
             output(data)
 

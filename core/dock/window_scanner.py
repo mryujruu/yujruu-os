@@ -13,6 +13,7 @@ def get_windows():
             capture_output=True,
             text=True,
             check=True,
+            timeout=5,
         )
 
         clients = json.loads(result.stdout)

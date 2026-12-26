@@ -162,15 +162,12 @@ def collect():
     database = load_database()
     services = get_services(database)
 
-    first = {
-        service: get_stats(service)
-        for service in services
-    }
+    first = {}
+    first_times = {}
 
-    first_times = {
-        service: time.monotonic_ns()
-        for service in services
-    }
+    for service in services:
+        first[service] = get_stats(service)
+        first_times[service] = time.monotonic_ns()
 
     time.sleep(1)
 
@@ -208,6 +205,9 @@ def collect():
             cpu = max(0, cpu_after - cpu_before) / elapsed_ns * 100
 
         info = classify_service(service, database)
+        description = info.get("description")
+        if not description or description == "System service":
+            description = after.get("Description") or service
 
         results.append({
             "name": service,
@@ -215,7 +215,7 @@ def collect():
             "category": info["category"],
             "reason": info["reason"],
             "protected": info["protected"],
-            "description": info["description"] or after.get("Description", service),
+            "description": description,
             "memoryBytes": memory,
             "memoryMB": round(memory / 1048576, 1),
             "tasks": tasks,
