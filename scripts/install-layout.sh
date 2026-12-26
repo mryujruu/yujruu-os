@@ -29,6 +29,11 @@ done
 install -Dm644 "$ROOT_DIR/systemd/user/yujruu-core.service" \
     "$DESTDIR/usr/lib/systemd/user/yujruu-core.service"
 
+install -Dm644 "$ROOT_DIR/packaging/sessions/yujruu.desktop" \
+    "$DESTDIR/usr/share/wayland-sessions/yujruu.desktop"
+install -Dm644 "$ROOT_DIR/packaging/sddm/10-yujruu.conf" \
+    "$DESTDIR/etc/sddm.conf.d/10-yujruu.conf"
+
 install -d "$DESTDIR/usr/bin"
 declare -A entrypoints=(
     [yujruu-core-daemon]="core.daemon"
