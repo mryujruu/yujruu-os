@@ -58,10 +58,13 @@ jobs:
                 btrfs-progs snapper brightnessctl grim slurp wl-clipboard pciutils \
                 kcoreaddons kpmcore libpwquality yaml-cpp
               useradd --create-home builder
-              chown -R builder:builder /src
-              runuser -u builder -- bash -lc "cd /src/packaging && makepkg --noconfirm --cleanbuild"
-              runuser -u builder -- bash -lc "cd /src/packaging/aur/calamares && makepkg --noconfirm --cleanbuild"
-              install -Dm644 /src/packaging/aur/calamares/calamares-*.pkg.tar.zst /src/packaging/calamares.pkg.tar.zst
+              mkdir -p /var/tmp/yujruu-src
+              cp -a /src/apps /src/core /src/shell /src/wallpapers /src/applications /src/scripts /src/pyproject.toml /src/requirements.txt /src/packaging /var/tmp/yujruu-src/
+              chown -R builder:builder /var/tmp/yujruu-src
+              runuser -u builder -- bash -lc "cd /var/tmp/yujruu-src/packaging && makepkg --noconfirm --cleanbuild"
+              runuser -u builder -- bash -lc "cd /var/tmp/yujruu-src/packaging/aur/calamares && makepkg --noconfirm --cleanbuild"
+              install -Dm644 /var/tmp/yujruu-src/packaging/yujruu-os-0.1.0-1-any.pkg.tar.zst /src/packaging/yujruu-os-0.1.0-1-any.pkg.tar.zst
+              install -Dm644 /var/tmp/yujruu-src/packaging/aur/calamares/calamares-*.pkg.tar.zst /src/packaging/calamares.pkg.tar.zst
               bash /src/scripts/build-iso.sh /out
             '
       - name: Upload development ISO artifact
