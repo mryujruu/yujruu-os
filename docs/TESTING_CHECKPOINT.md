@@ -51,6 +51,13 @@ The following checks were not included in the Python suite result above:
 
 The Phase 3 branch adds new Python tests for power-profile integration and notification D-Bus owner detection. Those tests have **not yet been executed** in the local test environment. The branch's GitHub Actions workflow has been added, but no workflow run or status check has been returned for the recorded commits.
 
+Targeted Phase 3 Python checks were also run in a temporary isolated harness using the branch's notification-owner implementation and the new power-profile functions:
+
+- Notification D-Bus owner tests: **7 passed**.
+- Power-profile adapter tests: **4 passed**.
+
+These targeted harness runs do not replace a full checkout test run; the full Phase 3 branch suite has not yet been executed. The GitHub Actions workflow file exists, but no workflow run or status check has been returned for the recorded commits.
+
 The new Settings and Notification QML changes have only received source-level review and delimiter-balance checks; they have not been loaded by Quickshell.
 
 ## Safety of the worktrees
