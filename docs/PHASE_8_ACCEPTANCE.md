@@ -6,6 +6,7 @@
 
 - Archiso x86_64 profile with a UEFI GRUB boot mode, SquashFS root image, package list, and profile-specific pacman configuration.
 - GRUB live-ISO menu entry using the Archiso template variables and Linux Zen kernel/initramfs paths.
+- A minimal Archiso initramfs drop-in using the upstream baseline hook sequence (`base`, `udev`, `modconf`, `archiso`, `block`, `filesystems`); PXE/NBD/NFS boot support is intentionally not advertised.
 - SDDM live-session configuration and a Yujruu Hyprland Wayland session entry.
 - A one-shot Archiso Pacman hook creates the `live` account (UID/GID 1000, wheel group) when `shadow` is installed, then removes its hook and helper so it cannot replay on later package transactions. The live home receives the Hyprland skeleton and its ownership is fixed by `profiledef.sh`.
 - Minimal live Hyprland configuration that starts the installed Yujruu Shell path, the awww wallpaper daemon, and the user Core service.
@@ -35,7 +36,7 @@
 ## Automated verification
 
 - Validate shell syntax for the ISO and package scripts.
-- Validate profiledef required values, package manifest entries, and absence of duplicates.
+- Validate profiledef required values, package manifest entries, absence of duplicates, and the Archiso initramfs hook configuration.
 - Validate Calamares module sequence, manual partitioning, GRUB, and SDDM configuration.
 - Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, the live-account creation hook and helper permissions, and the fixed update helper.
 - Do not claim a bootable ISO until an actual Archiso build succeeds.
