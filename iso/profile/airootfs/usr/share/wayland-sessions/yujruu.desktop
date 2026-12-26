@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Yujruu OS
 Comment=Yujruu OS desktop session
-Exec=Hyprland
-TryExec=Hyprland
+Exec=start-hyprland
+TryExec=start-hyprland
 Type=Application
 DesktopNames=Yujruu
