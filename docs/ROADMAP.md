@@ -718,9 +718,12 @@ Implementation checklist and deferred verification matrix: [Phase 3 Acceptance](
 
 ## Phase 4 — Advanced Desktop Experience
 
-- Finish Dynamic Island, Quick Settings, Session Drawer, Workspace Overview, and Smart Layouts.
-- Complete optional Desktop Widgets and desktop layout presets.
-- Add keyboard accessibility, reduced-motion behavior, and multi-monitor polish.
+- [x] Add the initial Session Drawer with an allowlisted backend, current-session scoping, and confirmation for disruptive actions.
+- [~] Finish Dynamic Island, Quick Settings, Workspace Overview, and Smart Layouts.
+- [~] Complete optional Desktop Widgets and desktop layout presets.
+- [ ] Add keyboard accessibility, reduced-motion behavior, and multi-monitor polish.
+
+Implementation checklist and deferred verification matrix: [Phase 4 Acceptance](PHASE_4_ACCEPTANCE.md).
 
 ## Phase 5 — System Reliability and Recovery
 
