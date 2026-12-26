@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import QtQuick
 
 PanelWindow {
@@ -9,7 +10,7 @@ PanelWindow {
     property var themeTokens: ({})
 
     visible: false
-    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var targetScreen: Quickshell.screens.find(output => Hyprland.focusedMonitor && output.name === Hyprland.focusedMonitor.name) || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     screen: targetScreen
     color: "transparent"
     focusable: true
@@ -37,6 +38,10 @@ PanelWindow {
         statusText = "Applying " + name + " layout…"
     }
 
+    Shortcut { sequence: "Ctrl+1"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.applyLayout("dwindle") }
+    Shortcut { sequence: "Ctrl+2"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.applyLayout("master") }
+    Shortcut { sequence: "Ctrl+R"; context: Qt.ApplicationShortcut; enabled: root.visible && root.previousLayout.length > 0; onActivated: root.applyLayout(root.previousLayout) }
+
     IpcHandler {
         target: "yujruuSmartLayouts"
         function toggle() { root.visible = !root.visible; if (root.visible) root.refresh() }
@@ -53,14 +58,20 @@ PanelWindow {
                     root.currentLayout = JSON.parse(text).current
                     root.statusText = "Current layout: " + root.currentLayout
                 } catch (error) {
-                    root.statusText = "Could not read current layout"
+                    root.statusText = "Current layout is unsupported or unavailable"
                 }
             }
+        }
+        stderr: StdioCollector { id: layoutReadErrors }
+        onExited: (exitCode) => {
+            if (exitCode !== 0 && layoutReadErrors.text.trim().length)
+                root.statusText = layoutReadErrors.text.trim()
         }
     }
 
     Process {
         id: layoutWriter
+        stderr: StdioCollector { id: layoutWriteErrors }
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -75,7 +86,9 @@ PanelWindow {
         }
         onExited: (exitCode) => {
             if (exitCode !== 0)
-                root.statusText = "Hyprland rejected the layout change"
+                root.statusText = layoutWriteErrors.text.trim() || "Hyprland rejected the layout change"
+            else
+                root.refresh()
         }
     }
 

@@ -2,11 +2,9 @@ name: Python Tests
 
 on:
   push:
-    branches:
-      - work/settings-notifications-phase-3-2026-12-26
+    branches: ["**"]
   pull_request:
-    branches:
-      - main
+    branches: ["**"]
   workflow_dispatch:
 
 permissions:

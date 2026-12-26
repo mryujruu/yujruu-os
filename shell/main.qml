@@ -24,6 +24,7 @@ ShellRoot {
     }
     function openWorkspaceOverview() { workspaceOverview.open() }
     function openWidgets() { widgetsPanel.visible = true }
+    function openDesktopLayouts() { desktopLayouts.visible = true; desktopLayouts.refresh() }
     function openNotifications() {
         notificationCenter.visible = true
         notificationService.markAllRead()
@@ -35,6 +36,10 @@ ShellRoot {
     function openSmartLayouts() {
         smartLayoutPanel.visible = true
         smartLayoutPanel.refresh()
+    }
+    function openSessionDrawer() {
+        sessionDrawer.visible = true
+        sessionDrawer.refresh()
     }
 
     function handleEdgeAction(action) {
@@ -100,15 +105,30 @@ ShellRoot {
     Components.WorkspaceOverview {
         id: workspaceOverview
         themeTokens: themeService.tokens
+        windowService: windowService
     }
 
     Components.DesktopWidgets {
         id: widgetsPanel
         themeTokens: themeService.tokens
+        clockText: root.clockText
+        dateText: root.dateText
+    }
+
+    Components.DesktopLayoutPanel {
+        id: desktopLayouts
+        themeTokens: themeService.tokens
+        onLayoutApplied: (widgets) => { widgetsPanel.widgetVisibility = widgets }
+        onReducedMotionChanged: (enabled) => { themeService.reducedMotion = enabled }
     }
 
     Components.SmartLayoutPanel {
         id: smartLayoutPanel
+        themeTokens: themeService.tokens
+    }
+
+    Components.SessionDrawer {
+        id: sessionDrawer
         themeTokens: themeService.tokens
     }
 
@@ -181,10 +201,12 @@ ShellRoot {
                             anchors.verticalCenter: parent.verticalCenter
                             notificationService: notificationService
                             themeTokens: themeService.tokens
+                            reducedMotion: themeService.reducedMotion
                             accentColor: root.accentColor
                             surfaceColor: themeService.tokens["surface.card"] || "#17171d"
                             textColor: themeService.tokens["text.primary"] || "#f3eff5"
                             mutedColor: themeService.tokens["text.secondary"] || "#aaa3b0"
+                            onOpenQuickSettingsRequested: root.openQuickSettings()
                         }
 
                         Item { width: Math.max(0, (parent.width - 780) / 2); height: 1 }
@@ -235,6 +257,24 @@ ShellRoot {
                             border.color: "#514455"
                             Text { anchors.centerIn: parent; text: "☷"; color: "#E5DCE9"; font.pixelSize: 17 }
                             MouseArea { anchors.fill: parent; onClicked: root.openQuickSettings() }
+                        }
+
+                        Rectangle {
+                            width: 36; height: 36; radius: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "#211D26"
+                            border.color: themeService.tokens["border.default"] || "#302C36"
+                            Text { anchors.centerIn: parent; text: "▤"; color: themeService.tokens["text.primary"] || "#F4F4F5"; font.pixelSize: 16 }
+                            MouseArea { anchors.fill: parent; onClicked: root.openDesktopLayouts() }
+                        }
+
+                        Rectangle {
+                            width: 36; height: 36; radius: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "#211D26"
+                            border.color: themeService.tokens["border.default"] || "#302C36"
+                            Text { anchors.centerIn: parent; text: "⏻"; color: themeService.tokens["text.primary"] || "#F4F4F5"; font.pixelSize: 17 }
+                            MouseArea { anchors.fill: parent; onClicked: root.openSessionDrawer() }
                         }
                     }
                 }
