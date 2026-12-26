@@ -56,6 +56,12 @@ PanelWindow {
         writer.running = true
         statusText = "Updating motion preference…"
     }
+    function moveSelection(delta) {
+        if (!root.layouts.length) return
+        const current = root.layouts.findIndex(entry => entry.name === root.selectedLayout)
+        const next = Math.max(0, Math.min(root.layouts.length - 1, current + delta))
+        root.selectedLayout = root.layouts[next].name
+    }
     function deleteSelected() {
         const item = layouts.find(entry => entry.name === selectedLayout)
         if (!item || !item.custom || writer.running) return
@@ -71,6 +77,11 @@ PanelWindow {
         function close() { root.visible = false }
     }
     Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; onActivated: root.visible = false }
+
+    Shortcut { sequence: "Ctrl+Return"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.apply(root.selectedLayout) }
+    Shortcut { sequence: "Ctrl+S"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.saveCustom() }
+    Shortcut { sequence: "Ctrl+Down"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.moveSelection(1) }
+    Shortcut { sequence: "Ctrl+Up"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.moveSelection(-1) }
 
     Process {
         id: reader
