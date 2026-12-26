@@ -112,13 +112,14 @@ ShellRoot {
         id: widgetsPanel
         themeTokens: themeService.tokens
         clockText: root.clockText
-        dateText: Qt.formatDateTime(new Date(), "dddd, d MMMM")
+        dateText: root.dateText
     }
 
     Components.DesktopLayoutPanel {
         id: desktopLayouts
         themeTokens: themeService.tokens
         onLayoutApplied: (widgets) => { widgetsPanel.widgetVisibility = widgets }
+        onReducedMotionChanged: (enabled) => { themeService.reducedMotion = enabled }
     }
 
     Components.SmartLayoutPanel {
@@ -200,6 +201,7 @@ ShellRoot {
                             anchors.verticalCenter: parent.verticalCenter
                             notificationService: notificationService
                             themeTokens: themeService.tokens
+                            reducedMotion: themeService.reducedMotion
                             accentColor: root.accentColor
                             surfaceColor: themeService.tokens["surface.card"] || "#17171d"
                             textColor: themeService.tokens["text.primary"] || "#f3eff5"
