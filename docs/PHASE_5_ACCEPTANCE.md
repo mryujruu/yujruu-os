@@ -1,7 +1,7 @@
 # Phase 5 — System Reliability and Recovery Acceptance
 
 **Base:** Phase 4 advanced desktop experience branch.
-**Status:** Implementation in progress; runtime verification is not claimed.
+**Status:** Source implementation includes a user-facing Recovery Center and reviewed configuration restore workflow. Runtime verification is not claimed.
 
 ## Implemented in this branch
 
@@ -9,19 +9,20 @@
 - Diagnostic secret/home-path redaction, including Wi-Fi password fields.
 - Atomic, private diagnostic JSON export under the XDG state directory.
 - User-home-only configuration backup archives with private permissions, file hashes, size/count limits, and symlink exclusion.
-- Restore archive validation and extraction into a private staging directory, followed by an explicit-confirmation apply operation. Apply is restricted to a directory inside the current user home, rejects symlinks and unsafe paths, creates a pre-restore archive, merges files without deleting unrelated files, and rolls back already-written files if an apply step fails.
+- Restore archive validation and extraction into a private staging directory, followed by a user-facing Recovery Center review. The review verifies the sidecar manifest hashes, lists new files versus replacements, and shows the destination before any live write. Apply requires an exact typed confirmation, is restricted to a directory inside the current user home, rejects symlinks and unsafe paths, creates a pre-restore archive, merges files without deleting unrelated files, and rolls back already-written files if an apply step fails.
+- A standalone Recovery Center application is exposed through a desktop entry and supports backup creation, backup listing, private staging, conflict review, and explicit restore confirmation.
 - Read-only Btrfs filesystem detection and Snapper snapshot listing; root-only snapshot creation with validated arguments and paired pre/post snapshot numbers. A root-only rollback request additionally verifies the Btrfs root, confirms the requested snapshot exists, and requires the exact phrase `ROLLBACK ROOT SNAPSHOT N`; it never reboots automatically.
 - Root-only interactive update coordinator: refuses non-Btrfs/unconfigured Snapper systems, creates a pre-snapshot before running `pacman -Syu`, creates a paired post-snapshot, and records an atomic private transaction journal. It does not use `--noconfirm` and never auto-rolls back.
 - A read-only transaction status probe reports a journal left in `running` state as potentially interrupted by power loss.
-- Automated tests cover backup creation, source path restrictions, manifest listing, staging, path traversal rejection, symlink exclusion, diagnostic redaction/export, snapshot argument validation, update preflight, pre/post snapshot ordering, timeout, and interruption journaling.
+- Automated tests cover backup creation, source path restrictions, manifest listing, staging, manifest hash mismatch, new-versus-replacement conflict review, exact confirmation, safe destination restrictions, path traversal rejection, symlink exclusion, diagnostic redaction/export, snapshot argument validation, update preflight, pre/post snapshot ordering, timeout, and interruption journaling.
 
 ## Explicitly not claimed complete
 
-- Applying staged restore files is implemented as an explicit user-level operation. It does not delete unrelated files and preserves a pre-restore archive; a full desktop conflict-review UI remains pending.
+- Snapshot deletion and automatic recovery are intentionally not exposed. The Recovery Center only restores user configuration files after an explicit review and confirmation.
 - Privileged Btrfs/Snapper snapshot deletion is not implemented. Snapshot creation and rollback requests are root-only and must be invoked through a separately reviewed authorization boundary.
-- The update coordinator runs an interactive root-owned `pacman -Syu` only after explicit confirmation and a successful pre-snapshot. A desktop authorization/UI integration, package review screen, and tested recovery/rollback procedure remain required.
+- The update coordinator runs an interactive root-owned `pacman -Syu` only after explicit confirmation and a successful pre-snapshot. A desktop update-review/authorization interface remains separate work; the Recovery Center does not start package updates.
 - The journal detects an unfinished transaction but does not determine package/database consistency or automatically recover it. Interrupted update/boot recovery and real restore behavior require a disposable Btrfs test system or VM.
-- Hardware/boot diagnostics and a user-facing Recovery Center remain pending.
+- Hardware/boot diagnostics and automated package-database recovery remain pending.
 
 ## Automated verification
 
