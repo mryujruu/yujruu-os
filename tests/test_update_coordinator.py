@@ -50,6 +50,7 @@ class UpdateCoordinatorTests(unittest.TestCase):
             self.assertTrue(journal.is_file())
             self.assertEqual(journal.stat().st_mode & 0o777, 0o644)
             self.assertEqual(journal.parent.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(state.stat().st_mode & 0o777, 0o755)
 
     def test_update_timeout_is_recorded_and_post_snapshot_attempted(self):
         with tempfile.TemporaryDirectory() as temporary:
