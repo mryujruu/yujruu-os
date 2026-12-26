@@ -16,6 +16,10 @@ ACTIONS: tuple[dict[str, str], ...] = (
     {"id": "check-updates", "title": "Check for Updates", "description": "Check package updates without installing them.", "category": "Maintenance"},
     {"id": "open-screenshot", "title": "Screenshot Tool", "description": "Capture a screen or selected region.", "category": "Utilities"},
     {"id": "open-clipboard", "title": "Clipboard Manager", "description": "Review manually saved clipboard entries.", "category": "Utilities"},
+    {"id": "performance-baseline", "title": "Capture Performance Baseline", "description": "Save a user-triggered baseline from shared system metrics.", "category": "Performance"},
+    {"id": "performance-compare", "title": "Compare Performance Baseline", "description": "Compare current shared metrics with the saved baseline.", "category": "Performance"},
+    {"id": "security-audit", "title": "Audit User Directory Permissions", "description": "Run a read-only check of Yujruu XDG directory permissions.", "category": "Security"},
+    {"id": "developer-toolsets", "title": "Developer Toolsets", "description": "Inspect optional developer tool availability.", "category": "Development"},
 )
 
 
