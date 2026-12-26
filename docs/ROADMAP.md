@@ -718,10 +718,13 @@ Implementation checklist and deferred verification matrix: [Phase 3 Acceptance](
 
 ## Phase 4 — Advanced Desktop Experience
 
-- [x] Add the initial Session Drawer with an allowlisted backend, current-session scoping, and confirmation for disruptive actions.
-- [~] Finish Dynamic Island, Quick Settings, Workspace Overview, and Smart Layouts.
-- [~] Complete optional Desktop Widgets and desktop layout presets.
-- [ ] Add keyboard accessibility, reduced-motion behavior, and multi-monitor polish.
+- [x] Complete the supported Dynamic Island and Quick Settings source features, including capability-aware microphone and brightness controls.
+- [x] Add the Session Drawer with allowlisted, current-session-scoped actions and confirmations.
+- [x] Complete Workspace Overview and allowlisted/reversible Smart Layout controls with keyboard shortcuts.
+- [x] Add optional Desktop Widgets with persisted visibility and shared clock/MPRIS sources.
+- [x] Add versioned built-in and custom Desktop Layout Presets with atomic persistence.
+- [x] Add persistent reduced-motion preference and focused-display placement for single-instance panels.
+- [~] Live Quickshell/Hyprland runtime, multi-monitor hotplug, accessibility, and performance verification remain pending.
 
 Implementation checklist and deferred verification matrix: [Phase 4 Acceptance](PHASE_4_ACCEPTANCE.md).
 
