@@ -737,7 +737,9 @@ Implementation checklist and deferred verification matrix: [Phase 4 Acceptance](
 - [~] Validate restore archives and stage extracted files without overwriting live configuration; reviewed apply/rollback workflow remains.
 - [x] Add read-only Btrfs detection and guarded root-only Snapper snapshot listing/creation with paired pre/post IDs.
 - [x] Add explicit-confirmation, root-only interactive update coordination with pre-snapshot, post-snapshot, and atomic transaction journal.
-- [~] Configuration restore remains staged-only; live restore, snapshot rollback, desktop authorization, and interrupted-transaction recovery require a reviewed implementation and disposable-VM validation.
+- [x] Add explicit-confirmation configuration restore with pre-restore backup, safe home-scoped paths, symlink rejection, and per-file rollback on failure.
+- [x] Add root-only Snapper rollback requests gated by Btrfs verification, snapshot inventory, and an exact typed confirmation; no automatic reboot.
+- [~] Desktop authorization integration and actual snapshot rollback/interrupted-transaction recovery remain pending disposable-VM validation.
 
 See [Phase 5 Acceptance](PHASE_5_ACCEPTANCE.md) for the exact implementation and runtime gates.
 
