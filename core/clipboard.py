@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -17,6 +18,7 @@ from core.paths import DATA_DIR
 HISTORY_FILE = DATA_DIR / "clipboard" / "history.json"
 MAX_ENTRIES = 50
 MAX_ENTRY_BYTES = 64 * 1024
+MAX_HISTORY_BYTES = 4 * 1024 * 1024
 
 
 class ClipboardError(RuntimeError):
@@ -25,6 +27,8 @@ class ClipboardError(RuntimeError):
 
 def _read_history() -> list[dict[str, Any]]:
     try:
+        if HISTORY_FILE.stat().st_size > MAX_HISTORY_BYTES:
+            raise ClipboardError("Clipboard history file exceeds the safety limit")
         data = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
@@ -32,7 +36,18 @@ def _read_history() -> list[dict[str, Any]]:
         raise ClipboardError(f"Cannot read clipboard history: {error}") from error
     if not isinstance(data, list):
         raise ClipboardError("Clipboard history has an invalid format")
-    return [item for item in data if isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("text"), str)]
+    if len(data) > MAX_ENTRIES:
+        raise ClipboardError("Clipboard history contains too many entries")
+    for item in data:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("id"), str)
+            or not re.fullmatch(r"[0-9a-f]{20}", item["id"])
+            or not isinstance(item.get("text"), str)
+            or len(item["text"].encode("utf-8")) > MAX_ENTRY_BYTES
+        ):
+            raise ClipboardError("Clipboard history contains an invalid entry")
+    return data
 
 
 def _write_history(items: list[dict[str, Any]]) -> None:
@@ -95,7 +110,7 @@ def list_entries() -> list[dict[str, Any]]:
 
 
 def copy_entry(entry_id: str) -> dict[str, Any]:
-    if not isinstance(entry_id, str) or len(entry_id) != 20:
+    if not isinstance(entry_id, str) or not re.fullmatch(r"[0-9a-f]{20}", entry_id):
         raise ClipboardError("Invalid clipboard entry ID")
     item = next((item for item in _read_history() if item["id"] == entry_id), None)
     if item is None:
