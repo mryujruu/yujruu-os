@@ -27,7 +27,15 @@ QtObject {
     }
 
     property int recordSequence: 0
+    property string serverStatus: "Checking notification service ownership…"
+    property string serverOwner: ""
+    property bool serverOwnedByShell: false
     signal notificationReceived(var entry)
+
+    function refreshServerStatus() {
+        if (!ownerReader.running)
+            ownerReader.running = true
+    }
 
     function preferenceKey(name) {
         const value = String(name || "Application").trim().toLowerCase().slice(0, 120)
@@ -107,7 +115,7 @@ QtObject {
             read: false
         }
 
-        if (!notification.transient && preference.saveHistory) {
+        if (!notification.transient && preference.saveHistory && notification.lastGeneration !== true) {
             const nextHistory = [entry].concat(historyStore.history || [])
             historyStore.history = nextHistory.slice(0, 100)
         }
@@ -160,6 +168,50 @@ QtObject {
         historyStore.dnd = !historyStore.dnd
         if (historyStore.dnd)
             dismissAllActive()
+    }
+
+    Process {
+        id: ownerReader
+        command: [
+            "python3",
+            decodeURIComponent(Qt.resolvedUrl("../../core/integrations/notification_status.py").toString().replace("file://", "")),
+            "--shell-pid",
+            String(Quickshell.processId)
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text)
+                    root.serverOwnedByShell = result.ownedByCurrentShell === true
+                    root.serverOwner = result.ownerPid
+                        ? String(result.ownerComm || "process") + " · PID " + String(result.ownerPid)
+                        : ""
+                    if (result.status === "owned-by-current-shell")
+                        root.serverStatus = "Registered by this Yujruu shell"
+                    else if (result.status === "owned-by-other-process")
+                        root.serverStatus = "Another notification service owns D-Bus; it was left untouched"
+                    else if (result.status === "unowned")
+                        root.serverStatus = "No process currently owns the notification D-Bus name"
+                    else
+                        root.serverStatus = result.reason || "Notification service ownership is unknown"
+                } catch (error) {
+                    root.serverStatus = "Could not read notification service ownership"
+                    console.warn("Notification owner response:", error)
+                }
+            }
+        }
+        stderr: StdioCollector { id: ownerReaderErrors }
+        onExited: (exitCode) => {
+            if (exitCode !== 0 && root.serverStatus === "Checking notification service ownership…")
+                root.serverStatus = ownerReaderErrors.text.trim() || "Notification service ownership could not be checked"
+        }
+    }
+
+    Timer {
+        interval: 1200
+        repeat: false
+        running: true
+        onTriggered: root.refreshServerStatus()
     }
 
     NotificationServer {
