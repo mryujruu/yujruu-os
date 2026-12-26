@@ -195,6 +195,64 @@ PanelWindow {
                 }
             }
 
+            Rectangle {
+                width: parent.width
+                height: 88
+                radius: 12
+                color: root.themeTokens["surface.card"] || "#1B1A20"
+                border.color: root.themeTokens["border.default"] || "#302C36"
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 7
+                    Row {
+                        width: parent.width
+                        Text { text: "POWER PROFILE"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.2 }
+                        Item { width: Math.max(0, parent.width - 150); height: 1 }
+                        Text {
+                            text: root.systemState.integrations && root.systemState.integrations.powerProfiles
+                                ? (root.systemState.integrations.powerProfiles.current || "Unavailable")
+                                : "Checking…"
+                            color: root.themeTokens["text.secondary"] || "#A1A1AA"
+                            font.pixelSize: 8
+                        }
+                    }
+                    Row {
+                        width: parent.width
+                        spacing: 8
+                        Repeater {
+                            model: ["power-saver", "balanced", "performance"]
+                            delegate: Rectangle {
+                                required property string modelData
+                                width: (parent.width - 16) / 3
+                                height: 34
+                                radius: 8
+                                property bool supported: !!(root.systemState.integrations
+                                    && root.systemState.integrations.powerProfiles
+                                    && root.systemState.integrations.powerProfiles.available)
+                                property bool selected: supported
+                                    && root.systemState.integrations.powerProfiles.current === modelData
+                                color: selected ? (root.themeTokens["accent.subtle"] || "#302839") : "#211D26"
+                                border.color: selected ? (root.themeTokens["accent.primary"] || "#AC8FAB") : (root.themeTokens["border.default"] || "#302C36")
+                                opacity: supported ? 1 : 0.5
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData === "power-saver" ? "Saver" : (modelData === "balanced" ? "Balanced" : "Performance")
+                                    color: root.themeTokens["text.primary"] || "#F4F4F5"
+                                    font.pixelSize: 8
+                                    font.bold: parent.selected
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: parent.supported && !actionProcess.running && !parent.selected
+                                    onClicked: root.runAction(["power-profile-set", modelData])
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Row {
                 width: parent.width
                 spacing: 8
