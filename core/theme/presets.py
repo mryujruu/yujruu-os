@@ -140,7 +140,13 @@ def export_preset(name: str, destination: Path, path: Path | None = None) -> Pat
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, target)
+        os.link(temporary, target, follow_symlinks=False)
+        os.unlink(temporary)
+        directory_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)

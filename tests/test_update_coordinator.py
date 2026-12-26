@@ -41,6 +41,13 @@ class UpdateCoordinatorTests(unittest.TestCase):
         with mock.patch.object(update_coordinator.os, "geteuid", return_value=0), self.assertRaises(update_coordinator.UpdateError):
             update_coordinator.run_update(confirmed=False)
 
+    def test_exclusive_update_lock_rejects_concurrent_transaction(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(update_coordinator, "UPDATE_STATE_DIR", Path(temporary)):
+            with update_coordinator._exclusive_update_lock():
+                with self.assertRaisesRegex(update_coordinator.UpdateError, "already running"):
+                    with update_coordinator._exclusive_update_lock():
+                        pass
+
     def test_update_creates_pre_and_post_snapshots_and_journal(self):
         with tempfile.TemporaryDirectory() as temporary:
             state = Path(temporary)

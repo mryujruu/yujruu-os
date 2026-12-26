@@ -21,16 +21,12 @@ FloatingWindow {
     property string stagingDirectory: ""
     property string destination: ""
     property string confirmationText: ""
+    property string reviewedDestination: ""
     property var backups: []
     property var stagedFiles: []
     property var conflictReview: ({})
 
-    readonly property string expectedConfirmation: {
-        const stageName = stagingDirectory.split("/").pop()
-        const relativeDestination = destination.startsWith(homeDirectory + "/")
-            ? destination.substring(homeDirectory.length + 1) : ""
-        return "RESTORE " + stageName + " TO " + relativeDestination
-    }
+    readonly property string expectedConfirmation: String(conflictReview.confirmationPhrase || "")
 
     function run(action, argumentsList) {
         if (worker.running) {
@@ -62,6 +58,9 @@ FloatingWindow {
 
     function reviewConflicts() {
         if (!stagingDirectory || !destination) return
+        reviewedDestination = destination
+        conflictReview = ({})
+        confirmationText = ""
         run("conflicts", [stagingDirectory, destination])
     }
 
@@ -89,6 +88,11 @@ FloatingWindow {
                 conflictReview = ({})
                 statusText = "Backup staged privately. No live files have changed."
             } else if (pendingAction === "conflicts") {
+                if (destination !== reviewedDestination) {
+                    conflictReview = ({})
+                    statusText = "Destination changed while reviewing. Review conflicts again."
+                    return
+                }
                 conflictReview = result
                 statusText = "Review complete: " + result.newCount + " new file(s), " + result.replaceCount + " replacement(s)."
             } else if (pendingAction === "apply") {
@@ -279,7 +283,13 @@ FloatingWindow {
                             Layout.fillWidth: true
                             enabled: root.stagingDirectory.length > 0
                             text: root.destination
-                            onTextChanged: root.destination = text
+                            onTextChanged: {
+                                if (root.destination !== text) {
+                                    root.destination = text
+                                    root.conflictReview = ({})
+                                    root.confirmationText = ""
+                                }
+                            }
                             placeholderText: "Destination inside your home directory"
                         }
                         Button {
@@ -366,7 +376,8 @@ FloatingWindow {
                                 }
                                 Button {
                                     text: "Apply Restore"
-                                    enabled: root.confirmationText === root.expectedConfirmation
+                                    enabled: root.reviewedDestination === root.destination
+                                        && root.confirmationText === root.expectedConfirmation
                                         && root.conflictReview.fileCount > 0
                                         && !worker.running
                                     onClicked: root.applyRestore()

@@ -3,6 +3,7 @@
 """Persistent custom app lists for Yujruu Launcher."""
 
 import argparse
+import fcntl
 import json
 import math
 import os
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
+from contextlib import contextmanager
 
 
 _xdg_config_home = Path(os.environ.get("XDG_CONFIG_HOME", "")).expanduser()
@@ -21,6 +23,28 @@ CONFIG_DIR = (
 ) / "yujruu" / "launcher"
 
 DATA_FILE = CONFIG_DIR / "lists.json"
+
+
+@contextmanager
+def _data_lock():
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(CONFIG_DIR, 0o700)
+    lock_path = CONFIG_DIR / ".lists.lock"
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(lock_path, flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        import stat
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            raise ValueError("Launcher list lock is not a private regular file owned by this user")
+        os.fchmod(fd, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
 
 
 def empty_data():
@@ -280,37 +304,38 @@ def main():
 
     args = parser.parse_args()
     try:
-        data = load_data()
-        if args.command == "list":
-            output(data)
+        with _data_lock():
+            data = load_data()
+            if args.command == "list":
+                output(data)
 
-        elif args.command == "create":
-            output(create_list(data, args.name))
+            elif args.command == "create":
+                output(create_list(data, args.name))
 
-        elif args.command == "rename":
-            output(rename_list(data, args.list_id, args.name))
+            elif args.command == "rename":
+                output(rename_list(data, args.list_id, args.name))
 
-        elif args.command == "delete":
-            output(delete_list(data, args.list_id))
+            elif args.command == "delete":
+                output(delete_list(data, args.list_id))
 
-        elif args.command == "add":
-            output(add_app(data, args.list_id, args.app_id))
+            elif args.command == "add":
+                output(add_app(data, args.list_id, args.app_id))
 
-        elif args.command == "remove":
-            output(remove_app(data, args.list_id, args.app_id))
+            elif args.command == "remove":
+                output(remove_app(data, args.list_id, args.app_id))
 
-        elif args.command == "move":
-            output(move_app(
-                data,
-                args.source_id,
-                args.target_id,
-                args.app_id,
-                args.copy
-            ))
+            elif args.command == "move":
+                output(move_app(
+                    data,
+                    args.source_id,
+                    args.target_id,
+                    args.app_id,
+                    args.copy
+                ))
 
-        elif args.command == "state":
-            saved_state = json.loads(args.json) if args.json else None
-            output(set_state(data, args.mode, saved_state))
+            elif args.command == "state":
+                saved_state = json.loads(args.json) if args.json else None
+                output(set_state(data, args.mode, saved_state))
 
     except (ValueError, OSError, json.JSONDecodeError) as error:
         print(str(error), file=sys.stderr)

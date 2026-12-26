@@ -40,6 +40,22 @@ class ConfigBackupTests(unittest.TestCase):
         self.assertEqual(manifest["fileCount"], 1)
         self.assertEqual(manifest["files"][0]["path"], "settings.ini")
 
+    def test_manifest_write_failure_removes_archive_and_temporary_files(self):
+        with self._patch_paths():
+            real_link = os.link
+            calls = 0
+            def fail_manifest_link(source, target, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("manifest install failed")
+                return real_link(source, target, **kwargs)
+            with mock.patch.object(config_backups.os, "link", side_effect=fail_manifest_link):
+                with self.assertRaisesRegex(OSError, "manifest install failed"):
+                    config_backups.create_backup(self.source)
+            self.assertEqual(list(self.backup_dir.glob("*.tar.gz")), [])
+            self.assertEqual(list(self.backup_dir.glob("*.tmp")), [])
+
     def test_backup_rejects_path_outside_home(self):
         outside = self.root / "outside"
         outside.mkdir()

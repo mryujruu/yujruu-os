@@ -1,3 +1,4 @@
+import threading
 import unittest
 from unittest import mock
 
@@ -25,6 +26,14 @@ class CoreIPCTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             validate_event(next(iter(EVENT_NAMES)), {"invalid": object()})
 
+    def test_non_finite_json_numbers_are_rejected(self):
+        with self.assertRaises(ContractError):
+            validate_event(next(iter(EVENT_NAMES)), {"value": float("nan")})
+
+    def test_non_string_event_name_is_rejected(self):
+        with self.assertRaises(ContractError):
+            validate_event(["not", "a", "name"], {})
+
     def test_oversized_payload_is_rejected(self):
         with self.assertRaises(ContractError):
             validate_event(next(iter(EVENT_NAMES)), {"data": "x" * 70000})
@@ -40,6 +49,21 @@ class CoreIPCTests(unittest.TestCase):
         self.assertEqual(first.sequence, 1)
         self.assertEqual(len(received), 1)
         self.assertEqual(received[0].payload, {"state": "ready"})
+
+    def test_concurrent_publications_are_delivered_in_sequence_order(self):
+        bus = EventBus()
+        name = "org.yujruu.Core1.SystemStateChanged"
+        received = []
+        guard = threading.Lock()
+        barrier = threading.Barrier(8)
+        bus.subscribe(name, lambda event: (guard.acquire(), received.append(event.sequence), guard.release()))
+        def publish(index):
+            barrier.wait()
+            bus.publish(name, {"index": index})
+        threads = [threading.Thread(target=publish, args=(index,)) for index in range(8)]
+        for thread in threads: thread.start()
+        for thread in threads: thread.join(timeout=2)
+        self.assertEqual(received, list(range(1, 9)))
 
     def test_subscriber_failure_does_not_block_other_subscribers(self):
         bus = EventBus()

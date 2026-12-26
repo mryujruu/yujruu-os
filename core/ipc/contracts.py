@@ -24,12 +24,12 @@ class ContractError(ValueError):
 
 
 def validate_event(name: str, payload: dict[str, Any]) -> str:
-    if name not in EVENT_NAMES:
+    if not isinstance(name, str) or name not in EVENT_NAMES:
         raise ContractError("Unknown Yujruu event name")
     if not isinstance(payload, dict):
         raise ContractError("Event payload must be a JSON object")
     try:
-        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError) as error:
         raise ContractError("Event payload must contain JSON-compatible values") from error
     if len(encoded.encode("utf-8")) > MAX_EVENT_BYTES:

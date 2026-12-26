@@ -42,6 +42,7 @@ def _load_state() -> dict[str, Any]:
         raise ExperienceModeError(f"Cannot read experience-mode state: {error}") from error
     if (
         not isinstance(data, dict)
+        or type(data.get("schemaVersion")) is not int
         or data.get("schemaVersion") != SCHEMA_VERSION
         or data.get("mode") not in VALID_MODES
         or type(data.get("fullExperienceEnabled", True)) is not bool

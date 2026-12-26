@@ -28,6 +28,21 @@ class PerformanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(performance, "BASELINE_FILE", Path(temporary) / "missing.json"):
             self.assertFalse(performance.compare({})["available"])
 
+    def test_non_finite_and_boolean_metrics_are_ignored(self):
+        values = performance._metric_values({
+            "cpu": float("nan"),
+            "memory": {"usagePercent": True},
+            "storage": {"usagePercent": float("inf")},
+        })
+        self.assertEqual(values, {})
+
+    def test_compare_rejects_non_finite_baseline_values(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "baseline.json"
+            path.write_text('{"schemaVersion":1,"capturedAt":1,"metrics":{"cpu":NaN}}', encoding="utf-8")
+            with mock.patch.object(performance, "BASELINE_FILE", path), self.assertRaises(performance.PerformanceError):
+                performance.compare({"cpu": 20})
+
     def test_capture_rejects_empty_metrics(self):
         with self.assertRaises(performance.PerformanceError):
             performance.capture_baseline({})

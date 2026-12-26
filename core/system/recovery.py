@@ -96,6 +96,14 @@ def _safe_destination(raw: str | Path) -> Path:
     return destination
 
 
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def inspect_conflicts(staging_directory: str | Path, destination_directory: str | Path) -> dict[str, Any]:
     stage_root = (engine.STATE_DIR / "restore-staging").resolve()
     staging = Path(staging_directory).expanduser().resolve(strict=True)
@@ -125,16 +133,29 @@ def inspect_conflicts(staging_directory: str | Path, destination_directory: str 
                 raise RecoveryError(f"Restore destination contains a non-regular file: {target}")
             size = source.stat().st_size
             total_bytes += size
+            target_exists = target.exists()
             files.append({
                 "path": relative.as_posix(),
-                "status": "replace" if target.exists() else "new",
+                "status": "replace" if target_exists else "new",
                 "stagedSize": size,
-                "existingSize": target.stat().st_size if target.exists() else None,
+                "stagedSha256": _file_sha256(source),
+                "existingSize": target.stat().st_size if target_exists else None,
+                "existingSha256": _file_sha256(target) if target_exists else None,
             })
 
     replace_count = sum(item["status"] == "replace" for item in files)
+    destination_relative = destination.relative_to(engine.HOME).as_posix()
+    review_payload = {
+        "staging": staging.name,
+        "destination": destination_relative,
+        "files": files,
+    }
+    review_token = hashlib.sha256(json.dumps(review_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16].upper()
+    confirmation_phrase = f"RESTORE {staging.name} TO {destination_relative} WITH {review_token}"
     return {
         "destination": str(destination),
+        "confirmationPhrase": confirmation_phrase,
+        "reviewToken": review_token,
         "fileCount": len(files),
         "replaceCount": replace_count,
         "newCount": len(files) - replace_count,
@@ -151,10 +172,10 @@ def apply_reviewed_restore(
 ) -> dict[str, Any]:
     destination = _safe_destination(destination_directory)
     staging = Path(staging_directory).expanduser().resolve(strict=True)
-    expected = f"RESTORE {staging.name} TO {destination.relative_to(engine.HOME).as_posix()}"
-    if confirmation != expected:
-        raise RecoveryError(f"Type the exact confirmation phrase: {expected}")
     review = inspect_conflicts(staging, destination)
+    expected = review["confirmationPhrase"]
+    if confirmation != expected:
+        raise RecoveryError(f"The reviewed files or destination changed. Review again and type: {expected}")
     result = engine.apply_staged_restore(staging, destination, confirmed=True)
     return {**result, "reviewedFileCount": review["fileCount"], "conflictCount": review["replaceCount"]}
 

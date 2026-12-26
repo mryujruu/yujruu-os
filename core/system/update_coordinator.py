@@ -8,12 +8,14 @@ back. Pacman runs interactively without --noconfirm.
 from __future__ import annotations
 
 import json
+import fcntl
 import os
 import shutil
 import subprocess
 import tempfile
 import time
 from pathlib import Path
+from contextlib import contextmanager
 from typing import Any
 
 from core.system.snapshots import SnapshotError, create_snapshot, filesystem_info
@@ -51,6 +53,33 @@ def _write_journal(payload: dict[str, Any], state_dir: Path | None = None) -> Pa
             pass
         raise
     return destination
+
+
+@contextmanager
+def _exclusive_update_lock():
+    directory = UPDATE_STATE_DIR / "updates"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(directory, 0o700)
+    lock_path = directory / "transaction.lock"
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(lock_path, flags, 0o600)
+    locked = False
+    try:
+        info = os.fstat(fd)
+        import stat
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+            raise UpdateError("Update transaction lock is not a private regular file owned by this user")
+        os.fchmod(fd, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            locked = True
+        except BlockingIOError as error:
+            raise UpdateError("Another system update transaction is already running") from error
+        yield
+    finally:
+        if locked:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
 
 
 def preflight() -> dict[str, Any]:
@@ -103,44 +132,45 @@ def run_update(confirmed: bool = False, timeout: int = 3600) -> dict[str, Any]:
         raise UpdateError("Explicit confirmation is required")
     if not isinstance(timeout, int) or timeout < 60 or timeout > 7200:
         raise UpdateError("Update timeout must be between 60 and 7200 seconds")
-    status = preflight()
-    if not status["ready"]:
-        raise UpdateError(status["reason"])
-    try:
-        before = create_snapshot("Yujruu OS pre-update", "root", "pre")
-    except SnapshotError as error:
-        raise UpdateError(f"Pre-update snapshot failed; update was not started: {error}") from error
+    with _exclusive_update_lock():
+            status = preflight()
+            if not status["ready"]:
+                raise UpdateError(status["reason"])
+            try:
+                before = create_snapshot("Yujruu OS pre-update", "root", "pre")
+            except SnapshotError as error:
+                raise UpdateError(f"Pre-update snapshot failed; update was not started: {error}") from error
 
-    transaction: dict[str, Any] = {
-        "schemaVersion": 1,
-        "startedAt": int(time.time()),
-        "status": "running",
-        "preSnapshot": before["number"],
-        "filesystem": status["filesystem"],
-    }
-    journal = _write_journal(transaction)
-    try:
-        result = subprocess.run(["pacman", "-Syu"], check=False, timeout=timeout)
-        transaction["packageManagerExitCode"] = result.returncode
-        transaction["status"] = "completed" if result.returncode == 0 else "failed"
-        transaction["finishedAt"] = int(time.time())
-    except subprocess.TimeoutExpired:
-        transaction["status"] = "interrupted-timeout"
-        transaction["finishedAt"] = int(time.time())
-    except KeyboardInterrupt:
-        transaction["status"] = "interrupted-by-user"
-        transaction["finishedAt"] = int(time.time())
-    except OSError as error:
-        transaction["status"] = "failed-to-start"
-        transaction["error"] = str(error)[:500]
-        transaction["finishedAt"] = int(time.time())
-    try:
-        after = create_snapshot("Yujruu OS post-update", "root", "post", pre_number=before["number"])
-        transaction["postSnapshot"] = after["number"]
-    except SnapshotError as error:
-        transaction["postSnapshotError"] = str(error)[:500]
-    _write_journal(transaction)
-    return {"transaction": transaction, "journal": str(journal)}
+            transaction: dict[str, Any] = {
+                "schemaVersion": 1,
+                "startedAt": int(time.time()),
+                "status": "running",
+                "preSnapshot": before["number"],
+                "filesystem": status["filesystem"],
+            }
+            journal = _write_journal(transaction)
+            try:
+                result = subprocess.run(["pacman", "-Syu"], check=False, timeout=timeout)
+                transaction["packageManagerExitCode"] = result.returncode
+                transaction["status"] = "completed" if result.returncode == 0 else "failed"
+                transaction["finishedAt"] = int(time.time())
+            except subprocess.TimeoutExpired:
+                transaction["status"] = "interrupted-timeout"
+                transaction["finishedAt"] = int(time.time())
+            except KeyboardInterrupt:
+                transaction["status"] = "interrupted-by-user"
+                transaction["finishedAt"] = int(time.time())
+            except OSError as error:
+                transaction["status"] = "failed-to-start"
+                transaction["error"] = str(error)[:500]
+                transaction["finishedAt"] = int(time.time())
+            try:
+                after = create_snapshot("Yujruu OS post-update", "root", "post", pre_number=before["number"])
+                transaction["postSnapshot"] = after["number"]
+            except SnapshotError as error:
+                transaction["postSnapshotError"] = str(error)[:500]
+            _write_journal(transaction)
+            return {"transaction": transaction, "journal": str(journal)}
 
 
 def main() -> int:
