@@ -37,7 +37,9 @@ PanelWindow {
         }
         if (action === "lock") {
             pendingAction = action
+            actionRunner.command = ["python3", actionPath, pendingAction]
             actionRunner.running = true
+            statusText = "Requesting lock…"
             return
         }
         pendingAction = action
@@ -209,6 +211,7 @@ PanelWindow {
             visible: root.confirmationVisible
             color: "#B809090B"
             radius: 20
+            MouseArea { anchors.fill: parent }
 
             Rectangle {
                 anchors.centerIn: parent
