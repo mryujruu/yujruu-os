@@ -46,6 +46,20 @@ class NotificationOwnerTests(unittest.TestCase):
         self.assertEqual(result["status"], "unowned")
         self.assertFalse(result["registered"])
 
+    def test_bus_connection_failure_is_not_misreported_as_unowned(self):
+        with (
+            mock.patch.object(notification_status.shutil, "which", return_value="/usr/bin/busctl"),
+            mock.patch.object(
+                notification_status.subprocess,
+                "run",
+                return_value=mock.Mock(returncode=1, stdout="", stderr="Failed to connect to bus: No medium found"),
+            ),
+        ):
+            result = notification_status.inspect_notification_owner(1234)
+        self.assertFalse(result["available"])
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIn("Failed to connect", result["reason"])
+
     def test_missing_busctl_is_reported_as_unavailable(self):
         with mock.patch.object(notification_status.shutil, "which", return_value=None):
             result = notification_status.inspect_notification_owner(1234)
