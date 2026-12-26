@@ -22,9 +22,9 @@ Phase 4 scope follows the current branch roadmap:
 
 ### Dynamic Island
 - [ ] Preserve existing MPRIS discovery, metadata, and playback controls.
-- [ ] Present notification summaries without breaking media controls.
-- [ ] Add optional quick controls only when backed by existing shared services.
-- [ ] Define deterministic auto-collapse/auto-dismiss behavior and avoid orphan timers.
+- [x] Present notification summaries without breaking media controls.
+- [x] Add a Dynamic Island shortcut to the existing shared Quick Settings panel.
+- [x] Define notification auto-dismiss and a single bounded auto-collapse timer; timer stops when the Island collapses.
 - [ ] Consume shared semantic theme tokens.
 - [ ] Support keyboard focus and screen-aware placement.
 
@@ -65,7 +65,7 @@ Phase 4 scope follows the current branch roadmap:
 - [ ] Roll back partial application failures.
 - [ ] Preserve unrelated user settings and component state.
 
-### Session Drawer implementation notes\n\n- Backend: `core/integrations/session_actions.py`; only fixed `loginctl`/`systemctl` actions are accepted.\n- UI: `shell/components/SessionDrawer.qml`, connected to the Shell top bar.\n- Automated tests: `tests/test_session_actions.py`; execution result is pending CI.\n- Runtime execution is intentionally not performed during source-only implementation.\n\n### Shared quality requirements
+### Dynamic Island implementation notes\n\n- The Island now emits a Quick Settings request from its expanded media controls.\n- Expanded state auto-collapses after 12 seconds; the timer is stopped when the Island collapses.\n- Notification summaries retain their existing bounded 4.8-second display timer.\n\n### Session Drawer implementation notes\n\n- Backend: `core/integrations/session_actions.py`; only fixed `loginctl`/`systemctl` actions are accepted.\n- UI: `shell/components/SessionDrawer.qml`, connected to the Shell top bar.\n- Automated tests: `tests/test_session_actions.py`; execution result is pending CI.\n- Runtime execution is intentionally not performed during source-only implementation.\n\n### Shared quality requirements
 - [ ] Shared semantic theme tokens across all new/updated surfaces.
 - [ ] Keyboard navigation, visible focus, sensible tab order, and accessible labels.
 - [ ] Reduced-motion preference respected by all transitions.
