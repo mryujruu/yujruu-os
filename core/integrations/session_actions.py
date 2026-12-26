@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -24,9 +25,14 @@ ACTIONS = {
 }
 
 
+def _session_id(environ: dict[str, str]) -> str:
+    value = environ.get("XDG_SESSION_ID", "").strip()
+    return value if re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value) else ""
+
+
 def capabilities(environ: dict[str, str] | None = None) -> dict[str, Any]:
     env = os.environ if environ is None else environ
-    session_id = env.get("XDG_SESSION_ID", "").strip()
+    session_id = _session_id(env)
     loginctl = shutil.which("loginctl")
     systemctl = shutil.which("systemctl")
     return {
@@ -56,9 +62,9 @@ def run_action(
 
     command = [path, operation]
     if action in {"lock", "logout"}:
-        session_id = env.get("XDG_SESSION_ID", "").strip()
-        if not session_id or not session_id.replace("-", "").isalnum():
-            raise SessionActionError("The current desktop session ID is unavailable")
+        session_id = _session_id(env)
+        if not session_id:
+            raise SessionActionError("The current desktop session ID is unavailable or invalid")
         command.append(session_id)
 
     try:
