@@ -46,6 +46,10 @@ class InstallLayoutTests(unittest.TestCase):
             self.assertTrue(sddm.is_file())
             self.assertIn("DisplayServer=x11", sddm.read_text(encoding="utf-8"))
 
+            helper = destination / "usr" / "libexec" / "yujruu-update-helper"
+            self.assertTrue(helper.is_file())
+            self.assertTrue(helper.stat().st_mode & 0o111)
+
 
 if __name__ == "__main__":
     unittest.main()
