@@ -132,7 +132,7 @@ def get_stats(service):
         ])
     except RuntimeError as error:
         WARNINGS.append(f"{service}: {error}")
-        return {}
+        return {"_error": str(error)}
 
     stats = {}
 
@@ -200,8 +200,10 @@ def collect():
         memory = safe_int(after.get("MemoryCurrent"))
         tasks = safe_int(after.get("TasksCurrent"))
 
-        memory = memory if memory is not None else 0
-        tasks = tasks if tasks is not None else 0
+        metrics_error = after.get("_error")
+        if metrics_error:
+            memory = None
+            tasks = None
 
         cpu_before = safe_int(before.get("CPUUsageNSec"))
         cpu_after = safe_int(after.get("CPUUsageNSec"))
@@ -230,8 +232,9 @@ def collect():
             "protected": info["protected"],
             "description": description,
             "memoryBytes": memory,
-            "memoryMB": round(memory / 1048576, 1),
+            "memoryMB": round(memory / 1048576, 1) if memory is not None else None,
             "tasks": tasks,
+            "metricsError": metrics_error,
             "cpuPercent": round(cpu, 2) if cpu is not None else None
         })
 
