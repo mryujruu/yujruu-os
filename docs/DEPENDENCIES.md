@@ -8,6 +8,7 @@ integrations that still need packaging and runtime verification.
 | Dependency | Used by | Why | Status |
 |---|---|---|---|
 | Pillow (PIL) >= 9.1 | `core/wallpaper/chromatic.py`, `core/wallpaper/wallpaper.py` | Image decoding, palette extraction, EXIF orientation, thumbnail generation, and `Image.Resampling`. | Declared in `requirements.txt`; CI installs it. |
+| dbus-next >= 0.2.3 | `core/daemon.py`, `core/ipc/client.py` | User-session D-Bus Core API and client. | Declared in `requirements.txt` and `pyproject.toml`; CI installs it. |
 | Python standard library | `core/`, `apps/`, `scripts/` | Filesystem, JSON, subprocesses, hashing, dates, and application logic. | No pip installation required. |
 
 ## Desktop and operating-system integrations
@@ -20,6 +21,9 @@ not Python packages and must be handled by the distribution's package layer:
 - systemd/systemctl for service inspection and the guarded optional-service
   controller.
 - `awww` for wallpaper application.
+- `lscpu` and `lsblk` (util-linux) plus `lspci` (pciutils) for optional Hardware Center inventory.
+- `wl-paste` and `wl-copy` (wl-clipboard) for explicit Wayland clipboard operations.
+- `grim` for screenshot capture and `slurp` for selected-region capture; both remain optional.
 
 The exact package names, minimum versions, optional/required classification,
 and package-provider mapping must be verified against the target Arch
