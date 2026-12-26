@@ -96,6 +96,18 @@ class UpdateCoordinatorTests(unittest.TestCase):
             result = update_coordinator.last_transaction(Path(temporary))
         self.assertEqual(result, {"available": True, "status": "journal-corrupt"})
 
+    def test_update_journal_with_non_string_status_is_reported_corrupt(self):
+        import json
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "updates"
+            directory.mkdir()
+            (directory / "last-transaction.json").write_text(
+                json.dumps({"schemaVersion": 1, "status": ["running"]}),
+                encoding="utf-8",
+            )
+            result = update_coordinator.last_transaction(Path(temporary))
+        self.assertEqual(result, {"available": True, "status": "journal-corrupt"})
+
     def test_keyboard_interrupt_is_recorded(self):
         with tempfile.TemporaryDirectory() as temporary:
             with (
