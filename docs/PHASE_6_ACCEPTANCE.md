@@ -25,7 +25,7 @@
 
 ## Automated verification
 
-Latest integrated Phase 6 head: `3a388ab32aa670d0c52af9180a148cd13addfb37`.
+Latest integrated Phase 6 head: `ddf557cb216cb1908a9e9c680f1a2658b48da2be`.
 
 - Python Tests: **215 passed, 140 subtests passed**.
 - Python compilation, Bash syntax, and QML parsing/quality checks passed.
