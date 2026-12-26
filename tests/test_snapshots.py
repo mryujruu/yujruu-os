@@ -59,5 +59,39 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["snapper", "-c", "root", "create", "--type", "single", "--description", "before update", "--print-number"])
 
 
+    def test_rollback_requires_exact_confirmation(self):
+        with (
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
+            mock.patch.object(snapshots, "filesystem_info", return_value={"available": True, "supportsBtrfsSnapshots": True}),
+            mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
+            mock.patch.object(snapshots, "_run") as run,
+            self.assertRaises(snapshots.SnapshotError),
+        ):
+            snapshots.rollback_snapshot(7, "yes")
+        run.assert_not_called()
+
+    def test_rollback_refuses_non_btrfs_root(self):
+        with (
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
+            mock.patch.object(snapshots, "filesystem_info", return_value={"available": True, "supportsBtrfsSnapshots": False}),
+            self.assertRaises(snapshots.SnapshotError),
+        ):
+            snapshots.rollback_snapshot(7, "ROLLBACK ROOT SNAPSHOT 7")
+
+    def test_rollback_checks_snapshot_and_never_reboots(self):
+        with (
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
+            mock.patch.object(snapshots, "filesystem_info", return_value={"available": True, "supportsBtrfsSnapshots": True}),
+            mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
+            mock.patch.object(snapshots, "_run", side_effect=[
+                (0, "number\n-------\n7\n8", ""),
+                (0, "rollback prepared", ""),
+            ]) as run,
+        ):
+            result = snapshots.rollback_snapshot(7, "ROLLBACK ROOT SNAPSHOT 7")
+        self.assertTrue(result["requested"])
+        self.assertEqual(run.call_args_list[1].args[0], ["snapper", "-c", "root", "rollback", "7"])
+
+
 if __name__ == "__main__":
     unittest.main()
