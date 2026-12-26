@@ -83,12 +83,18 @@ ShellRoot {
     SettingsModule.Settings {
         id: settingsWindow
         themeTokens: themeService.tokens
+        notificationService: notificationService
+        onOpenNotificationCenterRequested: root.openNotifications()
     }
 
     Components.NotificationCenter {
         id: notificationCenter
         notificationService: notificationService
         themeTokens: themeService.tokens
+    }
+
+    Components.NotificationPopups {
+        notificationService: notificationService
     }
 
     Components.WorkspaceOverview {
@@ -173,6 +179,7 @@ ShellRoot {
 
                         Components.DynamicIsland {
                             anchors.verticalCenter: parent.verticalCenter
+                            notificationService: notificationService
                             themeTokens: themeService.tokens
                             accentColor: root.accentColor
                             surfaceColor: themeService.tokens["surface.card"] || "#17171d"
