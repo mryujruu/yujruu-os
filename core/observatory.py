@@ -8,6 +8,8 @@ from typing import Any
 from core import system_monitor
 from core.hardware import snapshot as hardware_snapshot
 from core.system.reliability import collect_diagnostics
+from core.performance import compare as compare_performance
+from core.security_audit import audit as audit_security
 
 
 def collect() -> dict[str, Any]:
@@ -20,6 +22,8 @@ def collect() -> dict[str, Any]:
         "system": stats,
         "hardware": hardware_snapshot(),
         "diagnostics": diagnostics,
+        "performanceBaseline": compare_performance(stats),
+        "securityAudit": audit_security(),
         "health": {
             "failedUnitCount": len(failed_lines),
             "cpuAvailable": stats.get("cpu") is not None,
