@@ -16,7 +16,9 @@ ShellRoot {
     property string dateText: Qt.formatDateTime(new Date(), "ddd, d MMM")
     property color accentColor: themeService.tokens["accent.primary"] || "#AC8FAB"
     property bool fullExperienceEnabled: true
-    property string stateHome: String(Quickshell.env("XDG_STATE_HOME") || (String(Quickshell.env("HOME") || "") + "/.local/state"))
+    property string homeDirectory: String(Quickshell.env("HOME") || "")
+    property string requestedStateHome: String(Quickshell.env("XDG_STATE_HOME") || "")
+    property string stateHome: root.requestedStateHome.startsWith("/") ? root.requestedStateHome : (root.homeDirectory + "/.local/state")
 
     function openLauncher() { launcher.openLauncher() }
     function openWallpaper() { wallpaperCenter.openCenter() }
