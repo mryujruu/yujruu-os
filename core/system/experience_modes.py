@@ -136,12 +136,17 @@ def _leave_gaming(state: dict[str, Any]) -> dict[str, Any]:
     if isinstance(power_owned, dict):
         previous = power_owned.get("previous")
         applied = power_owned.get("applied")
-        current = desktop.power_profile_snapshot()
+        try:
+            current = desktop.power_profile_snapshot()
+        except Exception as error:
+            raise ExperienceModeError(f"Could not inspect the current power profile: {error}") from error
         if current.get("available") and current.get("current") == applied:
             try:
                 desktop.set_power_profile(previous)
             except Exception as error:
                 raise ExperienceModeError(f"Could not restore the previous power profile: {error}") from error
+        elif not current.get("available"):
+            warnings.append(current.get("reason", "Could not verify the power profile; left it untouched"))
         else:
             warnings.append("Power profile changed outside Gaming Mode; left the user's newer value untouched")
     next_state = _default_state()
