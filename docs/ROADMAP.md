@@ -752,7 +752,9 @@ See [Phase 5 Acceptance](PHASE_5_ACCEPTANCE.md) for the exact implementation and
 - [x] Add a systemd user service unit and Python package entry points.
 - [x] Implement versioned, private, atomic mode state with Daily as the default.
 - [x] Implement reversible Hybrid Gaming Mode power-profile ownership and external-change protection.
-- [~] D-Bus client integration in Quickshell/Settings and target-session lifecycle testing remain.
+- [x] Implement the separate Full Experience Switch in persistent state, D-Bus, CLI, and Settings.
+- [x] Integrate a one-shot D-Bus client and Experience Modes Settings panel at source level.
+- [~] D-Bus lifecycle, Settings UI behavior, and target-session integration testing remain.
 - [~] GameMode/compositor optimizations remain capability-gated; no unsupported tuning is applied.
 - [x] Keep Rust deferred until profiling proves a concrete need.
 
