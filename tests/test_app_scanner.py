@@ -62,7 +62,7 @@ class ApplicationScannerTests(unittest.TestCase):
         with mock.patch.object(app_scanner, "APP_DIRS", [self.user_apps, self.system_apps]), \
              mock.patch.object(app_scanner.shutil, "which", return_value="/usr/bin/gtk-launch"), \
              mock.patch.object(app_scanner.subprocess, "run") as run:
-            self.assertFalse(app_scanner.launch_app("not-installed.desktop"))
+            self.assertFalse(app_scanner.launch_app("not-installed"))
             run.assert_not_called()
 
     def test_launch_uses_argv_and_known_desktop_id(self):
@@ -71,8 +71,8 @@ class ApplicationScannerTests(unittest.TestCase):
         with mock.patch.object(app_scanner, "APP_DIRS", [self.user_apps, self.system_apps]), \
              mock.patch.object(app_scanner.shutil, "which", return_value="/usr/bin/gtk-launch"), \
              mock.patch.object(app_scanner.subprocess, "run", return_value=completed) as run:
-            self.assertTrue(app_scanner.launch_app("example.desktop"))
-        self.assertEqual(run.call_args.args[0], ["gtk-launch", "example.desktop"])
+            self.assertTrue(app_scanner.launch_app("example"))
+        self.assertEqual(run.call_args.args[0], ["gtk-launch", "example"])
 
 
 if __name__ == "__main__":
