@@ -40,8 +40,9 @@ class CustomThemePresetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             presets.save_preset("Broken", {"accent": "red"}, self.path)
         presets.save_preset("One", self.colors, self.path)
+        presets.save_preset("Two", self.colors, self.path)
         with self.assertRaises(ValueError):
-            presets.rename_preset("One", "one", self.path)
+            presets.rename_preset("One", "two", self.path)
 
     def test_import_and_export_round_trip(self):
         presets.save_preset("Portable", self.colors, self.path)
