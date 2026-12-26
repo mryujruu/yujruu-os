@@ -31,7 +31,6 @@ Item {
         "status.error": "#C45A62"
     })
 
-    signal tokensChanged()
 
     function reload() {
         tokenFile.reload()
@@ -69,7 +68,6 @@ Item {
                         throw new Error("Missing theme token: " + required[i])
                 }
                 root.tokens = parsed
-                root.tokensChanged()
             } catch (error) {
                 console.warn("Yujruu theme tokens:", error)
             }
