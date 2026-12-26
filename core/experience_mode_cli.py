@@ -16,14 +16,18 @@ def main() -> int:
     subparsers.add_parser("capabilities")
     switch = subparsers.add_parser("set")
     switch.add_argument("mode", choices=("daily", "hybrid-gaming"))
+    full = subparsers.add_parser("full-experience")
+    full.add_argument("enabled", choices=("on", "off"))
     args = parser.parse_args()
     try:
         if args.command == "status":
             result = experience_modes.get_mode()
         elif args.command == "capabilities":
             result = experience_modes.capabilities()
-        else:
+        elif args.command == "set":
             result = experience_modes.set_mode(args.mode)
+        else:
+            result = experience_modes.set_full_experience(args.enabled == "on")
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (ValueError, experience_modes.ExperienceModeError) as error:
