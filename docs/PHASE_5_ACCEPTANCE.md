@@ -10,14 +10,17 @@
 - Atomic, private diagnostic JSON export under the XDG state directory.
 - User-home-only configuration backup archives with private permissions, file hashes, size/count limits, and symlink exclusion.
 - Restore archive validation and extraction into a private staging directory only. Live configuration files are never overwritten by this operation.
-- Automated tests for backup creation, source path restrictions, manifest listing, staging, path traversal rejection, symlink exclusion, diagnostic redaction, and private export.
+- Read-only Btrfs filesystem detection and Snapper snapshot listing; root-only snapshot creation with validated arguments and paired pre/post snapshot numbers.
+- Root-only interactive update coordinator: refuses non-Btrfs/unconfigured Snapper systems, creates a pre-snapshot before running `pacman -Syu`, creates a paired post-snapshot, and records an atomic private transaction journal. It does not use `--noconfirm` and never auto-rolls back.
+- A read-only transaction status probe reports a journal left in `running` state as potentially interrupted by power loss.
+- Automated tests cover backup creation, source path restrictions, manifest listing, staging, path traversal rejection, symlink exclusion, diagnostic redaction/export, snapshot argument validation, update preflight, pre/post snapshot ordering, timeout, and interruption journaling.
 
 ## Explicitly not claimed complete
 
 - Applying staged restore files to live configuration is not implemented; it requires a reviewed conflict/rollback UX and authorization boundary.
-- Privileged Btrfs/Snapper snapshot creation/deletion/rollback is not implemented.
-- Package installation is not executed by the read-only update checker. A privileged update coordinator and pre-update snapshot transaction remain required.
-- Interrupted update/boot recovery and real restore behavior require a disposable Btrfs test system or VM.
+- Privileged Btrfs/Snapper snapshot deletion and rollback are not implemented. Snapshot creation is root-only and must be invoked through a separately reviewed authorization boundary.
+- The update coordinator runs an interactive root-owned `pacman -Syu` only after explicit confirmation and a successful pre-snapshot. A desktop authorization/UI integration, package review screen, and tested recovery/rollback procedure remain required.
+- The journal detects an unfinished transaction but does not determine package/database consistency or automatically recover it. Interrupted update/boot recovery and real restore behavior require a disposable Btrfs test system or VM.
 - Hardware/boot diagnostics and a user-facing Recovery Center remain pending.
 
 ## Automated verification
