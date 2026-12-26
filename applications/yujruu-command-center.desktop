@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yujruu Command Center
+Comment=Search supported Yujruu system actions
+Exec=qs -p /usr/share/yujruu-os/apps/command-center/main.qml
+TryExec=qs
+Icon=system-run
+Terminal=false
+Categories=System;Utility;
