@@ -5,6 +5,7 @@ Item {
     id: root
 
     property bool expanded: false
+    property bool reducedMotion: false
     property var themeTokens: ({})
     property color accentColor: root.themeTokens["accent.primary"] || "#ac8fab"
     property color surfaceColor: root.themeTokens["surface.card"] || "#17171d"
@@ -38,7 +39,7 @@ Item {
     implicitHeight: height
 
     Behavior on width {
-        NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: root.reducedMotion ? 0 : 260; easing.type: Easing.OutCubic }
     }
     Behavior on height {
         NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
@@ -88,7 +89,7 @@ Item {
         border.color: root.themeTokens["border.default"] || "#3b3540"
 
         Behavior on radius {
-            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: root.reducedMotion ? 0 : 220; easing.type: Easing.OutCubic }
         }
 
         MouseArea {
