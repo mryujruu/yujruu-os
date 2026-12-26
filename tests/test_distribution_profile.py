@@ -71,9 +71,9 @@ class DistributionProfileTests(unittest.TestCase):
             if line.strip() and not line.lstrip().startswith("#")
         }
         calamares = read("iso/profile/airootfs/etc/calamares/modules/packages.conf")
-        installed = set(re.findall(r"^\\s*-\\s+([a-z0-9][a-z0-9@._+\\-]*)$", calamares, re.MULTILINE))
+        installed = set(re.findall(r"^\s*-\s+([a-z0-9][a-z0-9@._+-]*)$", calamares, re.MULTILINE))
         recipe = read("packaging/PKGBUILD")
-        packaged = set(re.findall(r"'([a-z0-9][a-z0-9@._+\\-]*)'", recipe))
+        packaged = set(re.findall(r"'([a-z0-9][a-z0-9@._+-]*)(?::[^']*)?'", recipe, re.MULTILINE))
         missing = sorted(target - installed - packaged)
         self.assertEqual(missing, [], f"Target packages are not installed: {missing}")
 
