@@ -21,6 +21,7 @@ depends=(
   'pipewire'
   'wireplumber'
   'power-profiles-daemon'
+  'python-gobject'
   'networkmanager'
   'sddm'
   'xorg-server'
