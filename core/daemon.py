@@ -59,6 +59,15 @@ class CoreControl(ServiceInterface):
         self.events.publish("org.yujruu.Core1.ExperienceModeChanged", result)
         return json.dumps(result, ensure_ascii=False)
 
+    @method()
+    def SetFullExperienceEnabled(self, enabled: "b") -> "s":
+        try:
+            result = experience_modes.set_full_experience(enabled)
+        except (ValueError, experience_modes.ExperienceModeError) as error:
+            raise DBusError("org.yujruu.Core1.Error.FullExperienceChangeFailed", str(error)) from error
+        self.events.publish("org.yujruu.Core1.SystemStateChanged", result)
+        return json.dumps(result, ensure_ascii=False)
+
     @signal()
     def EventPublished(self, name: "s", payload: "s") -> "ss":
         return [name, payload]
