@@ -65,14 +65,14 @@ def list_snapshots(config: str = "root") -> dict[str, Any]:
 def create_snapshot(description: str, config: str = "root", snapshot_type: str = "single", pre_number: int | None = None) -> dict[str, Any]:
     if os.geteuid() != 0:
         raise SnapshotError("Snapshot creation requires an explicitly root-run helper")
-    if snapshot_type not in {"single", "pre", "post"}:
+    if not isinstance(snapshot_type, str) or snapshot_type not in {"single", "pre", "post"}:
         raise SnapshotError("Snapshot type must be single, pre, or post")
     if not isinstance(description, str) or not description.strip() or len(description) > 120:
         raise SnapshotError("Description must contain 1 to 120 characters")
     if any(ord(char) < 32 for char in description):
         raise SnapshotError("Description contains control characters")
     _validate_config(config)
-    if snapshot_type == "post" and (not isinstance(pre_number, int) or pre_number < 0):
+    if snapshot_type == "post" and (isinstance(pre_number, bool) or not isinstance(pre_number, int) or pre_number < 0):
         raise SnapshotError("Post snapshots require a valid pre-snapshot number")
     if snapshot_type != "post" and pre_number is not None:
         raise SnapshotError("A pre-snapshot number is only valid for post snapshots")
@@ -133,10 +133,12 @@ def rollback_snapshot(number: int, confirmation: str, config: str = "root") -> d
         raise SnapshotError("Snapshot rollback requires an explicitly root-run authorized helper")
     if isinstance(number, bool) or not isinstance(number, int) or number < 1:
         raise SnapshotError("Snapshot number must be a positive integer")
+    _validate_config(config)
+    if config != "root":
+        raise SnapshotError("Rollback is restricted to the root Snapper configuration")
     expected = f"ROLLBACK ROOT SNAPSHOT {number}"
     if confirmation != expected:
         raise SnapshotError(f"Type the exact confirmation phrase: {expected}")
-    _validate_config(config)
     filesystem = filesystem_info("/")
     if not filesystem.get("available") or not filesystem.get("supportsBtrfsSnapshots"):
         raise SnapshotError("Root filesystem is not confirmed as Btrfs; rollback refused")
