@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import QtQuick
 import "../apps/launcher" as LauncherModule
 import "../apps/wallpaper" as WallpaperModule
@@ -14,6 +15,8 @@ ShellRoot {
     property string clockText: Qt.formatDateTime(new Date(), "hh:mm")
     property string dateText: Qt.formatDateTime(new Date(), "ddd, d MMM")
     property color accentColor: themeService.tokens["accent.primary"] || "#AC8FAB"
+    property bool fullExperienceEnabled: true
+    property string stateHome: String(Quickshell.env("XDG_STATE_HOME") || (String(Quickshell.env("HOME") || "") + "/.local/state"))
 
     function openLauncher() { launcher.openLauncher() }
     function openWallpaper() { wallpaperCenter.openCenter() }
@@ -22,9 +25,9 @@ ShellRoot {
         settingsWindow.raise()
         settingsWindow.requestActivate()
     }
-    function openWorkspaceOverview() { workspaceOverview.open() }
-    function openWidgets() { widgetsPanel.visible = true }
-    function openDesktopLayouts() { desktopLayouts.visible = true; desktopLayouts.refresh() }
+    function openWorkspaceOverview() { if (root.fullExperienceEnabled) workspaceOverview.open() }
+    function openWidgets() { if (root.fullExperienceEnabled) widgetsPanel.visible = true }
+    function openDesktopLayouts() { if (root.fullExperienceEnabled) { desktopLayouts.visible = true; desktopLayouts.refresh() } }
     function openNotifications() {
         notificationCenter.visible = true
         notificationService.markAllRead()
@@ -34,6 +37,7 @@ ShellRoot {
         quickSettings.refresh()
     }
     function openSmartLayouts() {
+        if (!root.fullExperienceEnabled) return
         smartLayoutPanel.visible = true
         smartLayoutPanel.refresh()
     }
@@ -60,6 +64,27 @@ ShellRoot {
             root.clockText = Qt.formatDateTime(new Date(), "hh:mm")
             root.dateText = Qt.formatDateTime(new Date(), "ddd, d MMM")
         }
+    }
+
+    FileView {
+        id: experienceModeState
+        path: root.stateHome + "/yujruu-os/experience-mode.json"
+        watchChanges: true
+        onLoaded: {
+            try {
+                const state = JSON.parse(text())
+                root.fullExperienceEnabled = state.fullExperienceEnabled !== false
+                if (!root.fullExperienceEnabled) {
+                    widgetsPanel.visible = false
+                    desktopLayouts.visible = false
+                    smartLayoutPanel.visible = false
+                    workspaceOverview.visible = false
+                }
+            } catch (error) {
+                console.warn("Experience mode state is invalid; keeping the Full Experience default:", error)
+            }
+        }
+        onFileChanged: reload()
     }
 
     Services.ThemeService {
@@ -198,6 +223,7 @@ ShellRoot {
                         Item { width: Math.max(0, (parent.width - 780) / 2); height: 1 }
 
                         Components.DynamicIsland {
+                            visible: root.fullExperienceEnabled
                             anchors.verticalCenter: parent.verticalCenter
                             notificationService: notificationService
                             themeTokens: themeService.tokens
@@ -219,6 +245,7 @@ ShellRoot {
                         }
 
                         Rectangle {
+                            visible: root.fullExperienceEnabled
                             width: 34; height: 34; radius: 10
                             anchors.verticalCenter: parent.verticalCenter
                             color: "#211D26"
@@ -227,6 +254,7 @@ ShellRoot {
                         }
 
                         Rectangle {
+                            visible: root.fullExperienceEnabled
                             width: 34; height: 34; radius: 10
                             anchors.verticalCenter: parent.verticalCenter
                             color: "#211D26"
