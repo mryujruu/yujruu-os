@@ -10,7 +10,7 @@ PanelWindow {
     property var windowService: null
 
     visible: false
-    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var targetScreen: Quickshell.screens.find(output => Hyprland.focusedMonitor && output.name === Hyprland.focusedMonitor.name) || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     screen: targetScreen
     color: "transparent"
     focusable: true
