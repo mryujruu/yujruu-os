@@ -5,6 +5,8 @@ linux-firmware
 grub
 efibootmgr
 sddm
+xorg-server
+xorg-xauth
 hyprland
 quickshell
 qt6-base
@@ -28,6 +30,7 @@ polkit-gnome
 thunar
 foot
 firefox
+awww
 gtk3
 python
 python-pillow
