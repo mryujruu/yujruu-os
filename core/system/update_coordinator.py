@@ -60,6 +60,20 @@ def preflight() -> dict[str, Any]:
     return {"ready": True, "filesystem": filesystem, "snapshotConfig": "root", "packageManager": "pacman"}
 
 
+def last_transaction(state_dir: Path = STATE_DIR) -> dict[str, Any]:
+    path = state_dir / "updates" / "last-transaction.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"available": False, "status": "none"}
+    except (OSError, json.JSONDecodeError):
+        return {"available": True, "status": "journal-corrupt"}
+    if data.get("status") == "running":
+        data["status"] = "interrupted-or-power-loss"
+        data["recoveryRequired"] = True
+    return {"available": True, "transaction": data}
+
+
 def run_update(confirmed: bool = False, timeout: int = 3600) -> dict[str, Any]:
     if os.geteuid() != 0:
         raise UpdateError("Updates require an explicitly root-run authorized helper")
@@ -91,6 +105,9 @@ def run_update(confirmed: bool = False, timeout: int = 3600) -> dict[str, Any]:
     except subprocess.TimeoutExpired:
         transaction["status"] = "interrupted-timeout"
         transaction["finishedAt"] = int(time.time())
+    except KeyboardInterrupt:
+        transaction["status"] = "interrupted-by-user"
+        transaction["finishedAt"] = int(time.time())
     except OSError as error:
         transaction["status"] = "failed-to-start"
         transaction["error"] = str(error)[:500]
@@ -108,10 +125,11 @@ def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description="Yujruu safe system update coordinator")
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--status", action="store_true")
     parser.add_argument("--confirm-system-update", action="store_true")
     args = parser.parse_args()
     try:
-        result = preflight() if args.preflight else run_update(confirmed=args.confirm_system_update)
+        result = last_transaction() if args.status else (preflight() if args.preflight else run_update(confirmed=args.confirm_system_update))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result.get("ready", True) else 1
     except UpdateError as error:
