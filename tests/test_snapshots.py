@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest import mock
 
@@ -24,37 +25,28 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(result["status"], "unavailable")
 
     def test_create_requires_root(self):
-        with (
-            mock.patch.object(snapshots.os if hasattr(snapshots, "os") else __import__("os"), "geteuid", return_value=1000),
-            self.assertRaises(snapshots.SnapshotError),
-        ):
+        with mock.patch.object(snapshots.os, "geteuid", return_value=1000), self.assertRaises(snapshots.SnapshotError):
             snapshots.create_snapshot("before update")
 
     def test_create_validates_description_and_type(self):
-        with mock.patch.object(snapshots, "__import__", create=True):
-            pass
+        with (
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
+            mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
+            mock.patch.object(snapshots, "_run") as run,
+            self.assertRaises(snapshots.SnapshotError),
+        ):
+            snapshots.create_snapshot("invalid\ndescription")
+        run.assert_not_called()
 
     def test_create_snapshot_uses_argument_array_and_returns_number(self):
-        import os
         with (
-            mock.patch.object(os, "geteuid", return_value=0),
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
             mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
             mock.patch.object(snapshots, "_run", return_value=(0, "42", "")) as run,
         ):
             result = snapshots.create_snapshot("before update")
         self.assertEqual(result["number"], 42)
-        self.assertEqual(run.call_args.args[0][:5], ["snapper", "-c", "root", "create", "--type"])
-
-    def test_create_rejects_invalid_description_without_running(self):
-        import os
-        with (
-            mock.patch.object(os, "geteuid", return_value=0),
-            mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
-            mock.patch.object(snapshots, "_run") as run,
-            self.assertRaises(snapshots.SnapshotError),
-        ):
-            snapshots.create_snapshot("bad\ndescription")
-        run.assert_not_called()
+        self.assertEqual(run.call_args.args[0], ["snapper", "-c", "root", "create", "--type", "single", "--description", "before update", "--print-number"])
 
 
 if __name__ == "__main__":
