@@ -70,12 +70,12 @@
 
 ## Automated verification
 
-At code commit `11130e28397546b058ad183e0dd93ecf376a0c46`:
+Latest integrated Phase 4 head: `e92dc0619a10ea835046dcfa7390129acb08d5a3`.
 
-- **Python Tests** run `51917740817`: passed — **148 passed, 131 subtests passed**.
-- **Python quality checks** run `51917740807`: passed — Python compilation, Bash syntax, and the all-QML parse job succeeded.
-- QML lint emitted existing unqualified-access/import warnings in unrelated legacy files, but no syntax errors or failed parse job.
-- These are automated checks. They do not replace runtime validation under the actual Quickshell/Hyprland session.
+- Python Tests: **151 passed, 131 subtests passed**.
+- Python quality checks and QML parsing passed.
+- This result includes the reconciled Phase 3 baseline.
+- These checks do not replace runtime validation under the actual Quickshell/Hyprland session.
 
 ## Deferred target-session verification
 

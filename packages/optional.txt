@@ -1,0 +1,4 @@
+# Optional, capability-detected desktop utilities
+gamemode
+mangohud
+lm_sensors

@@ -56,6 +56,22 @@ class ConfigBackupTests(unittest.TestCase):
             (self.backup_dir / "bad.tar.gz.json").write_text("{", encoding="utf-8")
             self.assertEqual(config_backups.list_backups(), [])
 
+    def test_list_backups_rejects_manifest_archive_path_traversal(self):
+        with self._patch_paths():
+            self.backup_dir.mkdir(parents=True)
+            outside = self.root / "outside.tar.gz"
+            outside.write_bytes(b"not a backup")
+            manifest = {
+                "schemaVersion": 1,
+                "name": "invalid",
+                "createdAt": "20261226",
+                "archive": "../outside.tar.gz",
+                "fileCount": 1,
+                "totalBytes": 1,
+            }
+            (self.backup_dir / "escape.tar.gz.json").write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertEqual(config_backups.list_backups(), [])
+
     def test_restore_stages_files_without_touching_live_source(self):
         with self._patch_paths():
             result = config_backups.create_backup(self.source)

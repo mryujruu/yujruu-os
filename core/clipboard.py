@@ -75,7 +75,7 @@ def capture() -> dict[str, Any]:
     if not shutil.which("wl-paste"):
         raise ClipboardError("wl-paste is unavailable; a Wayland session is required")
     try:
-        result = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, timeout=5, check=False)
+        result = subprocess.run(["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"], capture_output=True, timeout=5, check=False)
     except subprocess.TimeoutExpired as error:
         raise ClipboardError("Clipboard read timed out") from error
     except OSError as error:

@@ -1,5 +1,8 @@
 # Yujruu OS — Feature Audit and Integration Plan
 
+> **Historical baseline:** the feature-by-feature status labels below record an earlier repository audit and are not the current completion ledger. Several items described as partial or planned were implemented in later phases. For current source, CI, and runtime status, use [PHASE_STATUS.md](PHASE_STATUS.md) and the corresponding phase acceptance documents. Do not use the historical labels below as evidence that later implementation is missing.
+
+
 **Audit basis:** repository source on `work/wallpaper-chromatic-phase-2-2026-12-25`, continued by `work/settings-notifications-phase-3-2026-12-26`. This audit includes the Wallpaper Center, wallpaper library/scheduler, Chromatic engine, custom theme presets, shared semantic-token integration, Settings, and Notifications. The Phase 2 Python suite was run in the isolated local worktree and reported **110 passed, 116 subtests passed**; QML/runtime verification remains separate. Exact test history is recorded in [Testing Checkpoint](TESTING_CHECKPOINT.md).
 
 This document compares the dotfiles.lol-inspired proposals and previously selected Yujruu OS features with the implementation that actually exists. A roadmap checkbox is not proof of runtime completeness.
