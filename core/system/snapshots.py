@@ -52,6 +52,10 @@ def _validate_config(config: str) -> None:
 
 def list_snapshots(config: str = "root") -> dict[str, Any]:
     _validate_config(config)
+    if snapshot_type == "post" and (not isinstance(pre_number, int) or pre_number < 0):
+        raise SnapshotError("Post snapshots require a valid pre-snapshot number")
+    if snapshot_type != "post" and pre_number is not None:
+        raise SnapshotError("A pre-snapshot number is only valid for post snapshots")
     if not shutil.which("snapper"):
         return {"available": False, "status": "unavailable", "reason": "Snapper is not installed"}
     code, stdout, stderr = _run(["snapper", "-c", config, "list", "--columns", "number,date,description"])
@@ -61,7 +65,7 @@ def list_snapshots(config: str = "root") -> dict[str, Any]:
     return {"available": True, "status": "ready" if len(lines) > 2 else "empty", "snapshots": lines[2:] if len(lines) > 2 else []}
 
 
-def create_snapshot(description: str, config: str = "root", snapshot_type: str = "single") -> dict[str, Any]:
+def create_snapshot(description: str, config: str = "root", snapshot_type: str = "single", pre_number: int | None = None) -> dict[str, Any]:
     if os.geteuid() != 0:
         raise SnapshotError("Snapshot creation requires an explicitly root-run helper")
     if snapshot_type not in {"single", "pre", "post"}:
@@ -73,7 +77,10 @@ def create_snapshot(description: str, config: str = "root", snapshot_type: str =
     _validate_config(config)
     if not shutil.which("snapper"):
         raise SnapshotError("Snapper is not installed")
-    command = ["snapper", "-c", config, "create", "--type", snapshot_type, "--description", description, "--print-number"]
+    command = ["snapper", "-c", config, "create", "--type", snapshot_type]
+    if pre_number is not None:
+        command.extend(["--pre-number", str(pre_number)])
+    command.extend(["--description", description, "--print-number"])
     code, stdout, stderr = _run(command, timeout=30)
     if code != 0:
         raise SnapshotError(stderr or stdout or "Snapper snapshot creation failed")
