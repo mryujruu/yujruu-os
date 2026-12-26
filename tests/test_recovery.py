@@ -99,6 +99,13 @@ class RecoveryWorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(recovery.RecoveryError, "unsafe path components"):
             recovery.inspect_conflicts(staged["stagingDirectory"], traversal)
 
+    def test_restore_review_rejects_missing_parent_directories(self):
+        _, backup = self.make_backup()
+        staged = recovery.stage_backup(backup["archive"])
+        destination = self.home / "missing-parent" / "restored"
+        with self.assertRaisesRegex(recovery.RecoveryError, "parent directory must already exist"):
+            recovery.inspect_conflicts(staged["stagingDirectory"], destination)
+
     def test_restore_allows_a_direct_subdirectory_of_home(self):
         _, backup = self.make_backup()
         staged = recovery.stage_backup(backup["archive"])
