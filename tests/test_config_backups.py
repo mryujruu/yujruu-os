@@ -98,6 +98,34 @@ class ConfigBackupTests(unittest.TestCase):
             with tarfile.open(result["archive"], "r:gz") as bundle:
                 self.assertEqual(bundle.getnames(), ["settings.ini"])
 
+    def test_apply_restore_requires_explicit_confirmation(self):
+        with self._patch_paths(), self.assertRaises(config_backups.BackupError):
+            config_backups.apply_staged_restore(self.root, self.source, confirmed=False)
+
+    def test_apply_restore_merges_files_and_creates_pre_restore_backup(self):
+        target = self.home / ".config" / "target"
+        target.mkdir(parents=True)
+        (target / "settings.ini").write_text("theme=light\n", encoding="utf-8")
+        with self._patch_paths():
+            result = config_backups.create_backup(self.source)
+            staged = config_backups.stage_restore(result["archive"])
+            applied = config_backups.apply_staged_restore(staged["stagingDirectory"], target, confirmed=True)
+        self.assertEqual((target / "settings.ini").read_text(encoding="utf-8"), "theme=dark\n")
+        self.assertEqual(applied["status"], "restored")
+        self.assertEqual(applied["restoredFiles"], 1)
+        self.assertIsNotNone(applied["preRestoreBackup"])
+        self.assertTrue(Path(applied["preRestoreBackup"]["archive"]).is_file())
+
+    def test_apply_restore_rejects_destination_outside_home(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        with self._patch_paths(), self.assertRaises(config_backups.BackupError):
+            config_backups.apply_staged_restore(self.root, outside, confirmed=True)
+
+    def test_apply_restore_rejects_unmanaged_staging_directory(self):
+        with self._patch_paths(), self.assertRaises(config_backups.BackupError):
+            config_backups.apply_staged_restore(self.root, self.source, confirmed=True)
+
 
 if __name__ == "__main__":
     unittest.main()
