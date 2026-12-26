@@ -69,7 +69,12 @@
 
 ## Automated verification
 
-CI is being run against the current Phase 4 branch head. Record final run IDs, test counts, and QML parse results here only after those runs complete. Earlier checkpoint `c936fe71839295740627cbe8b95c25fb351555b1` passed 134 Python tests plus 128 subtests, Python quality checks, Bash syntax, and QML parsing; later Phase 4 changes require their own successful CI result.
+At code commit `11130e28397546b058ad183e0dd93ecf376a0c46`:
+
+- **Python Tests** run `51917740817`: passed — **148 passed, 131 subtests passed**.
+- **Python quality checks** run `51917740807`: passed — Python compilation, Bash syntax, and the all-QML parse job succeeded.
+- QML lint emitted existing unqualified-access/import warnings in unrelated legacy files, but no syntax errors or failed parse job.
+- These are automated checks. They do not replace runtime validation under the actual Quickshell/Hyprland session.
 
 ## Deferred target-session verification
 
