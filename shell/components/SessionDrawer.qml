@@ -1,13 +1,14 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import QtQuick
 
 PanelWindow {
     id: root
 
     property var themeTokens: ({})
-    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var targetScreen: Quickshell.screens.find(output => Hyprland.focusedMonitor && output.name === Hyprland.focusedMonitor.name) || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     property string actionPath: decodeURIComponent(Qt.resolvedUrl("../../core/integrations/session_actions.py").toString().replace("file://", ""))
     property var availableActions: ({})
     property string statusText: "Checking session actions…"
