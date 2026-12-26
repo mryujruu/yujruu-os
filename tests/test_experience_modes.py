@@ -109,5 +109,33 @@ class ExperienceModeTests(unittest.TestCase):
         self.assertEqual(setter.call_count, 2)
 
 
+    def test_full_experience_switch_defaults_enabled_and_persists(self):
+        self.assertTrue(modes.get_mode()["fullExperienceEnabled"])
+        result = modes.set_full_experience(False)
+        self.assertFalse(result["fullExperienceEnabled"])
+        self.assertFalse(json.loads(self.state_file.read_text(encoding="utf-8"))["fullExperienceEnabled"])
+        self.assertEqual(self.state_file.stat().st_mode & 0o777, 0o600)
+
+    def test_full_experience_switch_requires_boolean(self):
+        with self.assertRaises(ValueError):
+            modes.set_full_experience("off")
+
+    def test_gaming_mode_preserves_full_experience_switch(self):
+        modes.set_full_experience(False)
+        with (
+            mock.patch.object(modes.desktop, "power_profile_snapshot", side_effect=self.snapshot),
+            mock.patch.object(modes.desktop, "set_power_profile", side_effect=self.set_profile),
+        ):
+            result = modes.set_mode("hybrid-gaming")
+        self.assertFalse(result["fullExperienceEnabled"])
+
+    def test_invalid_full_experience_state_is_rejected(self):
+        self.state_file.write_text(json.dumps({
+            "schemaVersion": 1, "mode": "daily", "fullExperienceEnabled": "yes",
+            "ownedSettings": {}, "warnings": [],
+        }), encoding="utf-8")
+        with self.assertRaises(modes.ExperienceModeError):
+            modes.get_mode()
+
 if __name__ == "__main__":
     unittest.main()
