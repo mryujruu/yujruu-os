@@ -29,6 +29,7 @@ class DistributionProfileTests(unittest.TestCase):
         package = read("packaging/PKGBUILD")
         self.assertIn("'power-profiles-daemon'", package)
         self.assertIn("'python-gobject'", package)
+        self.assertIn("'pipewire-pulse'", package)
         services = read("iso/profile/airootfs/etc/calamares/modules/services-systemd.conf")
         self.assertIn('name: "power-profiles-daemon.service"', services)
 
