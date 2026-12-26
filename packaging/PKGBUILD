@@ -30,6 +30,7 @@ depends=(
   'snapper'
   'pacman-contrib'
   'polkit'
+  'polkit-gnome'
   'foot'
 )
 optdepends=(
