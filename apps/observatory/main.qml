@@ -26,7 +26,7 @@ FloatingWindow {
         Row {
             width: parent.width
             Text { text: "Yujruu Observatory"; color: "#F4F4F5"; font.pixelSize: 25; font.bold: true }
-            Item { width: 1; height: 1 }
+            Item { width: parent.width - 160; height: 1 }
             Button { text: "Refresh"; onClicked: if (!reader.running) reader.running = true }
         }
         Text { text: "Uses the shared System Monitor source; this view does not start another monitoring engine."; color: "#A1A1AA"; font.pixelSize: 11 }
