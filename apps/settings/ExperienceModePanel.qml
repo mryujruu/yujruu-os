@@ -5,7 +5,6 @@ import QtQuick
 Item {
     id: root
 
-    property string clientPath: ""
     property color mainTextColor: "#F4F4F5"
     property color secondaryTextColor: "#A1A1AA"
     property color accentColor: "#AC8FAB"
@@ -27,7 +26,7 @@ Item {
             return
         root.pendingMode = mode
         root.statusText = "Requesting " + (mode === "hybrid-gaming" ? "Hybrid Gaming Mode" : "Daily Experience") + "…"
-        modeWriter.command = ["python3", root.clientPath, "set-mode", mode]
+        modeWriter.command = ["yujruu-corectl", "set-mode", mode]
         root.busy = true
         modeWriter.running = true
     }
@@ -37,14 +36,14 @@ Item {
             return
         root.pendingMode = "full-experience"
         root.statusText = "Updating Full Experience Switch…"
-        modeWriter.command = ["python3", root.clientPath, "set-full-experience", enabled ? "on" : "off"]
+        modeWriter.command = ["yujruu-corectl", "set-full-experience", enabled ? "on" : "off"]
         root.busy = true
         modeWriter.running = true
     }
 
     Process {
         id: statusReader
-        command: ["python3", root.clientPath, "status"]
+        command: ["yujruu-corectl", "status"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
