@@ -4,10 +4,14 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
+
+from core.paths import STATE_DIR
 from typing import Any
 
 
@@ -72,15 +76,15 @@ def recovery_status() -> dict[str, Any]:
 
 
 _SECRET_PATTERNS = (
-    re.compile(r"(?i)(password|passwd|psk|token|secret|authorization)(\s*[:=]\s*)([^\s,;]+)"),
-    re.compile(r"(?i)(wifi|wireless).{0,40}(password|psk)(\s*[:=]\s*)([^\s,;]+)"),
+    re.compile(r"(?i)((?:wifi|wireless).{0,40}?(?:password|psk)\s*[:=]\s*)[^\s,;]+"),
+    re.compile(r"(?i)((?:password|passwd|psk|token|secret|authorization)\s*[:=]\s*)[^\s,;]+"),
 )
 
 
 def redact_diagnostics(value: str, home: str | None = None) -> str:
     result = value
     for pattern in _SECRET_PATTERNS:
-        result = pattern.sub(lambda match: match.group(1) + match.group(2) + "[REDACTED]", result)
+        result = pattern.sub(lambda match: match.group(1) + "[REDACTED]", result)
     home_path = str(Path.home()) if home is None else home
     if home_path:
         result = result.replace(home_path, "~")
@@ -112,6 +116,30 @@ def collect_diagnostics() -> dict[str, Any]:
     return results
 
 
+def export_diagnostics() -> dict[str, str]:
+    """Write a sanitized diagnostic bundle under the private XDG state directory."""
+    directory = STATE_DIR / "diagnostics"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(directory, 0o700)
+    payload = collect_diagnostics()
+    destination = directory / "diagnostics.json"
+    fd, temporary = tempfile.mkstemp(prefix=".diagnostics-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, destination)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+    return {"status": "exported", "path": str(destination)}
+
 def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description="Yujruu system reliability probes")
@@ -120,6 +148,7 @@ def main() -> int:
     commands.add_parser("updates")
     commands.add_parser("recovery")
     commands.add_parser("diagnostics")
+    commands.add_parser("export-diagnostics")
     args = parser.parse_args()
     if args.command == "capabilities":
         result = capabilities()
@@ -127,6 +156,8 @@ def main() -> int:
         result = check_updates()
     elif args.command == "recovery":
         result = recovery_status()
+    elif args.command == "export-diagnostics":
+        result = export_diagnostics()
     else:
         result = collect_diagnostics()
     print(json.dumps(result, ensure_ascii=False, indent=2))
