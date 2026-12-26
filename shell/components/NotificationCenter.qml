@@ -174,6 +174,7 @@ PanelWindow {
                                     color: root.themeTokens["text.primary"] || "#F4F4F5"
                                     font.pixelSize: 11
                                     font.bold: true
+                                    textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                 }
                                 Row {
