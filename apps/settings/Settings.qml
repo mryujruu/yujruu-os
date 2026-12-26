@@ -1660,6 +1660,7 @@ FloatingWindow {
 
                                     MouseArea {
                                         anchors.fill: parent
+                                        enabled: !root.servicesLoading
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: root.refreshServices()
                                     }
@@ -1668,7 +1669,7 @@ FloatingWindow {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.backgroundServices.length +
-                                    " running services"
+                                    " services tracked"
                                     color: root.secondaryTextColor
                                     font.pixelSize: 13
                                 }
@@ -1862,9 +1863,9 @@ FloatingWindow {
 
                                                 Text {
                                                     anchors.centerIn: parent
-                                                    text: modelData.status === "active"
-                                                    ? "Stop"
-                                                    : "Start"
+                                                    text: modelData.status === "unknown"
+                                                    ? "Unavailable"
+                                                    : (modelData.status === "active" ? "Stop" : "Start")
                                                     color: "#17171c"
                                                     font.pixelSize: 11
                                                     font.bold: true
@@ -1872,6 +1873,7 @@ FloatingWindow {
 
                                                 MouseArea {
                                                     anchors.fill: parent
+                                                    enabled: modelData.status !== "unknown" && !serviceController.running
                                                     cursorShape: Qt.PointingHandCursor
 
                                                     onClicked: {
