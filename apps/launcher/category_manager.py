@@ -10,25 +10,40 @@ from pathlib import Path
 from typing import Any
 
 CONFIG = Path(__file__).resolve().with_name("app_categories.json")
+PLANETS = Path(__file__).resolve().with_name("planets.json")
 
 
 def read_assignments() -> dict[str, str]:
     try:
         value: Any = json.loads(CONFIG.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+    except FileNotFoundError:
         return {}
+    except (json.JSONDecodeError, OSError) as error:
+        raise ValueError(f"Could not read category assignments: {error}") from error
 
     if not isinstance(value, dict):
-        return {}
+        raise ValueError("Category assignments must be a JSON object")
 
-    return {
-        str(app_id): str(category)
-        for app_id, category in value.items()
-        if isinstance(app_id, str)
-        and app_id.strip()
-        and isinstance(category, str)
-        and category.strip()
-    }
+    assignments = {}
+    for app_id, category in value.items():
+        if not isinstance(app_id, str) or not app_id.strip():
+            raise ValueError("Category assignments contain an invalid application ID")
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError(f"Category assignment for {app_id!r} is invalid")
+        assignments[app_id] = category
+    return assignments
+
+
+def allowed_categories() -> set[str]:
+    try:
+        data = json.loads(PLANETS.read_text(encoding="utf-8"))
+        planets = data["planets"]
+        names = {item["name"] for item in planets if isinstance(item, dict)}
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+        raise ValueError(f"Could not load launcher categories: {error}") from error
+    if not names or any(not isinstance(name, str) or not name.strip() for name in names):
+        raise ValueError("Launcher category definitions are invalid")
+    return names
 
 
 def write_assignments(assignments: dict[str, str]) -> None:
@@ -41,6 +56,7 @@ def write_assignments(assignments: dict[str, str]) -> None:
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), 0o600)
             json.dump(assignments, stream, ensure_ascii=False, indent=2, sort_keys=True)
             stream.write("\n")
             stream.flush()
@@ -61,9 +77,15 @@ def main() -> int:
         print("App ID and category must not be empty.", file=sys.stderr)
         return 2
 
-    assignments = read_assignments()
-    assignments[app_id] = category
-    write_assignments(assignments)
+    try:
+        if category not in allowed_categories():
+            raise ValueError(f"Unknown launcher category: {category}")
+        assignments = read_assignments()
+        assignments[app_id] = category
+        write_assignments(assignments)
+    except (ValueError, OSError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
     return 0
 
 

@@ -11,7 +11,8 @@ CONTENT = r"""# Yujruu OS — System Architecture
 **Desktop:** Hyprland + Wayland
 **Shell:** Quickshell
 **UI:** Qt 6 / QML
-**Core Languages:** Python and Rust
+**Current Core Language:** Python
+**Future Language Evaluation:** Rust only when a measured technical need justifies it
 **Service Manager:** systemd
 **Status:** Early Development
 
@@ -31,7 +32,8 @@ The architecture separates the desktop interface, applications, shared Core logi
 - Native Linux integration.
 - Safe and reversible system changes.
 - Clear separation between UI and system logic.
-- Support for Gaming, Development, and Daily Use.
+- One integrated desktop experience with reversible feature modes.
+- Optional Hybrid Gaming Mode and modular development tooling.
 
 # 2. Architectural Layers
 
@@ -76,7 +78,7 @@ Shared logic used by desktop components and applications.
 - System monitoring.
 - Wallpaper management.
 - Service management.
-- Environment profiles.
+- Reversible feature modes.
 - Diagnostics and recovery.
 
 ## Layer 4 — Background Services
@@ -507,7 +509,7 @@ Future modules may include:
 - Diagnostics.
 - Hardware detection.
 - Notifications.
-- Environment profiles.
+- Reversible feature modes.
 - Recovery.
 - Updates.
 - Inter-process communication.
@@ -664,39 +666,35 @@ Notification Center and Dynamic Island are presentation components that should c
 
 Notification History must not be implemented independently inside each desktop component.
 
-# 14. Environment Profiles
+# 14. Full Experience Switch
 
-Yujruu OS provides three primary environment profiles.
+Yujruu OS provides one coherent desktop experience. Feature modes modify owned settings without creating separate desktop environments or user profiles.
 
-## Daily
+## Daily Use
 
-Designed for general computer usage.
+The normal desktop state and default behavior.
 
-## Development
+## Hybrid Gaming Mode
 
-Designed for programming and development workflows.
+A reversible optimization layer over the current session. It may integrate supported power profiles, GameMode, optional overlays, and per-game settings when available.
 
-## Gaming
+## Development Tooling
 
-Designed for gaming performance and related tools.
+Optional developer tools, language toolchains, and workspace presets. These do not create a separate operating-system profile.
 
-The Environment Engine manages:
+## Lightweight Optimizations
 
-- Profile selection.
-- Profile configuration.
-- Optional services.
-- Application preferences.
-- Reversible changes.
+Individual user-controlled changes to visual effects and optional features. They are not a separate environment profile.
 
-Profile transitions should be transactional where practical.
+The Full Experience Switch manages:
 
-The Engine should track the previous configuration and attempt to restore it if a transition fails.
-
-Failed transitions must report errors clearly.
-
-Profile changes must never silently remove installed applications or user data.
-
-Lightweight Mode is a separate optimization mode, not a fourth profile.
+- Explicit mode selection and current-state reporting.
+- Capability detection before applying a setting.
+- Recording previous values for every setting it changes.
+- Restoring only settings owned by the mode.
+- Rolling back partial transitions when an operation fails.
+- Clear transition and recovery errors.
+- Preserving installed applications, user data, protected services, and unrelated user changes.
 
 # 15. Background Services Architecture
 
@@ -823,7 +821,7 @@ Includes:
 - Yujruu applications.
 - Required system packages.
 - Installation configuration.
-- Default system profiles.
+- Default desktop experience and feature-mode configuration.
 
 ## Modular Components
 
@@ -881,7 +879,7 @@ Test:
 
 - Wallpaper preview cancellation restores the previous wallpaper and appearance state.
 - Wallpaper confirmation persists the selected wallpaper.
-- Failed Environment Profile transitions restore the previous configuration where possible.
+- Failed mode transitions restore the settings owned by that transition where possible.
 - Recovery procedures actually restore the intended system state.
 - Backup creation and restore verification are tested separately.
 

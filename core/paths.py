@@ -92,7 +92,8 @@ def ensure_user_directories():
     for directory in directories:
         directory.mkdir(
             parents=True,
-            exist_ok=True
+            exist_ok=True,
+            mode=0o700,
         )
 
 

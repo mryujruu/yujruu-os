@@ -3,13 +3,14 @@
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 
 DATABASE_PATH = Path(__file__).resolve().parent / "services-database.json"
-SYSTEMCTL = "/usr/bin/systemctl"
+SYSTEMCTL = shutil.which("systemctl") or "/usr/bin/systemctl"
 SERVICE_PATTERN = re.compile(r"^[A-Za-z0-9_.@:-]+\.service$")
 
 

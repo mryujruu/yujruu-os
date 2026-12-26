@@ -34,6 +34,17 @@ PanelWindow {
 
     property var runningWindows: []
 
+    property string homeDirectory: String(Quickshell.env("HOME") || "")
+    property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
+    property string requestedCacheHome: String(Quickshell.env("XDG_CACHE_HOME") || "")
+    property string configHome: root.requestedConfigHome.startsWith("/") ? root.requestedConfigHome : (root.homeDirectory + "/.config")
+    property string cacheHome: root.requestedCacheHome.startsWith("/") ? root.requestedCacheHome : (root.homeDirectory + "/.cache")
+    property string previewDirectory: root.cacheHome + "/yujruu-os/dock-previews"
+
+    function projectFile(relativePath) {
+        return decodeURIComponent(Qt.resolvedUrl(relativePath).toString().replace("file://", ""))
+    }
+
     property bool powerMenuOpen: false
     property string selectedAction: ""
 
@@ -96,7 +107,7 @@ PanelWindow {
     }
 
     function previewImage(address) {
-        return "file:///tmp/yujruu-dock-previews/"
+        return "file://" + encodeURI(previewDirectory) + "/"
         + safeAddress(address)
         + ".png?rev=" + previewImageRevision
     }
@@ -313,7 +324,7 @@ PanelWindow {
     FileView {
         id: appearanceFile
 
-        path: "/home/yujruu/.config/yujruu-os/appearance.json"
+        path: root.configHome + "/yujruu-os/appearance.json"
         watchChanges: true
 
         onLoaded: {
@@ -361,7 +372,7 @@ PanelWindow {
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/dock/window_scanner.py"
+            root.projectFile("../core/dock/window_scanner.py")
         ]
 
         running: false
@@ -406,7 +417,7 @@ PanelWindow {
 
         command: [
             "python",
-            "/home/yujruu/Projects/yujruu-os/core/dock/window_capture.py",
+            root.projectFile("../core/dock/window_capture.py"),
             root.previewAppClass
         ]
 
@@ -690,7 +701,7 @@ PanelWindow {
                         id: settingsMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: Quickshell.execDetached(["qs", "-p", "/home/yujruu/Projects/yujruu-os/apps/settings/main.qml", "-d"])
+                        onClicked: Quickshell.execDetached(["qs", "-p", root.projectFile("../apps/settings/main.qml"), "-d"])
                     }
                 }
 

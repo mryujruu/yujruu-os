@@ -14,7 +14,8 @@ def read_cpu():
             line = PROC_STAT.read_text().splitlines()[0]
             values = list(map(int, line.split()[1:]))
             idle = values[3] + values[4]
-            total = sum(values)
+            # guest and guest_nice are already included in user and nice.
+            total = sum(values[:8])
             return idle, total
 
         idle1, total1 = sample()

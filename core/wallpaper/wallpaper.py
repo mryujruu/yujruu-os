@@ -5,8 +5,10 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
+import tempfile
 
 from pathlib import Path
 from datetime import datetime, timezone
@@ -115,23 +117,38 @@ def save_json(path, data):
     path.parent.mkdir(
         parents=True,
         exist_ok=True,
+        mode=0o700,
     )
 
-    temp = path.with_suffix(
-        path.suffix + ".tmp"
+    file_descriptor, temporary_path = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=path.parent,
+        text=True,
     )
 
     try:
-        temp.write_text(
-            json.dumps(data, indent=4),
-            encoding="utf-8",
-        )
+        with os.fdopen(file_descriptor, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump(data, stream, indent=4, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
 
-        temp.replace(path)
+        os.replace(temporary_path, path)
+
+        directory_fd = os.open(
+            path.parent,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
+        )
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
 
     finally:
-        if temp.exists():
-            temp.unlink()
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 
 # --------------------------------------------------
@@ -182,7 +199,26 @@ def load_preview():
     if not isinstance(preview, dict):
         return None
 
-    if not preview.get("active"):
+    if preview.get("active") is not True:
+        return None
+
+    required = (
+        "previewWallpaper",
+        "previousState",
+        "previousAppearance",
+    )
+    if any(key not in preview for key in required):
+        return None
+
+    if (
+        not isinstance(preview["previewWallpaper"], str)
+        or not isinstance(preview["previousState"], dict)
+        or not isinstance(preview["previousAppearance"], dict)
+    ):
+        return None
+
+    previous_wallpaper = preview["previousState"].get("currentWallpaper")
+    if previous_wallpaper is not None and not isinstance(previous_wallpaper, str):
         return None
 
     return preview

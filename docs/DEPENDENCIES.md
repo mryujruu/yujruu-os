@@ -1,0 +1,47 @@
+# Dependency Inventory
+
+This document separates dependencies verified from source imports from platform
+integrations that still need packaging and runtime verification.
+
+## Python runtime
+
+| Dependency | Used by | Why | Status |
+|---|---|---|---|
+| Pillow (PIL) >= 9.1 | `core/wallpaper/chromatic.py`, `core/wallpaper/wallpaper.py` | Image decoding, palette extraction, EXIF orientation, thumbnail generation, and `Image.Resampling`. | Declared in `requirements.txt`; CI installs it. |
+| Python standard library | `core/`, `apps/`, `scripts/` | Filesystem, JSON, subprocesses, hashing, dates, and application logic. | No pip installation required. |
+
+## Desktop and operating-system integrations
+
+The current codebase targets a Linux/Wayland desktop. These integrations are
+not Python packages and must be handled by the distribution's package layer:
+
+- Quickshell and Qt Quick modules used by QML applications.
+- Hyprland compositor and its IPC/runtime interfaces.
+- systemd/systemctl for service inspection and the guarded optional-service
+  controller.
+- `awww` for wallpaper application.
+
+The exact package names, minimum versions, optional/required classification,
+and package-provider mapping must be verified against the target Arch
+repositories before an installer or ISO is declared ready.
+
+## Optional integrations
+
+Gaming and screenshot integrations must be capability-detected and remain
+optional until their application adapters and failure behavior are implemented
+and tested. Do not make the base desktop depend on optional gaming overlays,
+capture editors, or third-party wallpaper providers.
+
+## Packaging rules
+
+1. Keep Python dependencies in `requirements.txt` and system dependencies in
+   the future Arch package manifest.
+2. Do not install Python packages into the system interpreter with ad-hoc
+   `pip install` commands on an installed distribution.
+3. Prefer distribution packages for the OS image; use a virtual environment
+   only for isolated developer tooling where appropriate.
+4. Record package versions and upstream licenses before release.
+5. Re-run the dependency audit whenever a new import or external executable
+   is introduced.
+6. A dependency is not considered supported until its availability and
+   behavior are verified on a clean target installation.
