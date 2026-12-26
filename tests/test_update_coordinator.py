@@ -23,6 +23,18 @@ class UpdateCoordinatorTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertIn("Btrfs", result["reason"])
 
+
+    def test_preflight_reports_authorization_and_terminal_capabilities(self):
+        with (
+            mock.patch.object(update_coordinator.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}"),
+            mock.patch.object(update_coordinator, "filesystem_info", return_value={"available": True, "supportsBtrfsSnapshots": True}),
+            mock.patch.object(update_coordinator.os.path, "exists", return_value=True),
+        ):
+            result = update_coordinator.preflight()
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["authorizationAvailable"])
+        self.assertTrue(result["terminalAvailable"])
+
     def test_run_update_requires_root_and_confirmation(self):
         with mock.patch.object(update_coordinator.os, "geteuid", return_value=1000), self.assertRaises(update_coordinator.UpdateError):
             update_coordinator.run_update(confirmed=True)
@@ -39,7 +51,7 @@ class UpdateCoordinatorTests(unittest.TestCase):
                     {"number": 11}, {"number": 12},
                 ]) as snapshot,
                 mock.patch.object(update_coordinator.subprocess, "run", return_value=subprocess.CompletedProcess(["pacman"], 0)),
-                mock.patch.object(update_coordinator, "STATE_DIR", state),
+                mock.patch.object(update_coordinator, "UPDATE_STATE_DIR", state),
             ):
                 result = update_coordinator.run_update(confirmed=True)
             self.assertEqual(snapshot.call_count, 2)
@@ -48,7 +60,9 @@ class UpdateCoordinatorTests(unittest.TestCase):
             self.assertEqual(result["transaction"]["postSnapshot"], 12)
             journal = Path(result["journal"])
             self.assertTrue(journal.is_file())
-            self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(journal.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(journal.parent.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(state.stat().st_mode & 0o777, 0o755)
 
     def test_update_timeout_is_recorded_and_post_snapshot_attempted(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -57,7 +71,7 @@ class UpdateCoordinatorTests(unittest.TestCase):
                 mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {}}),
                 mock.patch.object(update_coordinator, "create_snapshot", side_effect=[{"number": 1}, {"number": 2}]) as snapshot,
                 mock.patch.object(update_coordinator.subprocess, "run", side_effect=subprocess.TimeoutExpired(["pacman"], 3600)),
-                mock.patch.object(update_coordinator, "STATE_DIR", Path(temporary)),
+                mock.patch.object(update_coordinator, "UPDATE_STATE_DIR", Path(temporary)),
             ):
                 result = update_coordinator.run_update(confirmed=True)
             self.assertEqual(result["transaction"]["status"], "interrupted-timeout")
@@ -80,7 +94,7 @@ class UpdateCoordinatorTests(unittest.TestCase):
                 mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {}}),
                 mock.patch.object(update_coordinator, "create_snapshot", side_effect=[{"number": 1}, {"number": 2}]),
                 mock.patch.object(update_coordinator.subprocess, "run", side_effect=KeyboardInterrupt),
-                mock.patch.object(update_coordinator, "STATE_DIR", Path(temporary)),
+                mock.patch.object(update_coordinator, "UPDATE_STATE_DIR", Path(temporary)),
             ):
                 result = update_coordinator.run_update(confirmed=True)
         self.assertEqual(result["transaction"]["status"], "interrupted-by-user")
