@@ -30,6 +30,7 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("'power-profiles-daemon'", package)
         self.assertIn("'python-gobject'", package)
         self.assertIn("'pipewire-pulse'", package)
+        self.assertIn("'dracut'", package)
         services = read("iso/profile/airootfs/etc/calamares/modules/services-systemd.conf")
         self.assertIn('name: "power-profiles-daemon.service"', services)
 
