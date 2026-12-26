@@ -10,6 +10,7 @@ PanelWindow {
     property var themeTokens: ({})
 
     property var notificationService
+    property bool showPreferences: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
     implicitWidth: 430
@@ -54,7 +55,13 @@ PanelWindow {
                     Text { text: "NOTIFICATIONS"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.8 }
                     Text { text: "Your activity"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 22; font.bold: true }
                 }
-                Item { width: Math.max(0, parent.width - 220); height: 1 }
+                Item { width: Math.max(0, parent.width - 330); height: 1 }
+                Rectangle {
+                    width: 90; height: 34; radius: 9
+                    color: root.showPreferences ? "#4B3549" : "#211D26"
+                    Text { anchors.centerIn: parent; text: root.showPreferences ? "HISTORY" : "APP SETTINGS"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
+                    MouseArea { anchors.fill: parent; onClicked: root.showPreferences = !root.showPreferences }
+                }
                 Rectangle {
                     width: 34; height: 34; radius: 10; color: "#211D26"
                     Text { anchors.centerIn: parent; text: "×"; color: "#DDD5E0"; font.pixelSize: 18 }
@@ -104,14 +111,101 @@ PanelWindow {
                 width: parent.width
                 height: parent.height - 175
                 contentWidth: width
-                contentHeight: historyColumn.implicitHeight
+                contentHeight: root.showPreferences ? preferencesColumn.implicitHeight : historyColumn.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: preferencesColumn
+                    width: parent.width
+                    spacing: 9
+                    visible: root.showPreferences
+
+                    Text { text: "APPLICATION PREFERENCES"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.4 }
+                    Text {
+                        width: parent.width
+                        text: "Choose which applications may notify you, show desktop popups, and keep entries in local history. Existing history is not deleted when history storage is disabled."
+                        color: root.themeTokens["text.secondary"] || "#A1A1AA"
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Repeater {
+                        model: root.notificationService ? root.notificationService.knownApps : []
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: preferencesColumn.width
+                            height: 112
+                            radius: 12
+                            color: "#211D26"
+                            border.color: "#38313D"
+
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 7
+                                Text {
+                                    width: parent.width
+                                    text: modelData.name
+                                    color: root.themeTokens["text.primary"] || "#F4F4F5"
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                }
+                                Row {
+                                    width: parent.width
+                                    spacing: 6
+                                    Repeater {
+                                        model: [
+                                            {key: "enabled", label: "ALLOW"},
+                                            {key: "showPopups", label: "POPUPS"},
+                                            {key: "saveHistory", label: "HISTORY"}
+                                        ]
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            width: (parent.width - 12) / 3
+                                            height: 30
+                                            radius: 7
+                                            property bool active: root.notificationService
+                                                ? root.notificationService.appPreference(modelData.key === "enabled" ? parent.parent.parent.modelData.key : parent.parent.parent.modelData.key)[modelData.key]
+                                                : false
+                                            color: active ? "#4B3549" : "#29232D"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: parent.parent.modelData.label + (parent.parent.active ? " ON" : " OFF")
+                                                color: "#E8E4EA"
+                                                font.pixelSize: 7
+                                                font.bold: true
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: !!root.notificationService
+                                                onClicked: {
+                                                    const current = root.notificationService.appPreference(parent.parent.parent.modelData.key)
+                                                    root.notificationService.setAppPreference(parent.parent.parent.modelData.key, modelData.key, !current[modelData.key])
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Column {
+                        width: parent.width
+                        visible: !root.notificationService || root.notificationService.knownApps.length === 0
+                        spacing: 7
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "No application history yet"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 13; font.bold: true }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Preferences appear after an application sends its first notification."; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                    }
+                }
 
                 Column {
                     id: historyColumn
                     width: parent.width
                     spacing: 9
+                    visible: !root.showPreferences
 
                     Repeater {
                         model: root.notificationService ? root.notificationService.history : []
@@ -205,6 +299,7 @@ PanelWindow {
             Row {
                 width: parent.width
                 height: 34
+                visible: !root.showPreferences
                 Text {
                     text: root.notificationService ? root.notificationService.history.length + " / 100 stored" : ""
                     color: root.themeTokens["text.muted"] || "#77727D"
