@@ -742,11 +742,18 @@ See [Phase 5 Acceptance](PHASE_5_ACCEPTANCE.md) for the exact implementation and
 
 ## Phase 6 — Core Architecture and Experience Modes
 
-- Define IPC requirements and select one consistent approach.
-- Build documented Python Core Services and shared event contracts.
-- Implement the Core Daemon only where coordination is required.
-- Implement Full Experience Switch and reversible Hybrid Gaming Mode.
-- Evaluate Rust only when profiling demonstrates a concrete need.
+- [x] Select and document one IPC transport: user-session D-Bus; no competing long-lived IPC transport.
+- [x] Define versioned bus/interface/event contracts with bounded, allowlisted payloads.
+- [x] Add a shared in-process event dispatcher using the public event contracts.
+- [x] Implement a minimal user-session Core Daemon for capabilities and experience-mode requests.
+- [x] Add a systemd user service unit and Python package entry points.
+- [x] Implement versioned, private, atomic mode state with Daily as the default.
+- [x] Implement reversible Hybrid Gaming Mode power-profile ownership and external-change protection.
+- [~] D-Bus client integration in Quickshell/Settings and target-session lifecycle testing remain.
+- [~] GameMode/compositor optimizations remain capability-gated; no unsupported tuning is applied.
+- [x] Keep Rust deferred until profiling proves a concrete need.
+
+See [Phase 6 Acceptance](PHASE_6_ACCEPTANCE.md) and [IPC ADR 0001](decisions/0001-core-ipc.md).
 
 ## Phase 7 — Applications, Performance, and Security
 
