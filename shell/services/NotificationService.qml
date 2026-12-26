@@ -32,6 +32,7 @@ QtObject {
     property string serverStatus: "Checking notification service ownership…"
     property string serverOwner: ""
     property bool serverOwnedByShell: false
+    property string historyStatus: "Loading local notification history…"
     signal notificationReceived(var entry)
 
     function refreshServerStatus() {
@@ -241,6 +242,7 @@ QtObject {
         }
         onAdapterUpdated: writeAdapter()
         onLoaded: {
+            root.historyStatus = "Local notification history loaded"
             if (!Array.isArray(historyStore.history))
                 historyStore.history = []
             if (historyStore.history.length > 100)
@@ -248,6 +250,15 @@ QtObject {
             if (!historyStore.appPreferences || typeof historyStore.appPreferences !== "object"
                     || Array.isArray(historyStore.appPreferences))
                 historyStore.appPreferences = ({})
+        }
+        onSaved: root.historyStatus = "Local notification history saved"
+        onSaveFailed: error => {
+            root.historyStatus = "Could not save notification history: " + String(error)
+            console.warn(root.historyStatus)
+        }
+        onLoadFailed: error => {
+            root.historyStatus = "Could not load notification history: " + String(error)
+            console.warn(root.historyStatus)
         }
     }
 }
