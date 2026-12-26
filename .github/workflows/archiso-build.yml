@@ -1,0 +1,80 @@
+name: Distribution and ISO Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate distribution profile and staged package layout
+        run: |
+          python -m unittest discover -s tests -p 'test_distribution_profile.py' -v
+          python -m unittest discover -s tests -p 'test_install_layout.py' -v
+      - name: Check all distribution shell and package scripts
+        run: |
+          bash -n iso/profile/profiledef.sh
+          bash -n scripts/build-iso.sh
+          bash -n scripts/install-layout.sh
+          bash -n packaging/PKGBUILD
+          bash -n packaging/aur/calamares/PKGBUILD
+
+  build-iso:
+    needs: profile-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Prepare ISO output and retained build directories
+        run: |
+          mkdir -p "${RUNNER_TEMP}/iso-out" "${RUNNER_TEMP}/iso-work"
+      - name: Build Yujruu and Calamares packages, then build ISO
+        run: |
+          docker run --rm --privileged \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -v "${RUNNER_TEMP}/iso-out:/out" \
+            -v "${RUNNER_TEMP}/iso-work:/tmp" \
+            archlinux:latest bash -euc '
+              pacman -Syu --noconfirm --needed \
+                archiso base-devel grub efibootmgr dosfstools pacman-contrib \
+                cmake extra-cmake-modules libglvnd ninja qt6-tools qt6-translations \
+                python python-build python-installer python-setuptools python-wheel \
+                python-pillow python-dbus-next quickshell hyprland \
+                qt6-base qt6-declarative qt6-wayland qt6-svg \
+                pipewire wireplumber networkmanager sddm \
+                btrfs-progs snapper brightnessctl grim slurp wl-clipboard pciutils \
+                kcoreaddons kpmcore libpwquality yaml-cpp
+              useradd --create-home builder
+              chown -R builder:builder /src
+              runuser -u builder -- bash -lc "cd /src/packaging && makepkg --noconfirm --cleanbuild"
+              runuser -u builder -- bash -lc "cd /src/packaging/aur/calamares && makepkg --noconfirm --cleanbuild"
+              install -Dm644 /src/packaging/aur/calamares/calamares-*.pkg.tar.zst /src/packaging/calamares.pkg.tar.zst
+              bash /src/scripts/build-iso.sh /out
+            '
+      - name: Upload development ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yujruu-os-development-iso
+          path: ${{ runner.temp }}/iso-out/*.iso
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload retained Archiso work directories
+        uses: actions/upload-artifact@v4
+        with:
+          name: yujruu-os-archiso-work
+          path: ${{ runner.temp }}/iso-work/*
+          if-no-files-found: warn
+          retention-days: 3
