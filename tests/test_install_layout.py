@@ -42,7 +42,10 @@ class InstallLayoutTests(unittest.TestCase):
             session = destination / "usr" / "share" / "wayland-sessions" / "yujruu.desktop"
             sddm = destination / "etc" / "sddm.conf.d" / "10-yujruu.conf"
             self.assertTrue(session.is_file())
-            self.assertIn("Exec=Hyprland", session.read_text(encoding="utf-8"))
+            self.assertIn("Exec=start-hyprland", session.read_text(encoding="utf-8"))
+            hyprland_config = destination / "etc" / "skel" / ".config" / "hypr" / "hyprland.lua"
+            self.assertTrue(hyprland_config.is_file())
+            self.assertIn('hl.on("hyprland.start"', hyprland_config.read_text(encoding="utf-8"))
             self.assertTrue(sddm.is_file())
             self.assertIn("DisplayServer=x11", sddm.read_text(encoding="utf-8"))
 
