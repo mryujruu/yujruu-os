@@ -19,9 +19,10 @@ class ClipboardTests(unittest.TestCase):
     def test_capture_is_explicit_and_stores_private_history(self):
         with (
             mock.patch.object(clipboard.shutil, "which", return_value="/usr/bin/wl-paste"),
-            mock.patch.object(clipboard.subprocess, "run", return_value=subprocess.CompletedProcess(["wl-paste"], 0, stdout=b"hello", stderr=b"")),
+            mock.patch.object(clipboard.subprocess, "run", return_value=subprocess.CompletedProcess(["wl-paste"], 0, stdout=b"hello", stderr=b"")) as reader,
         ):
             result = clipboard.capture()
+        self.assertEqual(reader.call_args.args[0], ["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"])
         self.assertTrue(result["saved"])
         self.assertEqual(clipboard.list_entries()[0]["preview"], "hello")
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)

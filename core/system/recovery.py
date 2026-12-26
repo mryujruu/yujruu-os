@@ -77,6 +77,8 @@ def _safe_destination(raw: str | Path) -> Path:
         relative = destination.relative_to(engine.HOME)
     except ValueError as error:
         raise RecoveryError("Restore destination must be inside the current user's home") from error
+    if any(part in {"", ".", ".."} for part in relative.parts):
+        raise RecoveryError("Restore destination contains unsafe path components")
     if not relative.parts:
         raise RecoveryError("Restoring over the entire home directory is not allowed")
 
@@ -85,7 +87,9 @@ def _safe_destination(raw: str | Path) -> Path:
         current = current / part
         if current.is_symlink():
             raise RecoveryError("Restore destination contains a symlink")
-        if current.exists() and not current.is_dir():
+        if not current.exists():
+            raise RecoveryError("Restore destination parent directory must already exist")
+        if not current.is_dir():
             raise RecoveryError("Restore destination parent is not a directory")
     if destination.is_symlink() or (destination.exists() and not destination.is_dir()):
         raise RecoveryError("Restore destination must be a regular directory")

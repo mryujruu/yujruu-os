@@ -47,6 +47,11 @@ class ReliabilityTests(unittest.TestCase):
         self.assertIn("[REDACTED]", result)
         self.assertIn("~/private", result)
 
+    def test_diagnostic_redaction_removes_mac_addresses(self):
+        result = reliability.redact_diagnostics("Controller AA:BB:CC:DD:EE:FF powered: yes", "/nonexistent")
+        self.assertNotIn("AA:BB:CC:DD:EE:FF", result)
+        self.assertIn("[REDACTED]", result)
+
     def test_collected_diagnostics_redact_home_paths_and_secrets(self):
         with (
             mock.patch.object(reliability.shutil, "which", return_value="/usr/bin/probe"),
