@@ -96,7 +96,7 @@ def run_update(confirmed: bool = False, timeout: int = 3600) -> dict[str, Any]:
         transaction["error"] = str(error)[:500]
         transaction["finishedAt"] = int(time.time())
     try:
-        after = create_snapshot("Yujruu OS post-update", "root", "post")
+        after = create_snapshot("Yujruu OS post-update", "root", "post", pre_number=before["number"])
         transaction["postSnapshot"] = after["number"]
     except SnapshotError as error:
         transaction["postSnapshotError"] = str(error)[:500]
