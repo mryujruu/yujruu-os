@@ -77,6 +77,7 @@ def capabilities() -> dict[str, Any]:
     power = desktop.power_profile_snapshot()
     return {
         "modes": ["daily", "hybrid-gaming"],
+        "fullExperienceSwitch": True,
         "powerProfile": power,
         "reversible": True,
         "protectedServicesAreUntouched": True,
