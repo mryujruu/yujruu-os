@@ -12,7 +12,8 @@ class DesktopIntegrationTests(unittest.TestCase):
                 "pipeWire": False,
                 "bluez": False,
                 "hyprland": False,
-                "powerProfiles": False,\n                "brightness": False,
+                "powerProfiles": False,
+                "brightness": False,
             })
 
     def test_network_snapshot_parses_devices_and_wifi_state(self):
