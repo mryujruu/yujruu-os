@@ -1963,6 +1963,36 @@ FloatingWindow {
                                 border.color: root.themeTokens["border.default"] || "#303038"
                                 Row {
                                     anchors.fill: parent
+                                    anchors.margins: 14
+                                    spacing: 8
+                                    Text {
+                                        width: parent.width - 100
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.notificationService
+                                            ? root.notificationService.serverStatus
+                                                + (root.notificationService.serverOwner ? " · " + root.notificationService.serverOwner : "")
+                                            : "Notification service is not connected."
+                                        color: root.secondaryTextColor
+                                        font.pixelSize: 9
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    Rectangle {
+                                        width: 92; height: 32; radius: 8
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: root.themeTokens["accent.subtle"] || "#29232D"
+                                        Text { anchors.centerIn: parent; text: "CHECK STATUS"; color: root.mainTextColor; font.pixelSize: 7; font.bold: true }
+                                        MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.refreshServerStatus() }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: parent.width
+                                height: 76
+                                radius: 12
+                                color: root.cardSurfaceColor
+                                border.color: root.themeTokens["border.default"] || "#303038"
+                                Row {
+                                    anchors.fill: parent
                                     anchors.margins: 16
                                     spacing: 10
                                     Column {
