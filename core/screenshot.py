@@ -32,7 +32,7 @@ def capture(mode: str = "fullscreen", copy_to_clipboard: bool = False, output_di
     if destination.is_symlink() or not destination.is_dir():
         raise ScreenshotError("Screenshot destination must be a regular directory")
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
-    output = destination / f"yujruu-{stamp}-{time.time_ns() % 1_000_000:06d}.png"
+    output = destination / f"yujruu-{stamp}-{time.time_ns()}.png"
     command = ["grim"]
     if mode == "region":
         try:
