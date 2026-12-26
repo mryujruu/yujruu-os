@@ -16,6 +16,8 @@ depends=(
   'qt6-declarative'
   'qt6-wayland'
   'qt6-svg'
+  'qt6-5compat'
+  'gtk3'
   'pipewire'
   'wireplumber'
   'networkmanager'
