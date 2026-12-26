@@ -45,13 +45,30 @@ def inspect_notification_owner(shell_pid: int) -> dict[str, Any]:
         }
 
     if result.returncode != 0:
+        message = (result.stderr or result.stdout or "").strip()
+        normalized = message.lower()
+        no_owner = any(
+            marker in normalized
+            for marker in (
+                "not provided by any .service files",
+                "does not exist",
+                "has no owner",
+                "not currently owned",
+            )
+        )
+        if no_owner:
+            return {
+                "available": True,
+                "status": "unowned",
+                "registered": False,
+                "ownerPid": None,
+                "ownerComm": None,
+                "reason": "No process currently owns org.freedesktop.Notifications",
+            }
         return {
-            "available": True,
-            "status": "unowned",
-            "registered": False,
-            "ownerPid": None,
-            "ownerComm": None,
-            "reason": "No process currently owns org.freedesktop.Notifications",
+            "available": False,
+            "status": "unavailable",
+            "reason": message or "busctl could not query the notification D-Bus name",
         }
 
     output = result.stdout
