@@ -762,11 +762,14 @@ See [Phase 6 Acceptance](PHASE_6_ACCEPTANCE.md) and [IPC ADR 0001](decisions/000
 
 ## Phase 7 — Applications, Performance, and Security
 
-- Complete Hardware Center and shared System Monitor consumers.
-- Complete Observatory, Command Center, Clipboard Manager, and Screenshot Tool.
-- Establish performance baselines and optimize measured bottlenecks.
-- Complete permission, privacy, and security reviews.
-- Add optional developer toolsets and workspace presets.
+- [x] Add read-only Hardware Center inventory with capability-aware CPU, graphics, storage, and firmware probes.
+- [x] Add Observatory using the shared System Monitor source, diagnostics, baseline comparison, and read-only XDG permission audit.
+- [x] Add searchable Command Center with a fixed allowlist of supported actions; arbitrary shell input is never executed.
+- [x] Add explicit, local-only Clipboard Manager with no background polling.
+- [x] Add Wayland Screenshot Tool for fullscreen/region capture and optional clipboard copy.
+- [x] Add user-triggered performance baseline capture and comparison using shared metrics.
+- [x] Add optional developer toolset detection and non-overwriting workspace presets.
+- [~] Deeper security review, performance benchmarking, installed application integration, and target-session/hardware verification remain.
 
 ## Phase 8 — Distribution and ISO
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yujruu Screenshot Tool
+Comment=Capture the screen or a selected region
+Exec=qs -p /usr/share/yujruu-os/apps/screenshot/main.qml
+TryExec=qs
+Icon=applets-screenshooter
+Terminal=false
+Categories=Graphics;Utility;
