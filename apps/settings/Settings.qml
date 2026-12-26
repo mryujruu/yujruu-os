@@ -2122,7 +2122,7 @@ FloatingWindow {
                                             Text {
                                                 text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network && root.integrationSnapshot.integrations.network.available
                                                     ? (root.integrationSnapshot.integrations.network.wifiEnabled ? "Wi-Fi is enabled" : "Wi-Fi is disabled")
-                                                    : (root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network ? root.integrationSnapshot.integrations.network.reason || "NetworkManager is unavailable" : "Checking NetworkManager…")
+                                                    : (root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.network ? (root.integrationSnapshot.integrations.network.reason || root.integrationSnapshot.integrations.network.error || "NetworkManager is unavailable") : "Checking NetworkManager…")
                                                 color: root.mainTextColor
                                                 font.pixelSize: 14
                                                 font.bold: true
@@ -2176,9 +2176,15 @@ FloatingWindow {
                                             width: parent.width - 145
                                             spacing: 4
                                             Text {
-                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output
-                                                    ? "Output · " + Math.round(root.integrationSnapshot.integrations.audio.output.volume * 100) + "%" + (root.integrationSnapshot.integrations.audio.output.muted ? " · Muted" : "")
-                                                    : "Output · Waiting for PipeWire"
+                                                text: {
+                                                    const audio = root.integrationSnapshot.integrations ? root.integrationSnapshot.integrations.audio : null
+                                                    const output = audio ? audio.output : null
+                                                    if (output && output.available === false)
+                                                        return "Output · " + (output.reason || "Default audio output unavailable")
+                                                    if (output)
+                                                        return "Output · " + Math.round(output.volume * 100) + "%" + (output.muted ? " · Muted" : "")
+                                                    return audio && audio.error ? "Output · " + audio.error : "Output · Waiting for PipeWire"
+                                                }
                                                 color: root.mainTextColor
                                                 font.pixelSize: 12
                                                 font.bold: true
@@ -2187,7 +2193,7 @@ FloatingWindow {
                                                 width: parent.width
                                                 from: 0
                                                 to: 1.5
-                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output ? root.integrationSnapshot.integrations.audio.output.volume : 0
+                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output && root.integrationSnapshot.integrations.audio.output.available !== false ? root.integrationSnapshot.integrations.audio.output.volume : 0
                                                 enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.output && root.integrationSnapshot.integrations.audio.output.available !== false
                                                 onPressedChanged: if (!pressed && enabled) root.runIntegration(["audio-volume", "output", String(value)])
                                             }
@@ -2217,9 +2223,15 @@ FloatingWindow {
                                             width: parent.width - 145
                                             spacing: 4
                                             Text {
-                                                text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input
-                                                    ? "Microphone · " + Math.round(root.integrationSnapshot.integrations.audio.input.volume * 100) + "%" + (root.integrationSnapshot.integrations.audio.input.muted ? " · Muted" : "")
-                                                    : "Microphone · Waiting for PipeWire"
+                                                text: {
+                                                    const audio = root.integrationSnapshot.integrations ? root.integrationSnapshot.integrations.audio : null
+                                                    const input = audio ? audio.input : null
+                                                    if (input && input.available === false)
+                                                        return "Microphone · " + (input.reason || "Default audio input unavailable")
+                                                    if (input)
+                                                        return "Microphone · " + Math.round(input.volume * 100) + "%" + (input.muted ? " · Muted" : "")
+                                                    return audio && audio.error ? "Microphone · " + audio.error : "Microphone · Waiting for PipeWire"
+                                                }
                                                 color: root.mainTextColor
                                                 font.pixelSize: 12
                                                 font.bold: true
@@ -2228,7 +2240,7 @@ FloatingWindow {
                                                 width: parent.width
                                                 from: 0
                                                 to: 1.5
-                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input ? root.integrationSnapshot.integrations.audio.input.volume : 0
+                                                value: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input && root.integrationSnapshot.integrations.audio.input.available !== false ? root.integrationSnapshot.integrations.audio.input.volume : 0
                                                 enabled: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.audio && root.integrationSnapshot.integrations.audio.input && root.integrationSnapshot.integrations.audio.input.available !== false
                                                 onPressedChanged: if (!pressed && enabled) root.runIntegration(["audio-volume", "input", String(value)])
                                             }
@@ -2272,7 +2284,7 @@ FloatingWindow {
                                         Text {
                                             text: root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth && root.integrationSnapshot.integrations.bluetooth.available
                                                 ? (root.integrationSnapshot.integrations.bluetooth.powered ? "Bluetooth is on" : "Bluetooth is off")
-                                                : "Bluetooth service or controller unavailable"
+                                                : (root.integrationSnapshot.integrations && root.integrationSnapshot.integrations.bluetooth ? (root.integrationSnapshot.integrations.bluetooth.reason || root.integrationSnapshot.integrations.bluetooth.error || "Bluetooth service or controller unavailable") : "Checking Bluetooth…")
                                             color: root.mainTextColor
                                             font.pixelSize: 14
                                             font.bold: true
