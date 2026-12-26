@@ -39,6 +39,13 @@ PanelWindow {
         writer.running = true
         statusText = "Saving custom layout…"
     }
+    function toggleWidget(name) {
+        if (writer.running) return
+        const enabled = root.widgetState[name] !== true
+        writer.command = ["python3", backendPath, "widget", name, enabled ? "on" : "off"]
+        writer.running = true
+        statusText = "Updating " + name + " widget…"
+    }
     function deleteSelected() {
         const item = layouts.find(entry => entry.name === selectedLayout)
         if (!item || !item.custom || writer.running) return
@@ -154,6 +161,23 @@ PanelWindow {
                 }
                 color: root.themeTokens["text.secondary"] || "#A1A1AA"
                 font.pixelSize: 9
+            }
+            Row {
+                width: parent.width
+                spacing: 6
+                Repeater {
+                    model: ["clock", "workspace", "media"]
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: (parent.width - 12) / 3
+                        height: 34
+                        radius: 8
+                        color: root.widgetState[modelData] ? (root.themeTokens["accent.subtle"] || "#29232D") : (root.themeTokens["surface.card"] || "#1B1A20")
+                        border.color: root.themeTokens["border.default"] || "#302C36"
+                        Text { anchors.centerIn: parent; text: (parent.modelData === "clock" ? "Clock" : (parent.modelData === "workspace" ? "Workspace" : "Media")) + (root.widgetState[parent.modelData] ? " · ON" : " · OFF"); color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 8 }
+                        MouseArea { anchors.fill: parent; enabled: !writer.running; onClicked: root.toggleWidget(modelData) }
+                    }
+                }
             }
             Row {
                 width: parent.width; spacing: 8
