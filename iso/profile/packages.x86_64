@@ -17,6 +17,7 @@ qt6-base
 qt6-declarative
 qt6-wayland
 qt6-svg
+qt6-5compat
 wayland
 wayland-protocols
 xorg-xwayland
@@ -33,6 +34,7 @@ polkit-gnome
 thunar
 foot
 firefox
+gtk3
 # Resolved from the temporary local repository assembled by build-iso.sh.
 calamares
 python
