@@ -103,8 +103,21 @@ def create_backup(source: str | Path, name: str | None = None) -> dict[str, Any]
         "files": files,
     }
     manifest_path = target.with_suffix(target.suffix + ".json")
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    os.chmod(manifest_path, 0o600)
+    fd, temporary_manifest = tempfile.mkstemp(prefix=".manifest-", suffix=".tmp", dir=BACKUP_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(manifest, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary_manifest, 0o600)
+        os.replace(temporary_manifest, manifest_path)
+    except Exception:
+        try:
+            os.unlink(temporary_manifest)
+        except FileNotFoundError:
+            pass
+        raise
     return {"archive": str(target), "manifest": str(manifest_path), "fileCount": len(files), "totalBytes": total}
 
 
