@@ -10,12 +10,10 @@ FloatingWindow {
     implicitHeight: 680
     color: "#09090B"
     property string output: "Loading hardware inventory…"
-    property string projectRoot: root.projectFile("../..")
     function projectFile(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace("file://", "")) }
     Process {
         id: reader
-        command: ["python3", "-m", "core.hardware"]
-        workingDirectory: root.projectRoot
+        command: ["python3", root.projectFile("../../core/hardware.py")]
         stdout: StdioCollector { onStreamFinished: root.output = text }
         stderr: StdioCollector { id: errors }
         onExited: (code) => { if (code !== 0) root.output = errors.text.trim() || "Hardware inventory is unavailable." }
