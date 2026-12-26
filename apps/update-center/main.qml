@@ -20,8 +20,14 @@ FloatingWindow {
     readonly property string confirmationPhrase: "UPDATE YUJRuu OS"
 
     function refresh() {
-        if (!updatesReader.running) updatesReader.running = true
-        if (!preflightReader.running) preflightReader.running = true
+        if (!updatesReader.running) {
+            updatesData = ({ available: false, status: "checking", packages: [], count: 0 })
+            updatesReader.running = true
+        }
+        if (!preflightReader.running) {
+            preflightData = ({ ready: false, reason: "Checking Btrfs and Snapper…" })
+            preflightReader.running = true
+        }
         if (!transactionReader.running) transactionReader.running = true
     }
 
@@ -65,7 +71,10 @@ FloatingWindow {
         stdout: StdioCollector { onStreamFinished: root.readJson(text, "updates") }
         stderr: StdioCollector { id: updatesErrors }
         onExited: (code) => {
-            if (code !== 0) root.statusText = updatesErrors.text.trim() || "Package update check failed."
+            if (code !== 0) {
+                root.updatesData = ({ available: false, status: "error", packages: [], count: 0 })
+                root.statusText = updatesErrors.text.trim() || "Package update check failed."
+            }
         }
     }
 
@@ -76,7 +85,7 @@ FloatingWindow {
         stdout: StdioCollector { onStreamFinished: root.readJson(text, "preflight") }
         stderr: StdioCollector { id: preflightErrors }
         onExited: (code) => {
-            if (code !== 0 && !root.preflightData.reason)
+            if (code !== 0)
                 root.preflightData = ({ ready: false, reason: preflightErrors.text.trim() || "Update preflight failed." })
         }
     }
@@ -258,6 +267,8 @@ FloatingWindow {
                             && root.preflightData.authorizationAvailable
                             && root.preflightData.terminalAvailable
                             && root.updatesData.available
+                            && !updatesReader.running
+                            && !preflightReader.running
                             && root.updatesData.count > 0
                             && root.confirmationText === root.confirmationPhrase
                             && !terminal.running

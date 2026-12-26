@@ -346,6 +346,12 @@ def main() -> int:
             result = set_wifi_enabled(args.state == "on")
         elif args.command == "audio-volume":
             result = set_audio_volume(args.kind, args.value)
+        elif args.command == "audio-devices":
+            result = audio_devices()
+        elif args.command == "audio-device-set":
+            result = set_audio_device(args.kind, args.device_id)
+        elif args.command == "brightness-set":
+            result = set_brightness(args.percent)
         elif args.command == "audio-mute":
             result = set_audio_muted(args.kind, args.state == "on")
         elif args.command == "bluetooth":

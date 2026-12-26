@@ -45,6 +45,7 @@ FloatingWindow {
         command: ["python3", root.projectFile("../../core/command_center.py"), root.query]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.query !== root.searchedQuery) return
                 try { root.results = JSON.parse(text) }
                 catch (error) { root.results = []; root.statusText = "Invalid action catalog response." }
             }
@@ -71,7 +72,7 @@ FloatingWindow {
             id: searchField
             width: parent.width
             placeholderText: "Search actions…"
-            onTextChanged: { root.query = text; searchDebounce.restart() }
+            onTextChanged: { root.query = text; root.results = []; searchDebounce.restart() }
         }
         ListView {
             width: parent.width
@@ -84,6 +85,13 @@ FloatingWindow {
                 height: 66
                 radius: 10
                 color: "#18181D"
+                focus: true
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.title + ". " + modelData.description
+                Keys.onReturnPressed: root.runAction(modelData.id)
+                Keys.onEnterPressed: root.runAction(modelData.id)
+                Keys.onSpacePressed: root.runAction(modelData.id)
                 Column {
                     anchors.fill: parent
                     anchors.margins: 12

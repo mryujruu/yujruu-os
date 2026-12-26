@@ -132,7 +132,7 @@ PanelWindow {
 
             Flickable {
                 width: parent.width
-                height: parent.height - 175
+                height: Math.max(80, parent.height - 260)
                 contentWidth: width
                 contentHeight: root.showPreferences ? preferencesColumn.implicitHeight : historyColumn.implicitHeight
                 clip: true

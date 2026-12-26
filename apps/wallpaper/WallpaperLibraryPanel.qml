@@ -560,11 +560,18 @@ Item {
                     }
 
                     // SCHEDULE
-                    Column {
+                    Flickable {
                         visible: root.activeTab === "Schedule"
                         width: parent.width
                         height: parent.height - 70
-                        spacing: 16
+                        contentWidth: width
+                        contentHeight: scheduleColumn.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        Column {
+                            id: scheduleColumn
+                            width: parent.width
+                            spacing: 16
                         Text { text: "Rotate wallpapers automatically"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 15; font.bold: true }
                         Text {
                             text: "The desktop scheduler checks this policy periodically. Rotation is paused unless you enable it."
@@ -718,6 +725,8 @@ Item {
                             Text { anchors.centerIn: parent; text: "SAVE TRANSITION"; color: "#E8E4EA"; font.pixelSize: 8; font.bold: true }
                             MouseArea { anchors.fill: parent; onClicked: root.runCommand(["transition-set", "--type", root.transitionType, "--duration", String(root.transitionDuration)], "transition-set") }
                         }
+                    }
+
                     }
 
                     // FAVORITES

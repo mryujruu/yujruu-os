@@ -66,6 +66,7 @@ PanelWindow {
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
+        enabled: root.visible
         onActivated: {
             if (root.confirmationVisible)
                 root.confirmationVisible = false
@@ -136,6 +137,13 @@ PanelWindow {
                     text: "×"
                     color: root.themeTokens["text.secondary"] || "#A1A1AA"
                     font.pixelSize: 19
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Close session drawer"
+                    Keys.onReturnPressed: root.visible = false
+                    Keys.onEnterPressed: root.visible = false
+                    Keys.onSpacePressed: root.visible = false
                     MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.visible = false }
                 }
             }
@@ -164,6 +172,13 @@ PanelWindow {
                     color: root.availableActions[modelData.key] ? "#211D26" : "#17151B"
                     border.color: root.themeTokens["border.default"] || "#302C36"
                     opacity: root.availableActions[modelData.key] ? 1 : 0.55
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.title + ". " + (root.availableActions[modelData.key] ? modelData.detail : "Unavailable")
+                    Keys.onReturnPressed: if (root.availableActions[modelData.key] && !actionRunner.running) root.requestAction(modelData.key)
+                    Keys.onEnterPressed: if (root.availableActions[modelData.key] && !actionRunner.running) root.requestAction(modelData.key)
+                    Keys.onSpacePressed: if (root.availableActions[modelData.key] && !actionRunner.running) root.requestAction(modelData.key)
 
                     Column {
                         anchors.left: parent.left
@@ -247,6 +262,13 @@ PanelWindow {
                             height: 36
                             radius: 9
                             color: "#302C36"
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Cancel power action"
+                            Keys.onReturnPressed: root.confirmationVisible = false
+                            Keys.onEnterPressed: root.confirmationVisible = false
+                            Keys.onSpacePressed: root.confirmationVisible = false
                             Text { anchors.centerIn: parent; text: "Cancel"; color: "#E8E4EA"; font.pixelSize: 10; font.bold: true }
                             MouseArea { anchors.fill: parent; onClicked: root.confirmationVisible = false }
                         }
@@ -255,6 +277,13 @@ PanelWindow {
                             height: 36
                             radius: 9
                             color: root.themeTokens["accent.primary"] || "#AC8FAB"
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Confirm power action"
+                            Keys.onReturnPressed: root.confirmAction()
+                            Keys.onEnterPressed: root.confirmAction()
+                            Keys.onSpacePressed: root.confirmAction()
                             Text { anchors.centerIn: parent; text: "Confirm"; color: "#17141A"; font.pixelSize: 10; font.bold: true }
                             MouseArea { anchors.fill: parent; onClicked: root.confirmAction() }
                         }

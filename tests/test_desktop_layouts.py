@@ -1,4 +1,4 @@
-import json, tempfile, unittest
+import json, tempfile, threading, unittest
 from pathlib import Path
 from core.integrations import desktop_layouts
 
@@ -30,6 +30,25 @@ class DesktopLayoutTests(unittest.TestCase):
         self.path.write_text(json.dumps({"version": 99}), encoding="utf-8")
         with self.assertRaises(desktop_layouts.LayoutError): desktop_layouts.snapshot(self.path)
         self.assertEqual(json.loads(self.path.read_text())["version"], 99)
+    def test_malformed_active_value_falls_back_to_default(self):
+        self.path.write_text(json.dumps({"version": 1, "active": [], "widgets": {"clock": True, "workspace": True, "media": True}}), encoding="utf-8")
+        self.assertEqual(desktop_layouts.snapshot(self.path)["active"], "default")
+
+    def test_state_lock_serializes_mutations(self):
+        acquired = threading.Event()
+        started = threading.Event()
+        def worker():
+            started.set()
+            with desktop_layouts._state_lock(self.path):
+                acquired.set()
+        with desktop_layouts._state_lock(self.path):
+            thread = threading.Thread(target=worker)
+            thread.start()
+            self.assertTrue(started.wait(1))
+            self.assertFalse(acquired.wait(0.05))
+        self.assertTrue(acquired.wait(1))
+        thread.join(timeout=1)
+
     def test_widget_schema_rejects_non_boolean_values(self):
         self.path.write_text(json.dumps({"version": 1, "widgets": {"clock": "yes"}}), encoding="utf-8")
         with self.assertRaises(desktop_layouts.LayoutError): desktop_layouts.snapshot(self.path)

@@ -61,7 +61,9 @@ class ShellIntegrityTests(unittest.TestCase):
         service = (SHELL_DIR / "services" / "NotificationService.qml").read_text(encoding="utf-8")
         self.assertEqual(service.count("NotificationServer {"), 1)
         self.assertIn("onNotification: notification => root.receive(notification)", service)
-        self.assertIn("historyStore.history = nextHistory.slice(0, 100)", service)
+        self.assertIn("property bool historyLoaded: false", service)
+        self.assertIn("root.pendingHistoryEntries = [entry].concat(root.pendingHistoryEntries).slice(0, 100)", service)
+        self.assertIn("root.flushPendingHistory()", service)
 
 
 if __name__ == "__main__":

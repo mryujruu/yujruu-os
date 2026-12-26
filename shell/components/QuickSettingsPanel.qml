@@ -16,6 +16,7 @@ PanelWindow {
     property string integrationPath: decodeURIComponent(Qt.resolvedUrl("../../core/integrations/desktop.py").toString().replace("file://", ""))
     property var systemState: ({ integrations: {} })
     property string statusText: "Loading quick settings…"
+    property var actionQueue: []
 
     signal openLauncherRequested()
     signal openWallpaperRequested()
@@ -35,13 +36,32 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
+    function accessibleLabel(item) {
+        if (!item) return "Quick settings action"
+        if (typeof item.text === "string" && /[A-Za-z]/.test(item.text)) return item.text.trim()
+        const children = item.children || []
+        for (let i = 0; i < children.length; i++) {
+            const label = root.accessibleLabel(children[i])
+            if (label !== "Quick settings action") return label
+        }
+        return "Quick settings action"
+    }
+
     function refresh() {
         if (!statusReader.running)
             statusReader.running = true
     }
 
     function runAction(args) {
-        if (actionProcess.running) return
+        if (actionProcess.running) {
+            if (root.actionQueue.length >= 20) {
+                root.statusText = "Too many changes are queued; wait for the current actions to finish."
+                return
+            }
+            root.actionQueue = root.actionQueue.concat([args])
+            root.statusText = "Change queued…"
+            return
+        }
         actionProcess.command = ["python3", integrationPath].concat(args)
         actionProcess.running = true
         statusText = "Applying…"
@@ -88,7 +108,13 @@ PanelWindow {
         stderr: StdioCollector { id: actionErrors }
         onExited: (exitCode) => {
             root.statusText = exitCode === 0 ? "Change applied" : (actionErrors.text.trim() || "Action failed")
-            root.refresh()
+            if (root.actionQueue.length > 0) {
+                const next = root.actionQueue[0]
+                root.actionQueue = root.actionQueue.slice(1)
+                Qt.callLater(() => root.runAction(next))
+            } else {
+                root.refresh()
+            }
         }
     }
 
@@ -100,11 +126,17 @@ PanelWindow {
         color: root.themeTokens["background.sidebar"] || "#101014"
         border.color: "#453B4A"
 
-        Column {
+        Flickable {
             anchors.fill: parent
             anchors.margins: 18
-            spacing: 12
-
+            clip: true
+            contentWidth: width
+            contentHeight: quickSettingsColumn.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: quickSettingsColumn
+                width: parent.width
+                spacing: 12
             Row {
                 width: parent.width
                 height: 40
@@ -116,7 +148,15 @@ PanelWindow {
                 Item { width: Math.max(0, parent.width - 210); height: 1 }
                 Text {
                     text: "×"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 18
-                    MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.visible = false }
+                    MouseArea {
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null); anchors.margins: -8; onClicked: root.visible = false }
                 }
             }
 
@@ -136,7 +176,14 @@ PanelWindow {
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.systemState.integrations && root.systemState.integrations.network && root.systemState.integrations.network.wifiEnabled ? "Wi-Fi On" : "Wi-Fi Off"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 10; font.bold: true }
                     }
                     MouseArea {
-                        anchors.fill: parent
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null)
                         enabled: root.systemState.integrations && root.systemState.integrations.network && root.systemState.integrations.network.available
                         onClicked: root.runAction(["wifi", root.systemState.integrations.network.wifiEnabled ? "off" : "on"])
                     }
@@ -154,7 +201,14 @@ PanelWindow {
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.systemState.integrations && root.systemState.integrations.bluetooth && root.systemState.integrations.bluetooth.powered ? "Bluetooth On" : "Bluetooth Off"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 10; font.bold: true }
                     }
                     MouseArea {
-                        anchors.fill: parent
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null)
                         enabled: root.systemState.integrations && root.systemState.integrations.bluetooth && root.systemState.integrations.bluetooth.available
                         onClicked: root.runAction(["bluetooth", root.systemState.integrations.bluetooth.powered ? "off" : "on"])
                     }
@@ -375,7 +429,14 @@ PanelWindow {
                                     font.bold: parent.selected
                                 }
                                 MouseArea {
-                                    anchors.fill: parent
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null)
                                     enabled: parent.supported && !actionProcess.running && !parent.selected
                                     onClicked: root.runAction(["power-profile-set", modelData])
                                 }
@@ -411,7 +472,15 @@ PanelWindow {
                         radius: 10
                         color: "#211D26"
                         Text { anchors.centerIn: parent; text: modelData.title; color: "#E6E1E8"; font.pixelSize: 9; font.bold: true }
-                        MouseArea { anchors.fill: parent; onClicked: root.request(modelData.key) }
+                        MouseArea {
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null); onClicked: root.request(modelData.key) }
                     }
                 }
             }
@@ -432,7 +501,15 @@ PanelWindow {
                         radius: 10
                         color: "#211D26"
                         Text { anchors.centerIn: parent; text: modelData.title; color: "#E6E1E8"; font.pixelSize: 9; font.bold: true }
-                        MouseArea { anchors.fill: parent; onClicked: root.request(modelData.key) }
+                        MouseArea {
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null); onClicked: root.request(modelData.key) }
                     }
                 }
             }
@@ -462,7 +539,15 @@ PanelWindow {
                         font.bold: true
                     }
                 }
-                MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.toggleDnd() }
+                MouseArea {
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null); enabled: !!root.notificationService; onClicked: root.notificationService.toggleDnd() }
             }
 
             Rectangle {
@@ -471,11 +556,20 @@ PanelWindow {
                 radius: 10
                 color: root.themeTokens["accent.subtle"] || "#29232D"
                 Text { anchors.centerIn: parent; text: "OPEN NOTIFICATION CENTER"; color: "#DDD5E0"; font.pixelSize: 9; font.bold: true }
-                MouseArea { anchors.fill: parent; onClicked: root.request("notifications") }
+                MouseArea {
+                    anchors.fill: parent
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.accessibleLabel(parent)
+                    Keys.onReturnPressed: if (enabled) clicked(null)
+                    Keys.onEnterPressed: if (enabled) clicked(null)
+                    Keys.onSpacePressed: if (enabled) clicked(null); onClicked: root.request("notifications") }
             }
 
             Item { width: 1; height: 1 }
             Text { text: root.statusText; color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 8 }
+            }
         }
     }
 }
