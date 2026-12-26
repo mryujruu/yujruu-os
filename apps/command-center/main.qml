@@ -25,6 +25,10 @@ FloatingWindow {
         else if (id === "check-updates") command = ["python3", root.projectFile("../../core/system/reliability.py"), "updates"]
         else if (id === "open-screenshot") command = ["qs", "-p", root.projectFile("../screenshot/main.qml")]
         else if (id === "open-clipboard") command = ["qs", "-p", root.projectFile("../clipboard/main.qml")]
+        else if (id === "performance-baseline") command = ["python3", root.projectFile("../../core/performance.py"), "capture"]
+        else if (id === "performance-compare") command = ["python3", root.projectFile("../../core/performance.py"), "compare"]
+        else if (id === "security-audit") command = ["python3", root.projectFile("../../core/security_audit.py")]
+        else if (id === "developer-toolsets") command = ["python3", root.projectFile("../../core/dev_toolsets.py")]
         else { statusText = "This action is not available."; return }
         runner.command = command
         runner.running = true
@@ -48,7 +52,6 @@ FloatingWindow {
         stderr: StdioCollector { id: runErrors }
         onExited: (code) => { if (code !== 0) root.statusText = runErrors.text.trim() || "Action failed." }
     }
-    Timer { interval: 180; repeat: false; onTriggered: root.search() }
     Column {
         anchors.fill: parent
         anchors.margins: 24
