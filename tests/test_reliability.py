@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest import mock
 
@@ -64,6 +65,23 @@ class ReliabilityTests(unittest.TestCase):
             result = reliability.collect_diagnostics()
         self.assertFalse(result["probes"]["network"]["available"])
         self.assertEqual(result["probes"]["network"]["output"], "")
+
+    def test_wifi_password_redaction_preserves_key_and_separator(self):
+        result = reliability.redact_diagnostics("wifi password=supersecret", "/nonexistent")
+        self.assertEqual(result, "wifi password=[REDACTED]")
+
+    def test_export_diagnostics_writes_private_json(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                mock.patch.object(reliability, "STATE_DIR", Path(temporary)),
+                mock.patch.object(reliability, "collect_diagnostics", return_value={"probes": {}}),
+            ):
+                result = reliability.export_diagnostics()
+            output = Path(result["path"])
+            self.assertTrue(output.is_file())
+            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"probes": {}})
 
     def test_recovery_status_reports_missing_snapper(self):
         with mock.patch.object(reliability.shutil, "which", return_value=None):
