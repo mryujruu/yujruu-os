@@ -1,11 +1,21 @@
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from core import service_control
 
 
 class ServiceControlSafetyTests(unittest.TestCase):
+    def test_invalid_utf8_database_is_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            database = Path(temporary) / "services.json"
+            database.write_bytes(b"\xff")
+            with mock.patch.object(service_control, "DATABASE_PATH", database):
+                with self.assertRaisesRegex(RuntimeError, "Cannot load services database"):
+                    service_control.load_database()
+
     def test_rejects_malformed_service_names(self):
         for name in ("", "ssh.service; reboot", "../ssh.service", "ssh", "bad name.service"):
             with self.subTest(name=name):

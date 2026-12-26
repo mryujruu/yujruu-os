@@ -51,7 +51,7 @@ def load_database():
         if isinstance(data, dict) and isinstance(data.get("services"), dict):
             return data
 
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
         pass
 
     return {"services": {}}

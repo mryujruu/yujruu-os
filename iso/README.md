@@ -22,6 +22,8 @@ The GitHub Actions workflow performs these package builds and the Archiso build 
 
 The build script copies the profile to a temporary directory, installs the project layout into that copy, indexes the Calamares package in a temporary local repository, adds the Yujruu package for Calamares, and invokes `mkarchiso`. It refuses to start if either package artifact is missing and refuses an output directory that already contains a Yujruu ISO.
 
+The Calamares mount configuration explicitly creates the `@`, `@home`, `@cache`, and `@log` Btrfs subvolumes and writes their mount entries through the mount/fstab modules. After packages and the selected user are created, a target-chrooted shellprocess adds the user to `wheel`; on Btrfs roots it creates the `root` Snapper configuration, grants the `wheel` group access through ACL synchronization, and enables the Snapper timeline and cleanup timers. Ext4 installs intentionally skip Snapper setup, so the Btrfs/Snapper-dependent update and rollback features remain unavailable on that filesystem. The installed system receives a password-authenticated `%wheel` sudoers rule; the live ISO's passwordless live-user rule is not installed into the target system.
+
 The Yujruu PKGBUILD currently uses `license=('unknown')`. The project owner must choose and add a license before public redistribution; the development ISO is not a release.
 
 ## Testing

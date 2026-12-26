@@ -63,7 +63,7 @@ def load_data():
     try:
         with DATA_FILE.open("r", encoding="utf-8") as file:
             data = json.load(file)
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"Could not read launcher lists: {error}") from error
 
     if not isinstance(data, dict):
@@ -74,7 +74,7 @@ def load_data():
     data.setdefault("last_mode", "cosmic")
     data.setdefault("last_state", {})
 
-    if data["version"] != 1 or isinstance(data["version"], bool):
+    if type(data["version"]) is not int or data["version"] != 1:
         raise ValueError("Unsupported launcher list data version")
     if not isinstance(data["lists"], list):
         raise ValueError("Lists must be an array")

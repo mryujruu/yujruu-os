@@ -59,6 +59,14 @@ class ChromaticPaletteTests(unittest.TestCase):
             with mock.patch.object(chromatic.Image, "open", return_value=fake_image), self.assertRaisesRegex(ValueError, "safety limit"):
                 chromatic.extract_palette(image_path)
 
+    def test_pillow_decompression_bomb_is_reported_as_size_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "bomb.png"
+            image_path.write_bytes(b"placeholder")
+            error = chromatic.Image.DecompressionBombError("too large")
+            with mock.patch.object(chromatic.Image, "open", side_effect=error), self.assertRaisesRegex(ValueError, "safety limit"):
+                chromatic.extract_palette(image_path)
+
     def test_luminance_uses_srgb_linearization(self):
         self.assertAlmostEqual(chromatic.luminance((119, 119, 119)), 0.1845, places=3)
         best_contrast = max(

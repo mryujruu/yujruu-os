@@ -160,6 +160,7 @@ def list_backups() -> list[dict[str, Any]]:
                 archive.is_file()
                 and not archive.is_symlink()
                 and archive.resolve(strict=True).parent == BACKUP_DIR.resolve()
+                and type(data.get("schemaVersion")) is int
                 and data.get("schemaVersion") == 1
             ):
                 items.append({

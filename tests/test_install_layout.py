@@ -46,6 +46,11 @@ class InstallLayoutTests(unittest.TestCase):
             ):
                 self.assertFalse((installed_core / developer_script).exists(), developer_script)
 
+            sudoers = destination / "etc" / "sudoers.d" / "10-yujruu-wheel"
+            self.assertTrue(sudoers.is_file())
+            self.assertEqual(sudoers.stat().st_mode & 0o777, 0o440)
+            self.assertIn("%wheel ALL=(ALL:ALL) ALL", sudoers.read_text(encoding="utf-8"))
+
             service = destination / "usr" / "lib" / "systemd" / "user" / "yujruu-core.service"
             self.assertTrue(service.is_file())
             service_config = service.read_text(encoding="utf-8")

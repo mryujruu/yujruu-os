@@ -44,6 +44,15 @@ def color_distance(first, second):
     ) ** 0.5
 
 
+def _open_image_safely(image_path):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            return Image.open(image_path)
+    except (Image.DecompressionBombWarning, Image.DecompressionBombError) as error:
+        raise ValueError(f"Wallpaper image exceeds the {MAX_IMAGE_PIXELS:,}-pixel safety limit") from error
+
+
 def extract_palette(image_path):
     image_path = Path(image_path).expanduser().resolve()
 
@@ -52,21 +61,19 @@ def extract_palette(image_path):
             f"Image does not exist: {image_path}"
         )
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", Image.DecompressionBombWarning)
-        with Image.open(image_path) as source:
-            source.seek(0)
-            width, height = source.size
-            if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
-                raise ValueError(f"Wallpaper image exceeds the {MAX_IMAGE_PIXELS:,}-pixel safety limit")
-            source.thumbnail((180, 180))
-            image = ImageOps.exif_transpose(source)
-            if "A" in image.getbands() or "transparency" in image.info:
-                rgba = image.convert("RGBA")
-                background_layer = Image.new("RGBA", rgba.size, PALETTE_COMPOSITE_BACKGROUND)
-                image = Image.alpha_composite(background_layer, rgba).convert("RGB")
-            else:
-                image = image.convert("RGB")
+    with _open_image_safely(image_path) as source:
+        source.seek(0)
+        width, height = source.size
+        if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
+            raise ValueError(f"Wallpaper image exceeds the {MAX_IMAGE_PIXELS:,}-pixel safety limit")
+        source.thumbnail((180, 180))
+        image = ImageOps.exif_transpose(source)
+        if "A" in image.getbands() or "transparency" in image.info:
+            rgba = image.convert("RGBA")
+            background_layer = Image.new("RGBA", rgba.size, PALETTE_COMPOSITE_BACKGROUND)
+            image = Image.alpha_composite(background_layer, rgba).convert("RGB")
+        else:
+            image = image.convert("RGB")
 
         quantized = image.quantize(
             colors=24,

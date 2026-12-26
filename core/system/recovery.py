@@ -22,10 +22,11 @@ def _manifest_for(archive: Path) -> dict[str, Any]:
     manifest_path = archive.with_suffix(archive.suffix + ".json")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise RecoveryError("Backup manifest is missing or unreadable") from error
     if (
         not isinstance(manifest, dict)
+        or type(manifest.get("schemaVersion")) is not int
         or manifest.get("schemaVersion") != 1
         or manifest.get("archive") != archive.name
         or not isinstance(manifest.get("files"), list)

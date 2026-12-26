@@ -45,6 +45,7 @@ See:
 - [Feature audit and integration plan](docs/FEATURE_AUDIT.md)
 - [Dependency inventory](docs/DEPENDENCIES.md)
 - [Source audit](docs/SOURCE_AUDIT.md)
+- [Source audit closeout](docs/SOURCE_AUDIT_CLOSEOUT.md)
 - [Integration audit](docs/INTEGRATION_AUDIT.md)
 - [Pre-device test checklist](docs/PRE_DEVICE_TEST_CHECKLIST.md)
 - [Deferred VM tests](docs/DEFERRED_VM_TESTS.md)

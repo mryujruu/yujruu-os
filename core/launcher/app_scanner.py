@@ -16,7 +16,7 @@ def application_dirs(environ=None):
     home_data = Path(env.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))).expanduser()
     if not home_data.is_absolute():
         home_data = Path.home() / ".local/share"
-    raw_system_dirs = env.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
+    raw_system_dirs = env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
     directories = [home_data / "applications"]
     for raw in raw_system_dirs.split(os.pathsep):
         if raw:

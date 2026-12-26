@@ -66,8 +66,8 @@ def load_state(path: Path | None = None) -> dict[str, Any]:
     target = path or config_path()
     try: raw = json.loads(target.read_text(encoding="utf-8"))
     except FileNotFoundError: return _default_state()
-    except (OSError, json.JSONDecodeError) as error: raise LayoutError(f"Could not read desktop layout settings: {error}") from error
-    if not isinstance(raw, dict) or raw.get("version") != SCHEMA_VERSION: raise LayoutError("Unsupported or malformed desktop layout settings version")
+    except (OSError, UnicodeError, json.JSONDecodeError) as error: raise LayoutError(f"Could not read desktop layout settings: {error}") from error
+    if not isinstance(raw, dict) or type(raw.get("version")) is not int or raw.get("version") != SCHEMA_VERSION: raise LayoutError("Unsupported or malformed desktop layout settings version")
     custom = raw.get("custom", {})
     if not isinstance(custom, dict): raise LayoutError("Custom layouts must be an object")
     normalized = {}

@@ -39,6 +39,10 @@ class ApplicationScannerTests(unittest.TestCase):
             self.root / "system" / "applications",
         ])
 
+    def test_empty_xdg_data_dirs_uses_standard_system_directories(self):
+        dirs = app_scanner.application_dirs({"XDG_DATA_HOME": str(self.root / "data"), "XDG_DATA_DIRS": ""})
+        self.assertEqual(dirs[1:], [Path("/usr/local/share/applications"), Path("/usr/share/applications")])
+
     def test_relative_xdg_data_home_uses_default_user_data_directory(self):
         with mock.patch.object(app_scanner.Path, "home", return_value=self.root):
             dirs = app_scanner.application_dirs({"XDG_DATA_HOME": "relative", "XDG_DATA_DIRS": "/usr/share"})

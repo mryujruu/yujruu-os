@@ -58,6 +58,8 @@ def _write_journal(payload: dict[str, Any], state_dir: Path | None = None) -> Pa
 
 @contextmanager
 def _exclusive_update_lock():
+    UPDATE_STATE_DIR.mkdir(parents=True, exist_ok=True, mode=0o755)
+    os.chmod(UPDATE_STATE_DIR, 0o755)
     directory = UPDATE_STATE_DIR / "updates"
     directory.mkdir(parents=True, exist_ok=True, mode=0o755)
     os.chmod(directory, 0o755)
@@ -68,7 +70,7 @@ def _exclusive_update_lock():
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
-            raise UpdateError("Update transaction lock is not a private regular file owned by this user")
+            raise UpdateError("Update transaction lock is not a regular file owned by the effective user")
         os.fchmod(fd, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -125,8 +127,12 @@ def last_transaction(state_dir: Path = UPDATE_STATE_DIR) -> dict[str, Any]:
     return {"available": True, "transaction": data}
 
 
+def _is_root() -> bool:
+    return os.geteuid() == 0
+
+
 def run_update(confirmed: bool = False, timeout: int = 3600) -> dict[str, Any]:
-    if os.geteuid() != 0:
+    if not _is_root():
         raise UpdateError("Updates require an explicitly root-run authorized helper")
     if confirmed is not True:
         raise UpdateError("Explicit confirmation is required")

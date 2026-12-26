@@ -75,9 +75,9 @@ def compare(stats: dict[str, Any] | None = None) -> dict[str, Any]:
         baseline = json.loads(BASELINE_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {"available": False, "reason": "No baseline has been captured"}
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise PerformanceError(f"Cannot read performance baseline: {error}") from error
-    if not isinstance(baseline, dict) or baseline.get("schemaVersion") != 1 or not isinstance(baseline.get("metrics"), dict):
+    if not isinstance(baseline, dict) or type(baseline.get("schemaVersion")) is not int or baseline.get("schemaVersion") != 1 or not isinstance(baseline.get("metrics"), dict):
         raise PerformanceError("Performance baseline has an invalid schema")
     baseline_values = {name: _finite_metric(value) for name, value in baseline["metrics"].items()}
     if any(name not in METRICS or value is None for name, value in baseline_values.items()):

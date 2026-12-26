@@ -38,7 +38,7 @@ def _load_state() -> dict[str, Any]:
         return _default_state()
     try:
         data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ExperienceModeError(f"Cannot read experience-mode state: {error}") from error
     if (
         not isinstance(data, dict)

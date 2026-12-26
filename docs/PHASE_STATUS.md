@@ -1,7 +1,18 @@
+## Current source-audit closeout — 2026-12-26
+
+- Audit branch: `work/source-audit-recovery-manifest-hardening-2026-12-26`.
+- Draft PR #14 targets the Phase 8 integration branch, not `main`; no merge has occurred.
+- Local verification: 353 Python unittest tests passed; Python compilation, Bash/PKGBUILD syntax, and Calamares YAML parsing passed. Hosted Lua/QML checks remain pending on the final pushed commit.
+- Final hosted CI on the latest audit commit is still required.
+- The Calamares source now explicitly provisions Btrfs subvolumes, Snapper root access/timers, and a password-authenticated wheel sudoers policy.
+- No ISO has been built. No VM boot/install, Snapper rollback, real-device session, or hardware acceptance has been performed.
+- The project license remains `unknown`; public redistribution is blocked until the owner chooses a license and package signing/provenance is addressed.
+- `main`, the user's local checkout, and the installed system remain untouched.
+
 # Yujruu OS — Phase Completion Status
 
-**Checkpoint:** 2026-12-26  
-**Integration branch:** `work/distribution-iso-installer-phase-8-2026-12-26` (head `e55acd0d`)  
+**Checkpoint:** 2026-12-26
+**Integration branch:** `work/distribution-iso-installer-phase-8-2026-12-26` (head `e55acd0d`)
 **Main branch:** unchanged; no phase PR has been merged.
 
 ## Completion levels
@@ -70,3 +81,8 @@ Verification on the fix branch:
 Repository-wide text inventory and static triage covered 170 relevant source/test/config files from the integrated branch. No TODO, FIXME, or NotImplementedError markers were found; no `shell=True`, `os.system`, or `eval/exec` calls were found in the scanned source. This scan is not a substitute for manual semantic review of every module or Quickshell runtime testing.
 
 **Important:** the full source/integration audit is still in progress. Do not treat this checkpoint as the Definition of Done. See [SOURCE_AUDIT.md](SOURCE_AUDIT.md), [INTEGRATION_AUDIT.md](INTEGRATION_AUDIT.md), [PRE_DEVICE_TEST_CHECKLIST.md](PRE_DEVICE_TEST_CHECKLIST.md), and [DEFERRED_VM_TESTS.md](DEFERRED_VM_TESTS.md) for current evidence and remaining gates.
+
+
+## Source-audit closeout update — 2026-12-26
+
+The latest source-audit worktree passes 353 Python tests, Python compilation, Bash/package syntax, 11 distribution-profile tests, the install-layout test, and 3 workflow-security tests. The remaining source-side gate is the hosted CI run on the final audit commit (including QML parsing and Arch package builds). Once that passes, owner device/session smoke testing can begin using [PRE_DEVICE_TEST_CHECKLIST.md](PRE_DEVICE_TEST_CHECKLIST.md). ISO boot, Calamares, Btrfs rollback, and interrupted-update recovery remain disposable-VM/release gates; the owner license decision remains required before public redistribution. See [SOURCE_AUDIT_CLOSEOUT.md](SOURCE_AUDIT_CLOSEOUT.md).

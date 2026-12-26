@@ -40,6 +40,8 @@ install -Dm644 "$ROOT_DIR/packaging/sessions/yujruu.desktop" \
     "$DESTDIR/usr/share/wayland-sessions/yujruu.desktop"
 install -Dm644 "$ROOT_DIR/packaging/sddm/10-yujruu.conf" \
     "$DESTDIR/etc/sddm.conf.d/10-yujruu.conf"
+install -Dm440 "$ROOT_DIR/packaging/sudoers.d/10-yujruu-wheel" \
+    "$DESTDIR/etc/sudoers.d/10-yujruu-wheel"
 install -Dm755 "$ROOT_DIR/packaging/helpers/yujruu-update-helper" \
     "$DESTDIR/usr/libexec/yujruu-update-helper"
 

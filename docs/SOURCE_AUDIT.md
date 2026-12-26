@@ -1,88 +1,65 @@
 # Yujruu OS — Source Audit
 
-**Audit checkpoint:** 2026-12-26  
-**Audited integration baseline:** `work/distribution-iso-installer-phase-8-2026-12-26` at `401d1b2e0244ea9cbd97f41bafcdf3ee8ea9e209`  
-**Fix branch:** `work/source-audit-recovery-manifest-hardening-2026-12-26`  
-**Fix commit:** `c6bc4276159e55c2b07fed53527f0b30a326c241`  
-**Draft PR:** [#14](https://github.com/mryujruu/yujruu-os/pull/14)
+**Checkpoint:** 2026-12-26
+**Repository:** `mryujruu/yujruu-os`
+**Audit branch:** `work/source-audit-recovery-manifest-hardening-2026-12-26`
+**Draft PR:** [#14](https://github.com/mryujruu/yujruu-os/pull/14), targeting the Phase 8 integration branch, not `main`.
 
-## Scope and method
+## Result
 
-The repository tree was enumerated at the Phase 8 integration head (301 tree entries, not truncated). The source inventory included the Python core, QML applications and shell, tests, distribution profile, package definitions, systemd units, scripts, and CI workflows.
+The source-level audit of the shipped runtime, UI/backend integration, package/install path, and ArchISO/Calamares configuration is complete for this checkpoint. The confirmed defects found during review have been fixed and regression coverage added. This is a source/automated-test closeout, **not** a claim that the distribution has been booted, installed, or exercised on real hardware.
 
-A total of 170 relevant text source/config/test files were retrieved for static triage. Four Archiso systemd symlink entries were identified as links rather than text source files and were not decoded as ordinary files.
+## Scope reviewed
 
-The static scan checked for TODO/FIXME/NotImplementedError markers, suspicious placeholder language, shell execution shortcuts, dynamic eval/exec, subprocess use, and filesystem mutation sites. It found:
-- No TODO or FIXME markers.
-- No NotImplementedError.
-- No `shell=True` or `os.system`.
-- No dynamic Python `eval()` or `exec()`.
-- 22 bare `pass` statements, which require contextual interpretation; they include exception marker classes and deliberate exception-swallowing cleanup/fallback branches and are not by themselves proof of missing implementation.
+- All 56 Python modules under `core/`.
+- The app-local Python backends under `apps/` (launcher category manager included).
+- The QML applications and desktop-shell components, including their backend/IPC call paths.
+- Launcher, wallpaper, Chromatic, notification, clipboard, screenshot, performance, security, service, experience-mode, recovery, snapshot, and update services.
+- `PKGBUILD`, Calamares package recipe, package/install scripts, update helper, Hyprland session configuration, and user systemd service.
+- ArchISO profile, Calamares settings/modules, Btrfs mount configuration, Snapper post-install configuration, and GitHub Actions workflows.
+- Development-only documentation generators were checked as non-runtime utilities; one-off `core/add-*` and service-editing scripts are excluded from the installed OS.
 
-This is an inventory/static-triage checkpoint, not a claim that every line in all 170 files has received a full manual semantic review.
+## Confirmed defects fixed
 
-## Confirmed defect fixed
+- Recovery manifests: reject non-object JSON, invalid field types, negative counters, invalid schema versions, and unreadable encodings without crashing enumeration.
+- Restore confirmation: bind the phrase to a digest of the reviewed staged and existing file contents; invalidate stale reviews when files or destination change.
+- Wallpaper preview: restore the theme canvas when cancelling the first preview; do not report commit/cancel success if the rollback record cannot be cleared.
+- Wallpaper scheduler: persist a pending item before applying, recover correctly after a crash, avoid advancing after failure, and pause while a preview is active.
+- Wallpaper library and launcher state: serialize concurrent read-modify-write operations and reject malformed or unsafe state.
+- Backup/import/export: use no-overwrite file creation for archives, manifests, theme exports, and downloaded wallpaper assets; clean up partial artifacts.
+- Update transaction: serialize privileged updates with a private lock while keeping the status journal readable to the user UI.
+- IPC/performance/theme: reject non-finite JSON/metrics, protect concurrent event dispatch, and enforce contrast checks on arbitrary token maps.
+- Launcher: respect `XDG_DATA_HOME`/`XDG_DATA_DIRS`, serialize category assignments, and validate category data.
+- Chromatic: cap decoded image dimensions, handle transparent pixels by compositing against the desktop canvas, and choose text foreground using sRGB contrast.
+- Workspace presets: return detached nested data and reject unsafe folder names.
+- Package/install: avoid stale `dist/*.whl` matches, exclude development source-patching scripts from the installed tree, and install a normal password-authenticated `%wheel` sudoers rule.
+- CI security: no persisted checkout credentials; untrusted package validation is unprivileged; privileged ISO builds are restricted to an explicit dispatch on `main`; QML lint failures propagate.
+- Installer: explicitly create the Btrfs `@`, `@home`, `@cache`, and `@log` subvolumes; after user creation, add the user to `wheel`; on Btrfs, create the root Snapper config, grant wheel-group ACL access, and enable timeline/cleanup timers. Ext4 deliberately skips Snapper setup.
 
-### Recovery Center backup listing could crash on valid non-object JSON
+## Local verification evidence
 
-**File:** `core/system/config_backups.py`, `list_backups()`
+Latest local run on the audit worktree:
 
-The function parsed a manifest and immediately called `data.get(...)`. A syntactically valid JSON array, `null`, string, or number does not have a mapping `.get()` method. Such a manifest could therefore raise `AttributeError` and abort backup enumeration rather than being ignored as corrupt input.
+- Python `unittest discover`: **353 tests passed; 236 pytest subtests passed**.
+- Installer profile subset: **5 tests passed, 10 subtests passed**.
+- Python compilation (`compileall`): passed.
+- Calamares `.conf` files and branding YAML: parsed successfully with PyYAML.
+- Bash syntax, Yujruu and Calamares PKGBUILD syntax, Hyprland Lua syntax: passed.
+- QML parser/linter over all repository `.qml` files: no syntax/duplicate-declaration errors.
+- `git diff --check`: passed.
 
-The fix:
-- Requires the decoded manifest to be a dictionary.
-- Validates archive name, display name, timestamp, file count, and byte count before using them.
-- Requires exact non-negative integers for counters (so booleans are not accepted as integers).
-- Retains the existing archive basename, symlink, and managed-directory checks.
+The last hosted CI run before the final installer and lock corrections exposed an update-lock test isolation issue. That issue has been corrected locally; hosted workflows must be rerun on the final pushed commit before calling the branch CI-verified.
 
-Regression coverage was added for malformed JSON, arrays, null, strings, numbers, missing fields, and negative counters.
+## Remaining acceptance gates
 
-### Cancelling the first wallpaper preview did not restore a blank/theme background
+1. **Hosted CI on the final PR head:** Python tests, quality/QML parsing, and unprivileged Arch package validation must all pass.
+2. **Disposable UEFI VM:** build and boot an ISO, complete Calamares installation, verify Btrfs subvolumes, Snapper access/timers, sudoers, SDDM, and first login.
+3. **Owner device/session testing:** only after the ISO/VM gate, use `PRE_DEVICE_TEST_CHECKLIST.md` for non-destructive shell and hardware acceptance.
+4. **Release decision:** `packaging/PKGBUILD` still declares `license=('unknown')`; the project owner must choose and add a license before public redistribution. Package signing/provenance also remains a release gate.
 
-**File:** `core/wallpaper/wallpaper.py`, `cancel_preview()`
+## Safety boundary
 
-On a fresh profile with no saved `currentWallpaper`, Cancel restored the prior appearance and state but did not send any command to awww. The preview image therefore remained visible even though the preview was reported as cancelled.
-
-The fix restores the previous appearance first, derives its semantic canvas color through the theme-token system, and runs `awww clear <RRGGBB>` when there was no prior wallpaper. A failed clear leaves the preview metadata in place and returns failure rather than falsely completing rollback.
-
-Two regression tests cover successful clearing to the restored theme color and a failed clear preserving the active preview record.
-
-## Verification evidence
-
-- Targeted isolated `test_config_backups.py`: **14 tests passed** against the committed fix-branch files.
-- GitHub Actions Python Tests run `51970562580`: success.
-- GitHub Actions Python quality run `51970562555`: success; Python compilation, Bash/package syntax, Hyprland Lua syntax, and QML parsing completed successfully.
-- Distribution workflow run `51970562532`: profile validation, staged install-layout tests, shell/package syntax, and package validation succeeded. Yujruu OS package `0.1.0-1` and Calamares package `3.4.2-2` both built successfully.
-- The ISO job was skipped by explicitly dispatching with `build_iso=false`.
-
-## Source review status
-
-| Area | Evidence at this checkpoint | Status |
-|---|---|---|
-| Recovery backup enumeration | Defect reproduced by input-shape analysis; regression tests added and passed | Fixed in PR #14 |
-| First wallpaper preview cancellation | Reproduced missing rollback when the prior wallpaper was unset; theme-aware awww clear and failure-preserving tests added | Fixed in PR #14 |
-| Backup staging and restore safety | Reviewed path containment, symlink rejection, archive member limits, hash verification, confirmation, pre-restore backup, and rollback logic; unit tests exist | Source reviewed; runtime restore remains unverified |
-| Experience modes | Reviewed state validation, atomic persistence, power-profile ownership and restoration logic | Source reviewed; live session remains unverified |
-| Update transaction | Reviewed root/confirmation gate, Btrfs/Snapper preflight, interactive pacman call, journal states, and post-snapshot attempt | Source reviewed; VM transaction/recovery remains deferred |
-| D-Bus Core | Reviewed service interface, method validation, event publication, and user systemd unit | Source reviewed; live bus lifecycle remains unverified |
-| Launcher | Reviewed desktop-entry precedence, Hidden/NoDisplay tombstones, filtering, classification, and gtk-launch allowlisting | Source reviewed; real desktop launch remains unverified |
-| Distribution layout | Reviewed PKGBUILD, wheel installation, layout script, generated wrappers, session entries, and ISO gate | Source reviewed; package validation is recorded separately and installer runtime is deferred |
-| QML shell/apps | Inventory and static source scan performed; CI QML parser passed | Manual component-by-component runtime/semantic review remains open |
-| Wallpaper, notifications, window services, and hardware adapters | Source inventory and selected call-chain review performed | Full semantic and target-session review remains open |
-
-## Known verification limits
-
-- QML CI runs a parser/linter but does not provide the full target Quickshell runtime and module set. A passing parse is not proof of component loading or correct runtime behavior.
-- No physical-device tests have been performed.
-- No ISO has been built.
-- No VM boot, Calamares installation, Btrfs rollback, or interrupted-update recovery has been performed.
-- The project license remains an owner decision; do not select one in code.
-
-## Remaining source-audit work
-
-1. Finish manual review of all QML components and their Python/IPC call chains.
-2. Review every shell service and settings action against the corresponding backend capability and failure behavior.
-3. Finish packaging dependency/provider and installed-file-layout review after the current package job completes.
-4. Review the remaining wallpaper/Chromatic, notification/DND, service-control, screenshot/clipboard, hardware, and performance paths with their tests.
-5. Add regression tests for any additional confirmed defects and rerun all CI workflows on the final audit branch.
-6. Keep runtime and VM-only acceptance explicitly separated from source-level verification.
+- `main` has not been modified or merged into.
+- No local user checkout or installed system was changed.
+- No disk, partition, bootloader, or boot configuration was modified.
+- No ISO was built; no Calamares install, Snapper rollback, or update transaction was run.

@@ -46,9 +46,9 @@ def load_presets(path: Path | None = None) -> list[dict[str, Any]]:
         data = json.loads(target.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"Could not read custom themes: {error}") from error
-    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("themes"), list):
+    if not isinstance(data, dict) or type(data.get("version")) is not int or data.get("version") != 1 or not isinstance(data.get("themes"), list):
         raise ValueError("Custom theme file has an unsupported format")
     result = []
     seen = set()
@@ -156,9 +156,9 @@ def export_preset(name: str, destination: Path, path: Path | None = None) -> Pat
 def import_preset(source: Path, path: Path | None = None) -> dict[str, Any]:
     try:
         data = json.loads(source.expanduser().read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"Could not read theme import: {error}") from error
-    if not isinstance(data, dict) or data.get("version") != 1:
+    if not isinstance(data, dict) or type(data.get("version")) is not int or data.get("version") != 1:
         raise ValueError("Theme import has an unsupported format")
     return save_preset(data.get("name"), data.get("colors"), path)
 
