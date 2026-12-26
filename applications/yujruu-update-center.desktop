@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Yujruu Update Center
+Comment=Review package updates and launch an authorized update transaction
+Exec=qs -p /usr/share/yujruu-os/apps/update-center/main.qml
+Icon=system-software-update
+Terminal=false
+Categories=System;Settings;
