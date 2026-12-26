@@ -145,14 +145,16 @@ class UpdateCoordinatorTests(unittest.TestCase):
         self.assertEqual(result["transaction"]["status"], "interrupted-by-user")
 
     def test_pre_snapshot_failure_prevents_package_manager(self):
-        with (
-            mock.patch.object(update_coordinator.os, "geteuid", return_value=0),
-            mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {}}),
-            mock.patch.object(update_coordinator, "create_snapshot", side_effect=update_coordinator.SnapshotError("snapper failed")),
-            mock.patch.object(update_coordinator.subprocess, "run") as package_manager,
-            self.assertRaises(update_coordinator.UpdateError),
-        ):
-            update_coordinator.run_update(confirmed=True)
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                mock.patch.object(update_coordinator.os, "geteuid", return_value=0),
+                mock.patch.object(update_coordinator, "UPDATE_STATE_DIR", Path(temporary)),
+                mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {}}),
+                mock.patch.object(update_coordinator, "create_snapshot", side_effect=update_coordinator.SnapshotError("snapper failed")),
+                mock.patch.object(update_coordinator.subprocess, "run") as package_manager,
+                self.assertRaises(update_coordinator.UpdateError),
+            ):
+                update_coordinator.run_update(confirmed=True)
         package_manager.assert_not_called()
 
 
