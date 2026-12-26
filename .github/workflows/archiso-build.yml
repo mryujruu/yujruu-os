@@ -55,7 +55,7 @@ jobs:
                 python-pillow python-dbus-next quickshell hyprland \
                 qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat gtk3 \
                 pipewire wireplumber networkmanager sddm xorg-server xorg-xauth awww foot \
-                btrfs-progs snapper brightnessctl grim slurp wl-clipboard pciutils \
+                btrfs-progs snapper polkit-gnome brightnessctl grim slurp wl-clipboard pciutils \
                 kcoreaddons kpmcore libpwquality yaml-cpp
               useradd --create-home builder
               mkdir -p /var/tmp/yujruu-src
