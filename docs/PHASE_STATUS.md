@@ -26,7 +26,7 @@ A phase is not fully verified until its source audit, automated checks, and runt
 | 5 — Reliability / recovery | Recovery Center, manifest-verified restore review, Update Center, and PolicyKit helper are present. | Head `dd1de4b5`: 192 tests and 137 subtests; Python quality/QML passed. | Not verified. | Disposable Btrfs VM tests for snapshots, interrupted updates, rollback, and package database recovery. |
 | 6 — Core / experience modes | Core daemon, IPC/CLI, Daily/Gaming modes, Full Experience Switch, and prior reliability features are present. | Current head `0372ec54`: 215 tests and 140 subtests; Python quality/QML passed. | Not verified. | User daemon lifecycle, D-Bus behavior, mode switching, restart, and persistence in a live session. |
 | 7 — Applications / performance / security | Hardware Center, Observatory, Command Center, clipboard/screenshot, performance and security source work are present. | Head `16e34407`: 245 tests and 155 subtests; Python quality/QML passed. Distribution profile validation passed; ISO job was skipped. | Not verified. | Hardware inventory accuracy, screenshot/clipboard behavior, permission review, and performance baselines. |
-| 8 — Distribution / installer source | UEFI/GRUB Archiso profile, Calamares recipe, package layout, SDDM session, systemd-sysusers live-account setup, live shell setup, and packaging checks are present. | Head `2bdd13e5`: 285 tests and 223 subtests passed; Python quality (including Hyprland Lua syntax), QML syntax parsing, and distribution profile-validation passed. Package build validation is running; ISO build is skipped by design. | Not verified. | Source/package audit now; later, at the final stage, explicit ISO build and disposable-VM boot/installer verification. |
+| 8 — Distribution / installer source | UEFI/GRUB Archiso profile, Calamares recipe, package layout, SDDM session, systemd-sysusers live-account setup, live shell setup, and packaging checks are present. | Merged integration head `5b15490c`: 285 tests and 223 subtests passed; Python quality (including Hyprland Lua syntax), QML syntax parsing, and distribution profile-validation passed. Yujruu and Calamares package builds are running; ISO build is skipped by design. | Not verified. | Source/package audit now; later, at the final stage, explicit ISO build and disposable-VM boot/installer verification. |
 
 ## Current work boundary
 
@@ -41,8 +41,8 @@ The Yujruu package currently declares `license=('unknown')`. Public redistributi
 
 ## Work remaining before user-side testing
 
-1. Finish the final Yujruu and Calamares package-build validation; package dependency resolution, profile validation, Python tests, Python quality, Lua syntax, and QML syntax checks are green on the current source head.
-2. Confirm the final package-build job is green and record its result.
+1. Confirm the Yujruu and Calamares package-build job completes successfully; all other automated checks are green on merged integration head `5b15490c`.
+2. If package validation exposes a defect, fix it and rerun the full affected checks; then record the final result.
 3. Then source-side automated verification is complete; the remaining work is the user's real-device/session/hardware acceptance testing.
 4. Keep VM recovery/rollback and installer tests deferred to disposable environments; do not run them on the user's daily-use disk.
 5. Only after source work and user-side testing are complete, revisit ISO creation and installation.
