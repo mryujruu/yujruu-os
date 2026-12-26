@@ -20,6 +20,7 @@ ACTIONS: tuple[dict[str, str], ...] = (
     {"id": "performance-compare", "title": "Compare Performance Baseline", "description": "Compare current shared metrics with the saved baseline.", "category": "Performance"},
     {"id": "security-audit", "title": "Audit User Directory Permissions", "description": "Run a read-only check of Yujruu XDG directory permissions.", "category": "Security"},
     {"id": "developer-toolsets", "title": "Developer Toolsets", "description": "Inspect optional developer tool availability.", "category": "Development"},
+    {"id": "workspace-presets", "title": "Developer Workspace Presets", "description": "Create a non-overwriting project folder from a preset.", "category": "Development"},
 )
 
 
