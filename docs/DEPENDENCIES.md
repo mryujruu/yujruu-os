@@ -22,7 +22,8 @@ not Python packages and must be handled by the distribution's package layer:
 - Hyprland compositor and its IPC/runtime interfaces.
 - systemd/systemctl for service inspection and the guarded optional-service
   controller.
-- `awww` for wallpaper application.
+- `awww` for wallpaper application and transitions.
+- `xorg-server` and `xorg-xauth` for the explicitly configured X11 SDDM greeter.
 - `lscpu` and `lsblk` (util-linux) plus `lspci` (pciutils) for optional Hardware Center inventory.
 - `wl-paste` and `wl-copy` (wl-clipboard) for explicit Wayland clipboard operations.
 - `grim` for screenshot capture and `slurp` for selected-region capture; both remain optional.
