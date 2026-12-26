@@ -33,6 +33,7 @@ polkit-gnome
 thunar
 foot
 firefox
+# Resolved from the temporary local repository assembled by build-iso.sh.
 calamares
 python
 python-pillow
