@@ -1,0 +1,4 @@
+# Audit-only. These are not automatically built or installed.
+# Review availability, source, license, and reproducibility before use.
+# quickshell-git
+# pacmangr
