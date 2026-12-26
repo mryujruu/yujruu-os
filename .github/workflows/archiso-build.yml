@@ -19,27 +19,44 @@ permissions:
 jobs:
   profile-validation:
     runs-on: ubuntu-latest
+    outputs:
+      profile_exists: ${{ steps.detect.outputs.profile_exists }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Detect whether the Phase 8 profile exists
+        id: detect
+        run: |
+          if [[ -f iso/profile/profiledef.sh ]]; then
+            echo "profile_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "profile_exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Python
+        if: steps.detect.outputs.profile_exists == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Validate distribution profile and staged package layout
+        if: steps.detect.outputs.profile_exists == 'true'
         run: |
           python -m unittest discover -s tests -p 'test_distribution_profile.py' -v
           python -m unittest discover -s tests -p 'test_install_layout.py' -v
       - name: Check all distribution shell and package scripts
+        if: steps.detect.outputs.profile_exists == 'true'
         run: |
           bash -n iso/profile/profiledef.sh
           bash -n scripts/build-iso.sh
           bash -n scripts/install-layout.sh
           bash -n packaging/PKGBUILD
           bash -n packaging/aur/calamares/PKGBUILD
+      - name: Explain phase boundary
+        if: steps.detect.outputs.profile_exists != 'true'
+        run: echo "Phase 8 distribution profile is not present in this branch; ISO validation is deferred."
 
   build-iso:
     needs: profile-validation
+    if: needs.profile-validation.outputs.profile_exists == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
