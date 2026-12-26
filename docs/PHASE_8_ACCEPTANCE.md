@@ -24,10 +24,15 @@
 
 ## Automated checks
 
-- Validate required Archiso profile files and package manifest consistency.
-- Parse the profile shell script.
-- Build the ISO using Arch Linux's Archiso tooling in CI when the workflow is enabled.
-- Keep Python unit tests and QML parsing as separate checks.
+At commit `a130a159b3c99c0caed17943368b5880f7cbd2b8`:
+- Python Tests run `51922822439`: 237 passed, 149 subtests passed.
+- Python quality run `51922822430`: Python compilation, Bash syntax, unit tests, and QML parsing passed.
+- Archiso profile validation and profile shell syntax passed in run `51922822474`.
+- The ISO build step in run `51922822474` was still running when this checkpoint was recorded.
+
+The SDDM greeter configuration and Xorg package list were hardened after that checkpoint. CI must be rerun on the final head before the profile is considered source-verified.
+
+The ongoing checks validate profile structure and attempt an Archiso build; they do not replace a boot test in QEMU or on physical hardware.
 
 ## Target-system test gate
 
