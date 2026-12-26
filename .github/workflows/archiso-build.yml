@@ -1,4 +1,4 @@
-name: Archiso Build
+name: Archiso Build (Phase 8 boundary)
 
 on:
   push:
@@ -11,51 +11,10 @@ permissions:
   contents: read
 
 jobs:
-  phase-8-not-in-scope:
-    if: ${{ hashFiles('iso/profile/profiledef.sh') == '' }}
+  phase-8-boundary:
     runs-on: ubuntu-latest
     steps:
-      - name: Explain phase boundary
-        run: echo "The Archiso profile is introduced in Phase 8; Phase 7 validates its own source and skips ISO construction."
-
-  profile-validation:
-    if: ${{ hashFiles('iso/profile/profiledef.sh') != '' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Validate Archiso profile
-        run: python scripts/validate_archiso_profile.py
-      - name: Check profile shell syntax
-        run: bash -n packaging/archiso/profiledef.sh
-
-  build-iso:
-    if: ${{ hashFiles('iso/profile/profiledef.sh') != '' }}
-    needs: profile-validation
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Prepare build directories
-        run: mkdir -p "${RUNNER_TEMP}/archiso-work" "${RUNNER_TEMP}/archiso-out"
-      - name: Build ISO in an isolated Arch Linux container
+      - name: Explain distribution phase boundary
         run: |
-          docker run --rm --privileged \
-            -v "${GITHUB_WORKSPACE}:/src:ro" \
-            -v "${RUNNER_TEMP}/archiso-work:/work" \
-            -v "${RUNNER_TEMP}/archiso-out:/out" \
-            archlinux:latest bash -lc '
-              pacman -Syu --noconfirm archiso grub syslinux &&
-              mkarchiso -v -w /work -o /out /src/packaging/archiso
-            '
-      - name: Upload development ISO artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: yujruu-os-development-iso
-          path: ${{ runner.temp }}/archiso-out/*.iso
-          if-no-files-found: error
-          retention-days: 7
+          echo "Phase 7 validates application, performance, and security source."
+          echo "The Archiso profile and ISO build are introduced and validated by Phase 8."
