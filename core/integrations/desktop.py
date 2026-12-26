@@ -41,6 +41,7 @@ def capabilities() -> dict[str, bool]:
         "pipeWire": shutil.which("wpctl") is not None,
         "bluez": shutil.which("bluetoothctl") is not None,
         "hyprland": shutil.which("hyprctl") is not None,
+        "powerProfiles": shutil.which("powerprofilesctl") is not None,
     }
 
 
@@ -94,6 +95,40 @@ def bluetooth_snapshot() -> dict[str, Any]:
         "discovering": discovering.group(1).lower() == "yes" if discovering else False,
         "devices": devices,
     }
+
+
+def power_profile_snapshot() -> dict[str, Any]:
+    if not shutil.which("powerprofilesctl"):
+        return {
+            "available": False,
+            "reason": "Power Profiles control utility (powerprofilesctl) is not installed",
+        }
+    try:
+        profile = _run(["powerprofilesctl", "get"])
+    except IntegrationError as error:
+        return {"available": False, "reason": str(error)}
+    if profile not in {"balanced", "performance", "power-saver"}:
+        return {
+            "available": False,
+            "reason": f"Unsupported active power profile: {profile or 'empty response'}",
+        }
+    return {
+        "available": True,
+        "current": profile,
+        "profiles": ["balanced", "performance", "power-saver"],
+    }
+
+
+def set_power_profile(profile: str) -> dict[str, Any]:
+    if not isinstance(profile, str) or profile not in {"balanced", "performance", "power-saver"}:
+        raise ValueError("Choose balanced, performance, or power-saver")
+    _run(["powerprofilesctl", "set", profile])
+    result = power_profile_snapshot()
+    if not result.get("available"):
+        raise IntegrationError(result.get("reason", "Could not verify the active power profile"))
+    if result.get("current") != profile:
+        raise IntegrationError("Power profile command completed but the requested profile is not active")
+    return result
 
 
 def hyprland_snapshot() -> dict[str, Any]:
@@ -174,6 +209,7 @@ def snapshot() -> dict[str, Any]:
         "audio": audio_snapshot,
         "bluetooth": bluetooth_snapshot,
         "hyprland": hyprland_snapshot,
+        "powerProfiles": power_profile_snapshot,
     }
     for name, reader in readers.items():
         try:
@@ -207,6 +243,10 @@ def main() -> int:
     layout = commands.add_parser("layout-set")
     layout.add_argument("name", choices=("dwindle", "master"))
 
+    commands.add_parser("power-profile-get")
+    profile_set = commands.add_parser("power-profile-set")
+    profile_set.add_argument("profile", choices=("balanced", "performance", "power-saver"))
+
     args = parser.parse_args()
     try:
         if args.command == "snapshot":
@@ -223,6 +263,10 @@ def main() -> int:
             result = {"current": get_layout()}
         elif args.command == "layout-set":
             result = set_layout(args.name)
+        elif args.command == "power-profile-get":
+            result = power_profile_snapshot()
+        elif args.command == "power-profile-set":
+            result = set_power_profile(args.profile)
         else:
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
