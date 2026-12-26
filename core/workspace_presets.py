@@ -35,12 +35,13 @@ def create_workspace(name: str, preset_id: str, root: Path | None = None) -> dic
     parent = Path(root) if root is not None else home / "Projects"
     if not parent.is_absolute():
         parent = home / parent
-    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    resolved_parent = parent.resolve(strict=True)
-    if resolved_parent == home or home not in resolved_parent.parents:
+    resolved_candidate = parent.resolve(strict=False)
+    if resolved_candidate == home or home not in resolved_candidate.parents:
         raise WorkspaceError("Workspace root must be inside the current user's home directory")
     if parent.is_symlink():
         raise WorkspaceError("Workspace root must not be a symlink")
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    resolved_parent = parent.resolve(strict=True)
     target = resolved_parent / name
     try:
         target.mkdir(mode=0o700)
