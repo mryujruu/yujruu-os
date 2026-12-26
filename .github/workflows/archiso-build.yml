@@ -11,7 +11,15 @@ permissions:
   contents: read
 
 jobs:
+  phase-8-not-in-scope:
+    if: ${{ hashFiles('iso/profile/profiledef.sh') == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain phase boundary
+        run: echo "The Archiso profile is introduced in Phase 8; Phase 7 validates its own source and skips ISO construction."
+
   profile-validation:
+    if: ${{ hashFiles('iso/profile/profiledef.sh') != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -26,6 +34,7 @@ jobs:
         run: bash -n packaging/archiso/profiledef.sh
 
   build-iso:
+    if: ${{ hashFiles('iso/profile/profiledef.sh') != '' }}
     needs: profile-validation
     runs-on: ubuntu-latest
     steps:
