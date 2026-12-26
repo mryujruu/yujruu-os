@@ -9,7 +9,8 @@ if [[ -z "$DESTDIR" && "${EUID:-$(id -u)}" -ne 0 ]]; then
     exit 1
 fi
 
-DATA_ROOT="$DESTDIR/usr/share/yujruu-os"
+RUNTIME_DATA_ROOT="/usr/share/yujruu-os"
+DATA_ROOT="$DESTDIR$RUNTIME_DATA_ROOT"
 for tree in apps core shell wallpapers; do
     source_dir="$ROOT_DIR/$tree"
     [[ -d "$source_dir" ]] || continue
@@ -47,7 +48,7 @@ for command_name in "${!entrypoints[@]}"; do
     wrapper="$DESTDIR/usr/bin/$command_name"
     cat > "$wrapper" <<EOF
 #!/usr/bin/env bash
-export PYTHONPATH="$DATA_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$RUNTIME_DATA_ROOT${PYTHONPATH:+:$PYTHONPATH}"
 exec python3 -m "$module_name" "\$@"
 EOF
     chmod 0755 "$wrapper"
