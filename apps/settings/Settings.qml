@@ -2381,6 +2381,7 @@ FloatingWindow {
                             id: experienceModePanel
                             visible: root.currentPage === 6
                             width: parent.width
+                            clientPath: root.projectFile("../../core/ipc/client.py")
                             mainTextColor: root.mainTextColor
                             secondaryTextColor: root.secondaryTextColor
                             accentColor: root.accentColor
