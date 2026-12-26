@@ -44,7 +44,7 @@ class ScreenshotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary)
             def run(command, **kwargs):
-                Path(command[-1]).write_bytes(b"\\x89PNG\\r\\n\\x1a\\ncontent")
+                Path(command[-1]).write_bytes(b"\x89PNG\r\n\x1a\ncontent")
                 return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
             with (
                 mock.patch.object(screenshot.Path, "home", return_value=home),
