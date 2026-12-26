@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Yujruu Recovery Center
+Comment=Review configuration backups and restore files safely
+Exec=qs -p /usr/share/yujruu-os/apps/recovery/main.qml
+Icon=system-recovery
+Terminal=false
+Categories=System;Utility;
