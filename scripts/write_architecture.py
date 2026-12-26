@@ -80,6 +80,12 @@ Shared logic used by desktop components and applications.
 - Service management.
 - Reversible feature modes.
 - Diagnostics and recovery.
+- Versioned IPC contracts and shared event dispatch.
+
+The Core IPC transport is the user-session D-Bus. Its bus name, object path,
+interface, event catalog, and compatibility rules are documented in
+[ADR 0001](decisions/0001-core-ipc.md). The daemon runs as the logged-in user;
+it is not a privileged system daemon.
 
 ## Layer 4 — Background Services
 
