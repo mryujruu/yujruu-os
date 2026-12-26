@@ -38,15 +38,18 @@ def main() -> int:
     commands.add_parser("capabilities")
     switch = commands.add_parser("set-mode")
     switch.add_argument("mode", choices=("daily", "hybrid-gaming"))
+    full = commands.add_parser("set-full-experience")
+    full.add_argument("state", choices=("on", "off"))
     args = parser.parse_args()
 
     method_names = {
-        "ping": "Ping",
-        "status": "GetExperienceMode",
-        "capabilities": "GetCapabilities",
-        "set-mode": "SetExperienceMode",
+        "ping": "call_ping",
+        "status": "call_get_experience_mode",
+        "capabilities": "call_get_capabilities",
+        "set-mode": "call_set_experience_mode",
+        "set-full-experience": "call_set_full_experience_enabled",
     }
-    arguments = (args.mode,) if args.command == "set-mode" else ()
+    arguments = (args.mode,) if args.command == "set-mode" else ((args.state == "on",) if args.command == "set-full-experience" else ())
     try:
         result = asyncio.run(_call(method_names[args.command], *arguments))
     except Exception as error:
