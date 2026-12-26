@@ -144,7 +144,7 @@ class DesktopIntegrationTests(unittest.TestCase):
     def test_brightness_snapshot_parses_percent(self):
         with (
             mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/brightnessctl"),
-            mock.patch.object(desktop, "_run", return_value="backlight,amdgpu_bl0,220,255,86%"),
+            mock.patch.object(desktop, "_run", return_value="amdgpu_bl0,backlight,220,255,86%"),
         ):
             result = desktop.brightness_snapshot()
         self.assertTrue(result["available"])
@@ -166,7 +166,7 @@ class DesktopIntegrationTests(unittest.TestCase):
     def test_brightness_set_uses_bounded_percentage_and_verifies(self):
         with (
             mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/brightnessctl"),
-            mock.patch.object(desktop, "_run", side_effect=["", "backlight,amdgpu_bl0,128,255,50%"]) as run,
+            mock.patch.object(desktop, "_run", side_effect=["", "amdgpu_bl0,backlight,128,255,50%"]) as run,
         ):
             result = desktop.set_brightness(50)
         self.assertEqual(result["percent"], 50)
