@@ -1,0 +1,52 @@
+name: Archiso Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Archiso profile
+        run: python scripts/validate_archiso_profile.py
+      - name: Check profile shell syntax
+        run: bash -n packaging/archiso/profiledef.sh
+
+  build-iso:
+    needs: profile-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Prepare build directories
+        run: mkdir -p "${RUNNER_TEMP}/archiso-work" "${RUNNER_TEMP}/archiso-out"
+      - name: Build ISO in an isolated Arch Linux container
+        run: |
+          docker run --rm --privileged \
+            -v "${GITHUB_WORKSPACE}:/src:ro" \
+            -v "${RUNNER_TEMP}/archiso-work:/work" \
+            -v "${RUNNER_TEMP}/archiso-out:/out" \
+            archlinux:latest bash -lc '
+              pacman -Syu --noconfirm archiso &&
+              mkarchiso -v -w /work -o /out /src/packaging/archiso
+            '
+      - name: Upload development ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yujruu-os-development-iso
+          path: ${{ runner.temp }}/archiso-out/*.iso
+          if-no-files-found: error
+          retention-days: 7
