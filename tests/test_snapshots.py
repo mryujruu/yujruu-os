@@ -93,5 +93,10 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(run.call_args_list[1].args[0], ["snapper", "-c", "root", "rollback", "7"])
 
 
+    def test_cli_entrypoint_is_after_rollback_implementation(self):
+        source = Path(snapshots.__file__).read_text(encoding="utf-8")
+        self.assertLess(source.index("def rollback_snapshot"), source.index('if __name__ == "__main__":'))
+
+
 if __name__ == "__main__":
     unittest.main()
