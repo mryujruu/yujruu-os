@@ -16,7 +16,7 @@ from core.paths import STATE_DIR
 
 HOME = Path.home().resolve()
 BACKUP_DIR = STATE_DIR / "backups" / "config"
-ALLOWED_ROOTS = (" .config/yujruu-os", ".config/hypr", ".config/quickshell")
+ALLOWED_ROOTS = (".config/yujruu-os", ".config/hypr", ".config/quickshell")
 MAX_FILES = 20_000
 MAX_BYTES = 512 * 1024 * 1024
 
@@ -43,7 +43,7 @@ def _digest(path: Path) -> str:
 
 def create_backup(paths: list[str] | None = None) -> dict[str, Any]:
     """Archive selected allowlisted config trees; symlinks and special files are skipped."""
-    selected = paths or [str(HOME / root.strip()) for root in ALLOWED_ROOTS]
+    selected = paths or [str(HOME / root) for root in ALLOWED_ROOTS]
     files: list[Path] = []
     total = 0
     for raw in selected:
@@ -85,7 +85,8 @@ def create_backup(paths: list[str] | None = None) -> dict[str, Any]:
             info = tarfile.TarInfo("manifest.json")
             info.size = len(payload)
             info.mode = 0o600
-            archive.addfile(info, __import__("io").BytesIO(payload))
+            import io
+            archive.addfile(info, io.BytesIO(payload))
         os.chmod(temporary, 0o600)
         temporary.replace(destination)
     except Exception:
@@ -109,7 +110,7 @@ def inspect_backup(archive_path: str) -> dict[str, Any]:
                 if name.is_absolute() or ".." in name.parts or not (member.isfile() or member.isdir()):
                     raise BackupError("Backup contains an unsafe archive entry")
                 if member.name != "manifest.json" and not any(
-                    member.name == root.strip() or member.name.startswith(root.strip() + "/")
+                    member.name == root or member.name.startswith(root + "/")
                     for root in ALLOWED_ROOTS
                 ):
                     raise BackupError("Backup contains a path outside the allowlist")
