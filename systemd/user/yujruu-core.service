@@ -1,0 +1,22 @@
+[Unit]
+Description=Yujruu OS Core (user session D-Bus service)
+Documentation=https://github.com/mryujruu/yujruu-os
+After=dbus.service
+
+[Service]
+Type=dbus
+BusName=org.yujruu.Core1
+ExecStart=/usr/bin/yujruu-core-daemon
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ReadWritePaths=%h/.local/state/yujruu-os
+
+[Install]
+WantedBy=default.target
