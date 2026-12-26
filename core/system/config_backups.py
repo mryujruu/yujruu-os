@@ -208,7 +208,7 @@ def apply_staged_restore(staging_directory: str | Path, destination_directory: s
     if not destination.is_absolute():
         destination = HOME / destination
     parent = destination.parent.resolve(strict=True)
-    if parent == HOME or HOME not in parent.parents:
+    if parent != HOME and HOME not in parent.parents:
         raise BackupError("Restore destination must be a directory inside the current user's home")
     destination = parent / destination.name
     if destination.is_symlink() or (destination.exists() and not destination.is_dir()):
