@@ -27,7 +27,7 @@ def capture(mode: str = "fullscreen", copy_to_clipboard: bool = False, output_di
         raise ScreenshotError("grim is not installed")
     if mode == "region" and not shutil.which("slurp"):
         raise ScreenshotError("slurp is required for region capture")
-    destination = Path(output_dir) if output_dir else Path.home() / "Pictures" / "Screenshots"
+    destination = Path(output_dir) if output_dir else Path.home() / "screenshots"
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)
     if destination.is_symlink() or not destination.is_dir():
         raise ScreenshotError("Screenshot destination must be a regular directory")
