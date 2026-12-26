@@ -12,7 +12,7 @@ class DesktopIntegrationTests(unittest.TestCase):
                 "pipeWire": False,
                 "bluez": False,
                 "hyprland": False,
-                "powerProfiles": False,
+                "powerProfiles": False,\n                "brightness": False,
             })
 
     def test_network_snapshot_parses_devices_and_wifi_state(self):
@@ -77,6 +77,37 @@ class DesktopIntegrationTests(unittest.TestCase):
             result = desktop.set_power_profile("balanced")
         self.assertEqual(result["current"], "balanced")
         self.assertEqual(run.call_args_list[0].args[0], ["powerprofilesctl", "set", "balanced"])
+
+    def test_brightness_snapshot_parses_percent(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/brightnessctl"),
+            mock.patch.object(desktop, "_run", return_value="backlight,amdgpu_bl0,220,255,86%"),
+        ):
+            result = desktop.brightness_snapshot()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["percent"], 86)
+        self.assertEqual(result["device"], "amdgpu_bl0")
+
+    def test_brightness_snapshot_reports_missing_backend(self):
+        with mock.patch.object(desktop.shutil, "which", return_value=None):
+            result = desktop.brightness_snapshot()
+        self.assertFalse(result["available"])
+        self.assertIn("brightnessctl", result["reason"])
+
+    def test_invalid_brightness_is_rejected_before_command(self):
+        with mock.patch.object(desktop, "_run") as run:
+            with self.assertRaises(ValueError):
+                desktop.set_brightness(101)
+            run.assert_not_called()
+
+    def test_brightness_set_uses_bounded_percentage_and_verifies(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/brightnessctl"),
+            mock.patch.object(desktop, "_run", side_effect=["", "backlight,amdgpu_bl0,128,255,50%"]) as run,
+        ):
+            result = desktop.set_brightness(50)
+        self.assertEqual(result["percent"], 50)
+        self.assertEqual(run.call_args_list[0].args[0], ["brightnessctl", "set", "50%"])
 
     def test_hyprland_snapshot_requires_json_arrays(self):
         with (
