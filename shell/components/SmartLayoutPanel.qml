@@ -41,7 +41,8 @@ PanelWindow {
     Shortcut { sequence: "Ctrl+1"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.applyLayout("dwindle") }
     Shortcut { sequence: "Ctrl+2"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.applyLayout("master") }
     Shortcut { sequence: "Ctrl+R"; context: Qt.ApplicationShortcut; enabled: root.visible && root.previousLayout.length > 0; onActivated: root.applyLayout(root.previousLayout) }
-\n    IpcHandler {
+
+    IpcHandler {
         target: "yujruuSmartLayouts"
         function toggle() { root.visible = !root.visible; if (root.visible) root.refresh() }
         function open() { root.visible = true; root.refresh() }
