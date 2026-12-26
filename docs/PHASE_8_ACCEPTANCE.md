@@ -22,7 +22,7 @@
 - The live ISO's passwordless sudo rule is limited to the live user overlay; it must not be copied into the installed target package.
 - The installed package artifact must be built separately from the release-tagged source and copied to the expected package path before ISO creation.
 - Calamares is supplied as a separately reviewed package artifact; its source, dependencies, and license must be reviewed before the ISO build.
-- Package availability and names must be verified against current Arch repositories before building. AUR entries are audit-only and are not installed by the profile.
+- Package availability and names must be verified against current Arch repositories before building. AUR packages are never built automatically; Calamares is injected only as a separately built and reviewed local package artifact.
 - The Calamares sequence, package operations, SDDM autologin, live-user creation, GRUB installation, and Btrfs behavior are source configuration only until tested in a VM.
 - Secure Boot is not enabled or claimed.
 - The build script intentionally retains temporary profile/work directories after success or failure. Inspect mount state before manually removing any Archiso work directory.
