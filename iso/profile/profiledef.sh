@@ -19,5 +19,4 @@ declare -A file_permissions=(
   ["/etc/sudoers"]="0:0:440"
   ["/etc/sudoers.d/10-yujruu-live"]="0:0:440"
   ["/root"]="0:0:750"
-  ["/home/live"]="1000:1000:750"
 )
