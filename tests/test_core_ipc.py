@@ -1,4 +1,7 @@
 import unittest
+from unittest import mock
+
+from core.ipc import client
 
 from core.daemon import CoreControl
 from core.ipc.contracts import ContractError, EVENT_NAMES, validate_event
@@ -51,6 +54,40 @@ class CoreIPCTests(unittest.TestCase):
         interface = CoreControl(EventBus())
         methods = {method.name for method in interface.introspect().methods}
         self.assertTrue({"Ping", "GetCapabilities", "GetExperienceMode", "SetExperienceMode", "SetFullExperienceEnabled"} <= methods)
+
+
+
+class DbusClientTests(unittest.IsolatedAsyncioTestCase):
+    async def test_client_calls_generated_dbus_proxy_method(self):
+        class Interface:
+            async def call_get_experience_mode(self):
+                return '{"mode":"daily","fullExperienceEnabled":true}'
+
+        class Proxy:
+            def get_interface(self, name):
+                self.assertEqual(name, "org.yujruu.Core1.Control")
+                return Interface()
+
+        class Bus:
+            async def connect(self):
+                return self
+
+            async def introspect(self, name, path):
+                self.assertEqual(name, "org.yujruu.Core1")
+                self.assertEqual(path, "/org/yujruu/Core1")
+                return object()
+
+            def get_proxy_object(self, name, path, introspection):
+                return Proxy()
+
+            def disconnect(self):
+                self.disconnected = True
+
+        fake_bus = Bus()
+        with mock.patch.object(client, "MessageBus", return_value=fake_bus):
+            result = await client._call("call_get_experience_mode")
+        self.assertEqual(result["mode"], "daily")
+        self.assertTrue(fake_bus.disconnected)
 
 
 if __name__ == "__main__":
