@@ -15,6 +15,7 @@ dependencies = [
 [project.scripts]
 yujruu-core-daemon = "core.daemon:main"
 yujruu-experience-mode = "core.experience_mode_cli:main"
+yujruu-corectl = "core.ipc.client:main"
 
 [tool.setuptools.packages.find]
 include = ["core*"]
