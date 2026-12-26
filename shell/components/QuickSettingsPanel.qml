@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Controls
 
@@ -10,7 +11,7 @@ PanelWindow {
     property var themeTokens: ({})
 
     property var notificationService
-    property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var targetScreen: Quickshell.screens.find(output => Hyprland.focusedMonitor && output.name === Hyprland.focusedMonitor.name) || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     screen: targetScreen
     property string integrationPath: decodeURIComponent(Qt.resolvedUrl("../../core/integrations/desktop.py").toString().replace("file://", ""))
     property var systemState: ({ integrations: {} })
