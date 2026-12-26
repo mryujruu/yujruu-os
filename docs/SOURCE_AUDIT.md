@@ -37,6 +37,16 @@ The fix:
 
 Regression coverage was added for malformed JSON, arrays, null, strings, numbers, missing fields, and negative counters.
 
+### Cancelling the first wallpaper preview did not restore a blank/theme background
+
+**File:** `core/wallpaper/wallpaper.py`, `cancel_preview()`
+
+On a fresh profile with no saved `currentWallpaper`, Cancel restored the prior appearance and state but did not send any command to awww. The preview image therefore remained visible even though the preview was reported as cancelled.
+
+The fix restores the previous appearance first, derives its semantic canvas color through the theme-token system, and runs `awww clear <RRGGBB>` when there was no prior wallpaper. A failed clear leaves the preview metadata in place and returns failure rather than falsely completing rollback.
+
+Two regression tests cover successful clearing to the restored theme color and a failed clear preserving the active preview record.
+
 ## Verification evidence
 
 - Targeted isolated `test_config_backups.py`: **14 tests passed** against the committed fix-branch files.
@@ -50,6 +60,7 @@ Regression coverage was added for malformed JSON, arrays, null, strings, numbers
 | Area | Evidence at this checkpoint | Status |
 |---|---|---|
 | Recovery backup enumeration | Defect reproduced by input-shape analysis; regression tests added and passed | Fixed in PR #14 |
+| First wallpaper preview cancellation | Reproduced missing rollback when the prior wallpaper was unset; theme-aware awww clear and failure-preserving tests added | Fixed in PR #14 |
 | Backup staging and restore safety | Reviewed path containment, symlink rejection, archive member limits, hash verification, confirmation, pre-restore backup, and rollback logic; unit tests exist | Source reviewed; runtime restore remains unverified |
 | Experience modes | Reviewed state validation, atomic persistence, power-profile ownership and restoration logic | Source reviewed; live session remains unverified |
 | Update transaction | Reviewed root/confirmation gate, Btrfs/Snapper preflight, interactive pacman call, journal states, and post-snapshot attempt | Source reviewed; VM transaction/recovery remains deferred |
