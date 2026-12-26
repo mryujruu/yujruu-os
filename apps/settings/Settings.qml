@@ -1971,6 +1971,7 @@ FloatingWindow {
                                         text: root.notificationService
                                             ? root.notificationService.serverStatus
                                                 + (root.notificationService.serverOwner ? " · " + root.notificationService.serverOwner : "")
+                                                + " · " + root.notificationService.historyStatus
                                             : "Notification service is not connected."
                                         color: root.secondaryTextColor
                                         font.pixelSize: 9
