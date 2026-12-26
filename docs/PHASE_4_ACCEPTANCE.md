@@ -73,7 +73,7 @@ Phase 4 scope follows the current branch roadmap:
 - [ ] No unnecessary polling or leaked timers/processes.
 - [ ] No automatic destructive or privileged system changes.
 
-## Deferred verification matrix
+## Automated CI checkpoint\n\nAt commit `c936fe71839295740627cbe8b95c25fb351555b1`:\n\n- **Python Tests** run `51916682529`: passed; **134 passed, 128 subtests passed**.\n- **Python quality checks** run `51916682562`: passed. Python compilation, Bash syntax, unit tests, and the all-QML parse job completed successfully.\n- These are automated/static checks only. The Session Drawer has not been exercised against a live logind session, and the updated Shell has not been runtime-tested under Quickshell/Hyprland.\n\n## Deferred verification matrix
 
 | Area | Required verification |
 |---|---|
