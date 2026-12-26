@@ -1,0 +1,96 @@
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class DistributionProfileTests(unittest.TestCase):
+    def test_archiso_profile_targets_uefi_grub_and_linux_zen(self):
+        profile = read("iso/profile/profiledef.sh")
+        self.assertIn('bootmodes=(\'uefi.grub\')', profile)
+        self.assertIn('arch="x86_64"', profile)
+        self.assertIn('install_dir="yujruu"', profile)
+        self.assertIn("declare -A file_permissions", profile)
+        packages = read("iso/profile/packages.x86_64").splitlines()
+        package_names = [line.strip() for line in packages if line.strip() and not line.lstrip().startswith("#")]
+        self.assertEqual(len(package_names), len(set(package_names)))
+        for required in ("mkinitcpio", "mkinitcpio-archiso", "linux-zen", "grub", "sddm", "hyprland", "quickshell", "calamares"):
+            self.assertIn(required, package_names)
+
+    def test_live_grub_config_uses_archiso_label_as_root(self):
+        grub = read("iso/profile/grub/grub.cfg")
+        self.assertIn("--set=root --label %ARCHISO_LABEL%", grub)
+        self.assertIn("vmlinuz-linux-zen", grub)
+        self.assertIn("initramfs-linux-zen.img", grub)
+        self.assertIn("archisobasedir=%INSTALL_DIR%", grub)
+
+    def test_calamares_uses_manual_partitioning_and_local_package(self):
+        settings = read("iso/profile/airootfs/etc/calamares/settings.conf")
+        partition = read("iso/profile/airootfs/etc/calamares/modules/partition.conf")
+        packages = read("iso/profile/airootfs/etc/calamares/modules/packages.conf")
+        bootloader = read("iso/profile/airootfs/etc/calamares/modules/bootloader.conf")
+        services = read("iso/profile/airootfs/etc/calamares/modules/services-systemd.conf")
+        self.assertIn("partition", settings)
+        self.assertIn("packages", settings)
+        self.assertIn("services-systemd", settings)
+        self.assertIn("requiredPartitionTableType: gpt", partition)
+        self.assertIn("defaultFileSystemType: btrfs", partition)
+        self.assertIn("localInstall:", packages)
+        self.assertIn("yujruu-os-0.1.0-1-any.pkg.tar.zst", packages)
+        self.assertIn('efiBootLoader: "grub"', bootloader)
+        self.assertIn('name: "NetworkManager.service"', services)
+        self.assertIn('name: "sddm.service"', services)
+        self.assertNotIn("efiBootLoaderVar: \"\"", bootloader)
+
+    def test_live_sddm_and_session_are_configured(self):
+        sddm = read("iso/profile/airootfs/etc/sddm.conf.d/10-yujruu-live.conf")
+        session = read("iso/profile/airootfs/usr/share/wayland-sessions/yujruu.desktop")
+        hypr = read("iso/profile/airootfs/etc/skel/.config/hypr/hyprland.conf")
+        self.assertIn("User=live", sddm)
+        self.assertIn("Session=yujruu.desktop", sddm)
+        self.assertIn("Exec=Hyprland", session)
+        self.assertIn("qs -p /usr/share/yujruu-os/shell/main.qml", hypr)
+        self.assertIn("systemctl --user enable --now yujruu-core.service", hypr)
+
+    def test_live_only_sudo_rule_is_private_and_scoped_to_live_user(self):
+        sudoers = read("iso/profile/airootfs/etc/sudoers.d/10-yujruu-live")
+        profile = read("iso/profile/profiledef.sh")
+        self.assertIn("live ALL=(ALL:ALL) NOPASSWD: ALL", sudoers)
+        self.assertIn('["/etc/sudoers.d/10-yujruu-live"]="0:0:440"', profile)
+        self.assertNotIn("NOPASSWD", read("packaging/PKGBUILD"))
+
+    def test_package_layout_copies_qml_core_and_desktop_entries(self):
+        script = read("scripts/install-layout.sh")
+        for fragment in ('for tree in apps core shell wallpapers', '/usr/share/applications', '/usr/lib/systemd/user', 'RUNTIME_DATA_ROOT="/usr/share/yujruu-os"', 'core.daemon'):
+            self.assertIn(fragment, script)
+        for desktop in ("yujruu-hardware-center.desktop", "yujruu-observatory.desktop", "yujruu-command-center.desktop", "yujruu-clipboard-manager.desktop", "yujruu-screenshot-tool.desktop"):
+            self.assertTrue((ROOT / "applications" / desktop).is_file())
+
+    def test_iso_build_script_has_package_gate_and_retains_work_dirs(self):
+        script = read("scripts/build-iso.sh")
+        self.assertIn("mkarchiso", script)
+        self.assertIn("install-layout.sh", script)
+        self.assertIn("PACKAGE_FILE", script)
+        self.assertIn("mktemp -d", script)
+        self.assertNotRegex(script, r"rm\s+-rf")
+        self.assertIn("Temporary profile and work directories are intentionally retained", script)
+
+    def test_live_systemd_symlinks_exist_in_git_tree(self):
+        # Checkout preserves Git mode 120000 for these links.
+        for path in (
+            "iso/profile/airootfs/etc/systemd/system/default.target",
+            "iso/profile/airootfs/etc/systemd/system/display-manager.service",
+            "iso/profile/airootfs/etc/systemd/system/graphical.target.wants/sddm.service",
+            "iso/profile/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service",
+            "iso/profile/airootfs/etc/systemd/system/multi-user.target.wants/bluetooth.service",
+        ):
+            self.assertTrue((ROOT / path).is_symlink(), path)
+
+
+if __name__ == "__main__":
+    unittest.main()
