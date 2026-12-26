@@ -112,7 +112,7 @@ def load_json(path, default):
             path.read_text(encoding="utf-8")
         )
 
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
         return default.copy()
 
 
@@ -227,17 +227,13 @@ def load_preview():
     return preview
 
 
-def clear_preview():
+def clear_preview() -> bool:
     try:
-        PREVIEW_FILE.unlink(
-            missing_ok=True
-        )
-
+        PREVIEW_FILE.unlink(missing_ok=True)
+        return True
     except OSError as error:
-        print(
-            f"Preview cleanup warning: {error}",
-            file=sys.stderr,
-        )
+        print(f"Preview cleanup failed: {error}", file=sys.stderr)
+        return False
 
 
 # --------------------------------------------------
@@ -791,8 +787,9 @@ def commit_preview():
 
     try:
         save_state(state)
-
-        clear_preview()
+        if not clear_preview():
+            print("Wallpaper was applied, but its preview rollback record could not be cleared.", file=sys.stderr)
+            return False
 
         print(
             f"Wallpaper confirmed: {image.name}"
@@ -856,8 +853,8 @@ def cancel_preview():
 
         # Restore the previous wallpaper state.
         save_state(previous_state)
-
-        clear_preview()
+        if not clear_preview():
+            raise OSError("Could not clear the wallpaper preview rollback record")
 
         print(
             "Wallpaper preview cancelled."
@@ -962,8 +959,8 @@ def main():
         # Clear the preview only after successful application.
         applied = apply_wallpaper(args.path)
 
-        if applied:
-            clear_preview()
+        if applied and not clear_preview():
+            applied = False
 
         sys.exit(
             0 if applied else 1

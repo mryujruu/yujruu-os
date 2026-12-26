@@ -41,6 +41,36 @@ class WorkspacePresetTests(unittest.TestCase):
                 workspace_presets.create_workspace("demo", "web", outside)
             self.assertFalse(outside.exists())
 
+    def test_list_presets_returns_detached_nested_data(self):
+        listed = workspace_presets.list_presets()
+        web = next(item for item in listed if item["id"] == "web")
+        web["folders"].append("../escape")
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            with mock.patch.object(workspace_presets.Path, "home", return_value=home):
+                result = workspace_presets.create_workspace("safe-project", "web")
+            target = Path(result["path"])
+            self.assertFalse((home / "escape").exists())
+            self.assertEqual(result["folders"], ["src", "public", "docs"])
+
+    def test_unsafe_mutated_preset_folder_is_rejected(self):
+        original = workspace_presets.PRESETS["web"]["folders"]
+        workspace_presets.PRESETS["web"]["folders"] = ["../escape"]
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                home = Path(temporary) / "home"
+                home.mkdir()
+                with mock.patch.object(workspace_presets.Path, "home", return_value=home), self.assertRaisesRegex(workspace_presets.WorkspaceError, "unsafe folder"):
+                    workspace_presets.create_workspace("unsafe-project", "web")
+                self.assertFalse((Path(temporary) / "escape").exists())
+        finally:
+            workspace_presets.PRESETS["web"]["folders"] = original
+
+    def test_non_string_preset_id_is_rejected(self):
+        with self.assertRaises(workspace_presets.WorkspaceError):
+            workspace_presets.create_workspace("demo", [])
+
     def test_invalid_workspace_name_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"

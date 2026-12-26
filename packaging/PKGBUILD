@@ -68,11 +68,18 @@ sha256sums=()
 build() {
   cd "$startdir/.."
   test -f pyproject.toml
-  python -m build --wheel --no-isolation
 }
 
 package() {
   cd "$startdir/.."
-  python -m installer --destdir="$pkgdir" dist/*.whl
+  (
+    wheel_dir="$(mktemp -d)"
+    trap 'rm -rf -- "$wheel_dir"' EXIT
+    python -m build --wheel --no-isolation --outdir "$wheel_dir"
+    shopt -s nullglob
+    wheels=("$wheel_dir"/*.whl)
+    [[ "${#wheels[@]}" -eq 1 ]]
+    python -m installer --destdir="$pkgdir" "${wheels[0]}"
+  )
   DESTDIR="$pkgdir" bash scripts/install-layout.sh
 }

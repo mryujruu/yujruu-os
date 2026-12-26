@@ -10,5 +10,10 @@ if [[ "$#" -ne 0 ]]; then
     exit 2
 fi
 
+export PATH="/usr/bin:/usr/sbin"
+export HOME="/root"
+export LANG="C.UTF-8"
+export PYTHONNOUSERSITE=1
 export PYTHONPATH="/usr/share/yujruu-os"
-exec /usr/bin/python3 -m core.system.update_coordinator --confirm-system-update
+unset PYTHONHOME
+exec /usr/bin/python3 -P -m core.system.update_coordinator --confirm-system-update

@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Detect whether the Phase 8 profile exists
         id: detect
         run: |
@@ -62,14 +64,16 @@ jobs:
 
   package-validation:
     needs: profile-validation
-    if: needs.profile-validation.outputs.profile_exists == 'true' && (github.event_name != 'workflow_dispatch' || inputs.build_iso != true)
+    if: needs.profile-validation.outputs.profile_exists == 'true' && (github.event_name != 'workflow_dispatch' || inputs.build_iso != true || github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Build Yujruu and Calamares packages only (no ISO)
         run: |
-          docker run --rm --privileged -v "${GITHUB_WORKSPACE}:/src" archlinux:latest bash -euc '
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src" archlinux:latest bash -euc '
             pacman -Syu --noconfirm --needed \
               base-devel python python-build python-installer python-setuptools python-wheel python-pillow python-dbus-next \
               cmake extra-cmake-modules libglvnd ninja qt6-tools qt6-translations \
@@ -93,11 +97,13 @@ jobs:
 
   build-iso:
     needs: profile-validation
-    if: github.event_name == 'workflow_dispatch' && inputs.build_iso == true && needs.profile-validation.outputs.profile_exists == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.build_iso == true && needs.profile-validation.outputs.profile_exists == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Prepare ISO output and retained build directories
         run: |
           mkdir -p "${RUNNER_TEMP}/iso-out" "${RUNNER_TEMP}/iso-work"

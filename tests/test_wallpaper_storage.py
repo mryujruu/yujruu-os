@@ -17,6 +17,24 @@ with mock.patch.dict(sys.modules, {"PIL": _pillow}):
 
 
 class WallpaperStorageTests(unittest.TestCase):
+    def test_commit_preview_reports_failure_when_rollback_record_cannot_be_cleared(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "preview.png"
+            image.write_bytes(b"image")
+            preview = {
+                "active": True,
+                "previewWallpaper": str(image),
+                "previousState": {"currentWallpaper": None},
+                "previousAppearance": {"themePreset": "deep-dark"},
+            }
+            with (
+                mock.patch.object(wallpaper, "load_preview", return_value=preview),
+                mock.patch.object(wallpaper, "save_state") as save_state,
+                mock.patch.object(wallpaper, "clear_preview", return_value=False),
+            ):
+                self.assertFalse(wallpaper.commit_preview())
+            save_state.assert_called_once()
+
     def test_cancel_preview_clears_to_theme_background_when_no_previous_wallpaper(self):
         preview = {
             "active": True,
@@ -28,7 +46,7 @@ class WallpaperStorageTests(unittest.TestCase):
             mock.patch.object(wallpaper, "load_preview", return_value=preview),
             mock.patch.object(wallpaper.appearance, "write_config") as write_appearance,
             mock.patch.object(wallpaper, "save_state") as save_state,
-            mock.patch.object(wallpaper, "clear_preview") as clear_preview,
+            mock.patch.object(wallpaper, "clear_preview", return_value=True) as clear_preview,
             mock.patch.object(wallpaper.subprocess, "run", return_value=types.SimpleNamespace(returncode=0, stderr="")) as run,
             mock.patch("core.theme.tokens.refresh_from_appearance", return_value={"background.canvas": "#09090B"}),
         ):

@@ -1,5 +1,6 @@
 import json
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -58,6 +59,27 @@ class WallpaperLibraryTests(unittest.TestCase):
         stored = library.load_library(self.path)
         self.assertEqual(stored["playlists"][0]["items"], [str(Path("/tmp/a.png").resolve())])
         self.assertTrue(stored["schedule"]["enabled"])
+
+    def test_equal_quiet_hours_are_rejected_when_loading_library(self):
+        data = library._copy_default()
+        data["schedule"]["quietHours"] = {"enabled": True, "start": "09:00", "end": "09:00"}
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "must be different"):
+            library.load_library(self.path)
+
+    def test_library_lock_serializes_mutations(self):
+        acquired = threading.Event()
+        started = threading.Event()
+        def worker():
+            started.set()
+            with library._library_lock(self.path): acquired.set()
+        with library._library_lock(self.path):
+            thread = threading.Thread(target=worker)
+            thread.start()
+            self.assertTrue(started.wait(1))
+            self.assertFalse(acquired.wait(0.05))
+        self.assertTrue(acquired.wait(1))
+        thread.join(timeout=1)
 
     def test_naive_schedule_timestamps_are_rejected(self):
         data = library._copy_default()
@@ -135,6 +157,15 @@ class WallpaperLibraryTests(unittest.TestCase):
             self.assertEqual(saved["collections"][0]["items"], [str(existing.resolve())])
             self.assertEqual(saved["favorites"], [])
 
+    def test_reconfiguring_schedule_clears_stale_pending_wallpaper(self):
+        playlist = library.create_playlist("Original", ["/tmp/one.png"], self.path)
+        library.configure_schedule(True, 2, playlist["id"], self.path)
+        library.set_pending_wallpaper("/tmp/one.png", self.path)
+        replacement = library.create_playlist("Replacement", ["/tmp/two.png"], self.path)
+        schedule = library.configure_schedule(True, 4, replacement["id"], self.path)
+        self.assertIsNone(schedule["pendingWallpaper"])
+        self.assertEqual(schedule["playlistId"], replacement["id"])
+
     def test_schedule_pause_preserves_rotation_configuration(self):
         playlist = library.create_playlist("Rotation", ["/tmp/a.png"], self.path)
         library.configure_schedule(True, 6, playlist["id"], self.path)
@@ -187,6 +218,25 @@ class WallpaperLibraryTests(unittest.TestCase):
             handler.redirect_request(
                 request, None, 302, "Found", {}, "https://127.0.0.1/private"
             )
+
+    def test_wallhaven_import_does_not_overwrite_target_created_after_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory)
+            target = destination / "wallhaven-abc123.jpg"
+            response = mock.MagicMock()
+            response.status = 200
+            response.geturl.return_value = "https://w.wallhaven.cc/full/ab/wallhaven-abc123.jpg"
+            response.headers.get_content_type.return_value = "image/jpeg"
+            response.read.return_value = b"image-bytes"
+            response.__enter__.return_value = response
+            real_link = library.os.link
+            def racing_link(source, target_path, **kwargs):
+                Path(target_path).write_bytes(b"other process")
+                return real_link(source, target_path, **kwargs)
+            with mock.patch.object(library, "_open_trusted", return_value=response), mock.patch.object(library.os, "link", side_effect=racing_link):
+                with self.assertRaises(FileExistsError):
+                    library.download_wallhaven_image("https://w.wallhaven.cc/full/ab/wallhaven-abc123.jpg", destination, wallhaven_id="abc123")
+            self.assertEqual(target.read_bytes(), b"other process")
 
     def test_wallhaven_rejects_untrusted_image_hosts(self):
         with self.assertRaises(ValueError):

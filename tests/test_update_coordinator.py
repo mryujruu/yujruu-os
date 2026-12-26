@@ -41,6 +41,23 @@ class UpdateCoordinatorTests(unittest.TestCase):
         with mock.patch.object(update_coordinator.os, "geteuid", return_value=0), self.assertRaises(update_coordinator.UpdateError):
             update_coordinator.run_update(confirmed=False)
 
+    def test_update_lock_keeps_journal_directory_readable(self):
+        import stat
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(update_coordinator, "UPDATE_STATE_DIR", Path(temporary)):
+            with update_coordinator._exclusive_update_lock():
+                directory = Path(temporary) / "updates"
+                lock_file = directory / "transaction.lock"
+                self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o755)
+                self.assertEqual(stat.S_IMODE(lock_file.stat().st_mode), 0o600)
+
+    def test_invalid_utf8_journal_is_reported_as_corrupt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "updates"
+            directory.mkdir()
+            (directory / "last-transaction.json").write_bytes(b"\xff")
+            result = update_coordinator.last_transaction(Path(temporary))
+            self.assertEqual(result, {"available": True, "status": "journal-corrupt"})
+
     def test_exclusive_update_lock_rejects_concurrent_transaction(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(update_coordinator, "UPDATE_STATE_DIR", Path(temporary)):
             with update_coordinator._exclusive_update_lock():

@@ -16,6 +16,11 @@ for tree in apps core shell wallpapers; do
     [[ -d "$source_dir" ]] || continue
     while IFS= read -r -d '' source_file; do
         relative="${source_file#"$ROOT_DIR/"}"
+        case "$relative" in
+            core/add-*.py|core/classify-services.py|core/connect-*.py|core/filter-services.py|core/fix-services.py|core/update-service-cards.py)
+                continue
+                ;;
+        esac
         install -Dm644 "$source_file" "$DATA_ROOT/$relative"
     done < <(find "$source_dir" -type f -print0)
 done

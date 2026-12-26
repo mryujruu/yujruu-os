@@ -1,6 +1,9 @@
 import unittest
+from pathlib import Path
 
 from core import command_center
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class CommandCenterTests(unittest.TestCase):
@@ -12,6 +15,12 @@ class CommandCenterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             command_center.search("", 0)
         self.assertLessEqual(len(command_center.search("", 3)), 3)
+
+    def test_qml_serializes_actions_and_reports_empty_success(self):
+        qml = (ROOT / "apps" / "command-center" / "main.qml").read_text(encoding="utf-8")
+        self.assertIn("if (runner.running)", qml)
+        self.assertIn("root.currentAction + \" completed.\"", qml)
+        self.assertIn("runErrors.text.trim() || \"Action failed.\"", qml)
 
     def test_catalog_never_resolves_arbitrary_commands(self):
         with self.assertRaises(ValueError):

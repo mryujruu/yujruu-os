@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -45,6 +47,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Qt QML validation tools
         run: |
@@ -53,6 +57,7 @@ jobs:
 
       - name: Parse all QML files
         run: |
+          set -euo pipefail
           QMLLINT="$(command -v qmllint || printf '/usr/lib/qt6/bin/qmllint')"
           test -x "$QMLLINT"
           find . -type f -name '*.qml' -print0 | xargs -0 -r -n1 "$QMLLINT" --ignore-settings 2>&1 | tee qml-lint.log

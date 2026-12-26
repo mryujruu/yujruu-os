@@ -36,6 +36,16 @@ class InstallLayoutTests(unittest.TestCase):
             self.assertNotIn("/must-not-be-baked-into-wrapper", generated)
             self.assertIn('exec python3 -m "core.daemon" "$@"', generated)
 
+            installed_core = destination / "usr" / "share" / "yujruu-os" / "core"
+            self.assertTrue((installed_core / "daemon.py").is_file())
+            for developer_script in (
+                "add-protection-status.py", "add-service-filters.py", "add-service-search.py",
+                "add-services.py", "classify-services.py", "connect-database.py",
+                "connect-services.py", "filter-services.py", "fix-services.py",
+                "update-service-cards.py",
+            ):
+                self.assertFalse((installed_core / developer_script).exists(), developer_script)
+
             service = destination / "usr" / "lib" / "systemd" / "user" / "yujruu-core.service"
             self.assertTrue(service.is_file())
             service_config = service.read_text(encoding="utf-8")
