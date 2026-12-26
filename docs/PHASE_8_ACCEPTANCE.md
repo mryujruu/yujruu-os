@@ -35,11 +35,15 @@
 
 ## Automated verification
 
-- Validate shell syntax for the ISO and package scripts.
-- Validate profiledef required values, package manifest entries, absence of duplicates, and the Archiso initramfs hook configuration.
-- Validate Calamares module sequence (package installation before user creation), manual partitioning, GRUB, and SDDM configuration.
-- Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, `systemd-sysusers` live-account provisioning, `systemd-tmpfiles` home setup, and the fixed update helper.
-- Do not claim a bootable ISO until an actual Archiso build succeeds.
+Latest integrated Phase 8 source head: `e55acd0dba6053b401bdf4c30cc0b86a788f6106` (the subsequent status-only commit does not change build inputs).
+
+- Python Tests: **285 passed, 223 subtests passed**.
+- Python compilation/quality checks and Hyprland Lua syntax validation passed.
+- QML parsing passed. Ubuntu CI does not include Quickshell's QML modules, so unresolved Quickshell type/import warnings are expected and runtime validation remains required.
+- Distribution profile and staged package-layout validation passed.
+- Yujruu OS package `0.1.0-1` and Calamares package `3.4.2-2` both built successfully in the Arch container.
+- ISO build job was skipped intentionally; no ISO was created.
+- A non-fatal fakeroot diagnostic appeared during package construction, but makepkg completed and the expected package artifacts were verified by the workflow.
 
 ## Deferred runtime/release test gate
 
