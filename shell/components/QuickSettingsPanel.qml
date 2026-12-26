@@ -82,8 +82,9 @@ PanelWindow {
     Process {
         id: actionProcess
         stdout: StdioCollector { }
+        stderr: StdioCollector { id: actionErrors }
         onExited: (exitCode) => {
-            root.statusText = exitCode === 0 ? "Change applied" : "Action failed"
+            root.statusText = exitCode === 0 ? "Change applied" : (actionErrors.text.trim() || "Action failed")
             root.refresh()
         }
     }

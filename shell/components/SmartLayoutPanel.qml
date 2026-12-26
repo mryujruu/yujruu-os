@@ -53,14 +53,20 @@ PanelWindow {
                     root.currentLayout = JSON.parse(text).current
                     root.statusText = "Current layout: " + root.currentLayout
                 } catch (error) {
-                    root.statusText = "Could not read current layout"
+                    root.statusText = "Current layout is unsupported or unavailable"
                 }
             }
+        }
+        stderr: StdioCollector { id: layoutReadErrors }
+        onExited: (exitCode) => {
+            if (exitCode !== 0 && layoutReadErrors.text.trim().length)
+                root.statusText = layoutReadErrors.text.trim()
         }
     }
 
     Process {
         id: layoutWriter
+        stderr: StdioCollector { id: layoutWriteErrors }
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -75,7 +81,9 @@ PanelWindow {
         }
         onExited: (exitCode) => {
             if (exitCode !== 0)
-                root.statusText = "Hyprland rejected the layout change"
+                root.statusText = layoutWriteErrors.text.trim() || "Hyprland rejected the layout change"
+            else
+                root.refresh()
         }
     }
 
