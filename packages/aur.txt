@@ -1,4 +1,4 @@
-# Audit-only. These are not automatically built or installed.
-# Review availability, source, license, and reproducibility before use.
-# quickshell-git
-# pacmangr
+# AUR package artifacts are built separately and injected through a temporary local pacman repository.
+calamares # required for the live installer; review and build separately
+# quickshell-git # optional development build; official quickshell is preferred
+# pacmangr # optional package-management frontend
