@@ -1,0 +1,108 @@
+name: Distribution and ISO Build
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+  pull_request:
+    branches: ["**"]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-validation:
+    runs-on: ubuntu-latest
+    outputs:
+      profile_exists: ${{ steps.detect.outputs.profile_exists }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Detect whether the Phase 8 profile exists
+        id: detect
+        run: |
+          if [[ -f iso/profile/profiledef.sh ]]; then
+            echo "profile_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "profile_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Python
+        if: steps.detect.outputs.profile_exists == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate distribution profile and staged package layout
+        if: steps.detect.outputs.profile_exists == 'true'
+        run: |
+          python -m unittest discover -s tests -p 'test_distribution_profile.py' -v
+          python -m unittest discover -s tests -p 'test_install_layout.py' -v
+      - name: Check all distribution shell and package scripts
+        if: steps.detect.outputs.profile_exists == 'true'
+        run: |
+          bash -n iso/profile/profiledef.sh
+          bash -n scripts/build-iso.sh
+          bash -n scripts/install-layout.sh
+          bash -n packaging/PKGBUILD
+          bash -n packaging/aur/calamares/PKGBUILD
+      - name: Explain phase boundary
+        if: steps.detect.outputs.profile_exists != 'true'
+        run: echo "Phase 8 distribution profile is not present in this branch; ISO validation is deferred."
+
+  build-iso:
+    needs: profile-validation
+    if: needs.profile-validation.outputs.profile_exists == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Prepare ISO output and retained build directories
+        run: |
+          mkdir -p "${RUNNER_TEMP}/iso-out" "${RUNNER_TEMP}/iso-work"
+      - name: Build Yujruu and Calamares packages, then build ISO
+        run: |
+          docker run --rm --privileged \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -v "${RUNNER_TEMP}/iso-out:/out" \
+            -v "${RUNNER_TEMP}/iso-work:/tmp" \
+            archlinux:latest bash -euc '
+              pacman -Syu --noconfirm --needed \
+                archiso base-devel grub efibootmgr dosfstools pacman-contrib \
+                cmake extra-cmake-modules libglvnd ninja qt6-tools qt6-translations \
+                python python-build python-installer python-setuptools python-wheel \
+                python-pillow python-dbus-next quickshell hyprland \
+                qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat gtk3 \
+                pipewire wireplumber networkmanager sddm xorg-server xorg-xauth awww foot \
+                btrfs-progs snapper polkit-gnome brightnessctl grim slurp wl-clipboard pciutils \
+                kcoreaddons kpmcore libpwquality yaml-cpp
+              useradd --create-home builder
+              mkdir -p /var/tmp/yujruu-src
+              cp -a /src/apps /src/core /src/shell /src/wallpapers /src/applications /src/scripts /src/systemd /src/pyproject.toml /src/requirements.txt /src/packaging /var/tmp/yujruu-src/
+              chown -R builder:builder /var/tmp/yujruu-src
+              runuser -u builder -- bash -lc "cd /var/tmp/yujruu-src/packaging && makepkg --noconfirm --cleanbuild"
+              runuser -u builder -- bash -lc "cd /var/tmp/yujruu-src/packaging/aur/calamares && makepkg --noconfirm --cleanbuild"
+              install -Dm644 /var/tmp/yujruu-src/packaging/yujruu-os-0.1.0-1-any.pkg.tar.zst /src/packaging/yujruu-os-0.1.0-1-any.pkg.tar.zst
+              CALAMARES_PACKAGE="$(find /var/tmp/yujruu-src/packaging/aur/calamares -maxdepth 1 -type f -name 'calamares-[0-9]*-x86_64.pkg.tar.zst' -print -quit)"
+              test -n "$CALAMARES_PACKAGE"
+              install -Dm644 "$CALAMARES_PACKAGE" /src/packaging/calamares.pkg.tar.zst
+              bash /src/scripts/build-iso.sh /out
+            '
+      - name: Upload development ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yujruu-os-development-iso
+          path: ${{ runner.temp }}/iso-out/*.iso
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload retained Archiso work directories
+        uses: actions/upload-artifact@v4
+        with:
+          name: yujruu-os-archiso-work
+          path: ${{ runner.temp }}/iso-work/*
+          if-no-files-found: warn
+          retention-days: 3

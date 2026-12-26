@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yujruu Observatory
+Comment=Inspect system health and shared performance metrics
+Exec=qs -p /usr/share/yujruu-os/apps/observatory/main.qml
+TryExec=qs
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
