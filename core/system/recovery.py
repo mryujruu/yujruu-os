@@ -87,7 +87,9 @@ def _safe_destination(raw: str | Path) -> Path:
         current = current / part
         if current.is_symlink():
             raise RecoveryError("Restore destination contains a symlink")
-        if current.exists() and not current.is_dir():
+        if not current.exists():
+            raise RecoveryError("Restore destination parent directory must already exist")
+        if not current.is_dir():
             raise RecoveryError("Restore destination parent is not a directory")
     if destination.is_symlink() or (destination.exists() and not destination.is_dir()):
         raise RecoveryError("Restore destination must be a regular directory")
