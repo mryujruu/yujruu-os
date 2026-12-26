@@ -11,13 +11,14 @@
 - systemd user service unit and Python package entry points.
 - Versioned, atomic, private experience-mode state.
 - Daily mode is the default; Hybrid Gaming Mode is a reversible overlay.
+- Full Experience Switch is a separate persisted boolean preference, exposed through the Core D-Bus API, CLI, and Settings panel. Mode transitions preserve this preference.
 - Gaming Mode changes only the supported power profile, records the previous value, and restores it only if the current value is still the value Gaming Mode applied.
 - Unsupported controls are reported as warnings; protected services, application installation, user data, and system-wide settings are not modified.
 
 ## Explicit limitations
 
 - The daemon runs on the user session bus and performs no privileged operations.
-- Full Quickshell/Settings D-Bus client integration and user-facing mode controls remain a target-session integration gate.
+- The Settings panel and one-shot D-Bus client are implemented at source level; their live Quickshell/D-Bus lifecycle and UI behavior remain a target-session integration gate.
 - GameMode and compositor-specific optimizations remain capability-gated and are not claimed active.
 - Rust is not introduced: no profiling evidence currently justifies a second core language.
 - Core daemon packaging and systemd user-unit installation must be verified in the actual package/install layout.
