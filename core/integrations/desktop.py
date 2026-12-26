@@ -141,7 +141,7 @@ def brightness_snapshot() -> dict[str, Any]:
         if len(fields) >= 5:
             try:
                 current, maximum = int(fields[2]), int(fields[3])
-                percent_match = re.search(r"(\d+)%, fields[4])
+                percent_match = re.search(r"(\d+)%", fields[4])
                 percent = int(percent_match.group(1)) if percent_match else round(current * 100 / maximum)
                 if maximum <= 0:
                     raise ValueError("invalid maximum")
