@@ -77,6 +77,8 @@ def _safe_destination(raw: str | Path) -> Path:
         relative = destination.relative_to(engine.HOME)
     except ValueError as error:
         raise RecoveryError("Restore destination must be inside the current user's home") from error
+    if any(part in {"", ".", ".."} for part in relative.parts):
+        raise RecoveryError("Restore destination contains unsafe path components")
     if not relative.parts:
         raise RecoveryError("Restoring over the entire home directory is not allowed")
 
