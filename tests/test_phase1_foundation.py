@@ -65,6 +65,12 @@ class Phase1FoundationTests(unittest.TestCase):
             with self.subTest(path=str(path)):
                 self.assertNotIn(forbidden, path.read_text(encoding="utf-8"))
 
+    def test_core_user_service_allows_only_its_managed_state_directory_to_write(self):
+        service = (ROOT / "systemd" / "user" / "yujruu-core.service").read_text(encoding="utf-8")
+        self.assertIn("ProtectHome=read-only", service)
+        self.assertIn("StateDirectory=yujruu-os", service)
+        self.assertIn("ReadWritePaths=%S/yujruu-os", service)
+
 
 if __name__ == "__main__":
     unittest.main()
