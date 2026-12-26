@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yujruu Hardware Center
+Comment=Inspect hardware and firmware information
+Exec=qs -p /usr/share/yujruu-os/apps/hardware/main.qml
+TryExec=qs
+Icon=computer
+Terminal=false
+Categories=System;HardwareSettings;
