@@ -17,6 +17,8 @@ The current codebase targets a Linux/Wayland desktop. These integrations are
 not Python packages and must be handled by the distribution's package layer:
 
 - Quickshell and Qt Quick modules used by QML applications.
+- `qt6-5compat` for the `Qt5Compat.GraphicalEffects` import used by the Dock.
+- `gtk3` for `gtk-launch`, which the application scanner uses to launch installed desktop entries.
 - Hyprland compositor and its IPC/runtime interfaces.
 - systemd/systemctl for service inspection and the guarded optional-service
   controller.
