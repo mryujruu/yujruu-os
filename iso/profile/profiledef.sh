@@ -20,4 +20,5 @@ declare -A file_permissions=(
   ["/etc/sudoers.d/10-yujruu-live"]="0:0:440"
   ["/root"]="0:0:750"
   ["/home/live"]="1000:1000:750"
+  ["/usr/local/libexec/yujruu-create-live-user"]="0:0:755"
 )
