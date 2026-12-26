@@ -58,7 +58,8 @@ PanelWindow {
         else if (signalName === "notifications") openNotificationsRequested()
     }
 
-    IpcHandler {
+    Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.visible = false }
+\n    IpcHandler {
         target: "yujruuQuickSettings"
         function toggle() { root.visible = !root.visible; if (root.visible) root.refresh() }
         function open() { root.visible = true; root.refresh() }
