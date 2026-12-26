@@ -53,7 +53,28 @@ class ConfigBackupTests(unittest.TestCase):
     def test_list_backups_ignores_invalid_manifests(self):
         with self._patch_paths():
             self.backup_dir.mkdir(parents=True)
-            (self.backup_dir / "bad.tar.gz.json").write_text("{", encoding="utf-8")
+            invalid_manifests = {
+                "malformed.tar.gz.json": "{",
+                "array.tar.gz.json": "[]",
+                "null.tar.gz.json": "null",
+                "string.tar.gz.json": '"not-a-manifest"',
+                "number.tar.gz.json": "42",
+                "missing-fields.tar.gz.json": json.dumps({
+                    "schemaVersion": 1,
+                    "archive": "missing-fields.tar.gz",
+                }),
+                "negative-count.tar.gz.json": json.dumps({
+                    "schemaVersion": 1,
+                    "name": "invalid",
+                    "createdAt": "20261226",
+                    "archive": "negative-count.tar.gz",
+                    "fileCount": -1,
+                    "totalBytes": 0,
+                }),
+            }
+            for filename, content in invalid_manifests.items():
+                (self.backup_dir / filename).write_text(content, encoding="utf-8")
+
             self.assertEqual(config_backups.list_backups(), [])
 
     def test_list_backups_rejects_manifest_archive_path_traversal(self):

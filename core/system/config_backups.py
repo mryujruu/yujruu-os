@@ -130,13 +130,28 @@ def list_backups() -> list[dict[str, Any]]:
             if manifest_path.is_symlink():
                 continue
             data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                continue
+
             archive_name = data.get("archive")
+            name = data.get("name")
+            created_at = data.get("createdAt")
+            file_count = data.get("fileCount")
+            total_bytes = data.get("totalBytes")
             if (
                 not isinstance(archive_name, str)
                 or Path(archive_name).name != archive_name
                 or archive_name in {"", ".", ".."}
+                or not isinstance(name, str)
+                or not name
+                or not isinstance(created_at, str)
+                or type(file_count) is not int
+                or file_count < 0
+                or type(total_bytes) is not int
+                or total_bytes < 0
             ):
                 continue
+
             archive = BACKUP_DIR / archive_name
             if (
                 archive.is_file()
@@ -145,12 +160,12 @@ def list_backups() -> list[dict[str, Any]]:
                 and data.get("schemaVersion") == 1
             ):
                 items.append({
-                    "name": data["name"],
-                    "createdAt": data["createdAt"],
+                    "name": name,
+                    "createdAt": created_at,
                     "archive": str(archive),
                     "manifest": str(manifest_path),
-                    "fileCount": int(data["fileCount"]),
-                    "totalBytes": int(data["totalBytes"]),
+                    "fileCount": file_count,
+                    "totalBytes": total_bytes,
                 })
         except (OSError, ValueError, KeyError, TypeError):
             continue
