@@ -19,7 +19,7 @@ class DistributionProfileTests(unittest.TestCase):
         packages = read("iso/profile/packages.x86_64").splitlines()
         package_names = [line.strip() for line in packages if line.strip() and not line.lstrip().startswith("#")]
         self.assertEqual(len(package_names), len(set(package_names)))
-        for required in ("mkinitcpio", "mkinitcpio-archiso", "linux-zen", "grub", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "calamares"):
+        for required in ("mkinitcpio", "mkinitcpio-archiso", "linux-zen", "grub", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "calamares"):
             self.assertIn(required, package_names)
 
     def test_live_grub_config_uses_archiso_label_as_root(self):
@@ -76,7 +76,7 @@ class DistributionProfileTests(unittest.TestCase):
         script = read("scripts/install-layout.sh")
         for fragment in ('for tree in apps core shell wallpapers', '/usr/share/applications', '/usr/lib/systemd/user', 'RUNTIME_DATA_ROOT="/usr/share/yujruu-os"', 'core.daemon'):
             self.assertIn(fragment, script)
-        for desktop in ("yujruu-hardware-center.desktop", "yujruu-observatory.desktop", "yujruu-command-center.desktop", "yujruu-clipboard-manager.desktop", "yujruu-screenshot-tool.desktop", "yujruu-recovery-center.desktop"):
+        for desktop in ("yujruu-hardware-center.desktop", "yujruu-observatory.desktop", "yujruu-command-center.desktop", "yujruu-clipboard-manager.desktop", "yujruu-screenshot-tool.desktop", "yujruu-recovery-center.desktop", "yujruu-update-center.desktop"):
             self.assertTrue((ROOT / "applications" / desktop).is_file())
 
     def test_iso_build_script_has_package_gate_and_retains_work_dirs(self):
