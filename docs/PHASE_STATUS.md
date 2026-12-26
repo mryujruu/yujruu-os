@@ -12,6 +12,9 @@
 
 A phase is not fully verified until its source audit, automated checks, and runtime acceptance gates are complete.
 
+**QML CI limitation:** the Ubuntu CI runner does not install Quickshell's QML modules. Its `qmllint` check catches QML syntax/duplicate-declaration failures, but emits unresolved Quickshell type/import warnings. Treat this as syntax-only validation, not semantic type validation or a substitute for launching the shell in Quickshell.
+
+
 ## Phase status
 
 | Phase | Source status | Latest automated evidence | Runtime status | Remaining gate |
