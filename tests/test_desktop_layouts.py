@@ -33,4 +33,9 @@ class DesktopLayoutTests(unittest.TestCase):
     def test_widget_schema_rejects_non_boolean_values(self):
         self.path.write_text(json.dumps({"version": 1, "widgets": {"clock": "yes"}}), encoding="utf-8")
         with self.assertRaises(desktop_layouts.LayoutError): desktop_layouts.snapshot(self.path)
+    def test_reduced_motion_preference_is_persisted(self):
+        self.assertTrue(desktop_layouts.set_reduced_motion(True, self.path)["reducedMotion"])
+        self.assertTrue(desktop_layouts.snapshot(self.path)["reducedMotion"])
+    def test_reduced_motion_rejects_non_boolean_values(self):
+        with self.assertRaises(ValueError): desktop_layouts.set_reduced_motion("yes", self.path)
 if __name__ == "__main__": unittest.main()
