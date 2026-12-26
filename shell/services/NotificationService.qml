@@ -7,9 +7,10 @@ QtObject {
     id: root
 
     property var activeNotifications: []
-    readonly property var history: historyStore.history
-    readonly property bool dnd: historyStore.dnd
-    readonly property int unreadCount: historyStore.history.filter(item => !item.read).length
+    readonly property var history: Array.isArray(historyStore.history) ? historyStore.history : []
+    readonly property bool dnd: historyStore.dnd === true
+    readonly property int unreadCount: Array.isArray(historyStore.history)
+        ? historyStore.history.filter(item => item && item.read !== true).length : 0
     readonly property var knownApps: {
         const apps = ({})
         const preferences = historyStore.appPreferences || ({})
@@ -17,7 +18,7 @@ QtObject {
             const preference = preferences[key] || ({})
             apps[key] = { key: key, name: preference.name || key.replace(/^app:/, "") }
         })
-        const entries = historyStore.history || []
+        const entries = Array.isArray(historyStore.history) ? historyStore.history : []
         entries.forEach(item => {
             const key = item.appKey || root.preferenceKey(item.appName)
             if (!apps[key])
@@ -64,7 +65,7 @@ QtObject {
 
         const preferences = Object.assign({}, historyStore.appPreferences || ({}))
         const current = Object.assign({}, appPreference(key), preferences[key] || ({}))
-        const historyEntry = (historyStore.history || []).find(item => item.appKey === key)
+        const historyEntry = (Array.isArray(historyStore.history) ? historyStore.history : []).find(item => item && item.appKey === key)
         if (historyEntry && historyEntry.appName)
             current.name = historyEntry.appName
         current[setting] = value
@@ -122,7 +123,8 @@ QtObject {
         }
 
         if (!notification.transient && preference.saveHistory && notification.lastGeneration !== true) {
-            const nextHistory = [entry].concat(historyStore.history || [])
+            const existingHistory = Array.isArray(historyStore.history) ? historyStore.history : []
+            const nextHistory = [entry].concat(existingHistory)
             historyStore.history = nextHistory.slice(0, 100)
         }
 
@@ -159,11 +161,13 @@ QtObject {
     }
 
     function removeHistory(recordId) {
-        historyStore.history = historyStore.history.filter(item => item.recordId !== recordId)
+        historyStore.history = (Array.isArray(historyStore.history) ? historyStore.history : [])
+            .filter(item => item && item.recordId !== recordId)
     }
 
     function markAllRead() {
-        historyStore.history = historyStore.history.map(item => Object.assign({}, item, { read: true }))
+        historyStore.history = (Array.isArray(historyStore.history) ? historyStore.history : [])
+            .map(item => Object.assign({}, item, { read: true }))
     }
 
     function clearHistory() {
