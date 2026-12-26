@@ -55,6 +55,9 @@ Targeted Phase 3 Python checks were also run in a temporary isolated harness usi
 
 - Notification D-Bus owner tests: **7 passed**.
 - Power-profile adapter tests: **4 passed**.
+- Service inventory failure-reporting tests: **4 passed**.
+
+Total targeted Phase 3 checks in the temporary harness: **15 passed**.
 
 These targeted harness runs do not replace a full checkout test run; the full Phase 3 branch suite has not yet been executed. The GitHub Actions workflow file exists, but no workflow run or status check has been returned for the recorded commits.
 
