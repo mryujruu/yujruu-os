@@ -40,7 +40,7 @@ class WallpaperChromaticTests(unittest.TestCase):
             "chromatic": {"enabled": True, "autoExtract": False},
         }
         with (
-            mock.patch.object(engine, "extract_palette", return_value=self.palette),
+            mock.patch.object(engine, "extract_palette", return_value=self.palette) as extract_palette,
             mock.patch.object(engine.appearance, "load", return_value=current),
             mock.patch.object(engine.appearance, "save") as save,
         ):
