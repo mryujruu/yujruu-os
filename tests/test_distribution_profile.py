@@ -64,6 +64,19 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn('name: "sddm.service"', services)
         self.assertNotIn("efiBootLoaderVar: \"\"", bootloader)
 
+    def test_target_manifest_is_installed_by_calamares_or_meta_package(self):
+        target = {
+            line.strip()
+            for line in read("packages/target.x86_64").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        calamares = read("iso/profile/airootfs/etc/calamares/modules/packages.conf")
+        installed = set(re.findall(r"^\\s*-\\s+([a-z0-9][a-z0-9@._+\\-]*)$", calamares, re.MULTILINE))
+        recipe = read("packaging/PKGBUILD")
+        packaged = set(re.findall(r"'([a-z0-9][a-z0-9@._+\\-]*)'", recipe))
+        missing = sorted(target - installed - packaged)
+        self.assertEqual(missing, [], f"Target packages are not installed: {missing}")
+
     def test_live_sddm_and_session_are_configured(self):
         sddm = read("iso/profile/airootfs/etc/sddm.conf.d/10-yujruu-live.conf")
         session = read("iso/profile/airootfs/usr/share/wayland-sessions/yujruu.desktop")
