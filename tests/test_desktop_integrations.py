@@ -39,6 +39,68 @@ class DesktopIntegrationTests(unittest.TestCase):
         self.assertFalse(result["output"]["muted"])
         self.assertTrue(result["input"]["muted"])
 
+
+    def test_audio_devices_parse_pipewire_sinks_sources_and_defaults(self):
+        output = """Audio
+ ├─ Sinks:
+ │  * 51. Built-in Audio Analog Stereo [vol: 0.80]
+ │    52. USB Headset [vol: 0.55]
+ ├─ Sources:
+ │  * 61. Built-in Microphone [vol: 1.00]
+ │    62. USB Headset Mono [vol: 1.00]
+"""
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/wpctl"),
+            mock.patch.object(desktop, "_run", return_value=output),
+        ):
+            result = desktop.audio_devices()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["sinks"][0], {
+            "id": 51, "name": "Built-in Audio Analog Stereo [vol: 0.80]", "default": True
+        })
+        self.assertFalse(result["sinks"][1]["default"])
+        self.assertEqual(result["sources"][0]["id"], 61)
+        self.assertTrue(result["sources"][0]["default"])
+
+    def test_audio_device_selection_uses_listed_id_and_verifies_default(self):
+        before = """Audio
+ ├─ Sinks:
+ │  * 51. Built-in Audio Analog Stereo
+ │    52. USB Headset
+ ├─ Sources:
+ │  * 61. Built-in Microphone
+"""
+        after = """Audio
+ ├─ Sinks:
+ │    51. Built-in Audio Analog Stereo
+ │  * 52. USB Headset
+ ├─ Sources:
+ │  * 61. Built-in Microphone
+"""
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/wpctl"),
+            mock.patch.object(desktop, "_run", side_effect=[before, "", after]) as run,
+        ):
+            result = desktop.set_audio_device("output", 52)
+        self.assertTrue(result["available"])
+        self.assertTrue(next(item for item in result["sinks"] if item["id"] == 52)["default"])
+        self.assertEqual(run.call_args_list[1].args[0], ["wpctl", "set-default", "52"])
+
+    def test_audio_device_selection_rejects_unlisted_ids(self):
+        output = """Audio
+ ├─ Sinks:
+ │  * 51. Built-in Audio Analog Stereo
+ ├─ Sources:
+ │  * 61. Built-in Microphone
+"""
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/wpctl"),
+            mock.patch.object(desktop, "_run", return_value=output) as run,
+        ):
+            with self.assertRaises(ValueError):
+                desktop.set_audio_device("output", 999)
+            run.assert_called_once_with(["wpctl", "status", "-n"])
+
     def test_bluetooth_snapshot_parses_power_and_devices(self):
         details = "Controller AA:BB:CC:DD:EE:FF\n\tPowered: yes\n\tDiscovering: no"
         with (
