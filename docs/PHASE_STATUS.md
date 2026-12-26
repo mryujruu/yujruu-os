@@ -6,36 +6,40 @@
 
 ## Completion levels
 
-- **Source complete:** the agreed implementation scope exists and has source-level regression coverage.
-- **CI verified:** the current branch's automated Python, Bash, QML, packaging, and build checks passed.
-- **Runtime verified:** the feature has been exercised in the real target session or a disposable VM. CI parsing and unit tests do not count as runtime verification.
+- **Source present:** implementation exists in the stacked source branch; this is not a claim that every line has passed manual review.
+- **CI verified:** the current phase head passed the relevant automated checks. Historical phase results are identified by their exact commit/run.
+- **Runtime verified:** the feature has been exercised in the actual target session or a disposable VM. CI parsing and unit tests do not count as runtime verification.
 
-A phase is not called fully verified until its runtime acceptance matrix passes.
+A phase is not fully verified until its source audit, automated checks, and runtime acceptance gates are complete.
 
 ## Phase status
 
-| Phase | Source status | CI status | Runtime status | Remaining gate |
+| Phase | Source status | Latest automated evidence | Runtime status | Remaining gate |
 |---|---|---|---|---|
-| 1 — Desktop foundation | Source audit documented; ShellRoot, Launcher IPC, per-screen Dock, shared services, theme tokens, and atomic appearance writes covered by regression tests. | Included in the full Phase 8 Python/QML checks. | Not verified. | Quickshell/Hyprland startup, reload, IPC, focus, multi-monitor, and theme propagation. |
-| 2 — Wallpaper Center / Chromatic | Library, playlists, scheduler, quiet hours, preview/apply, and awww adapter are present. | Included in the stacked test suite. | Not verified. | Real awww daemon, image transitions, schedule rotation, quiet-hour boundaries, restart persistence, and missing-image behavior. |
-| 3 — Settings / notifications | Settings backend, D-Bus notifications, DND/quiet hours, and system integrations are implemented. | Historical Phase 3 checks passed; current stack runs the full suite. | Not verified. | Live D-Bus, notification server, audio/network controls, and multi-monitor behavior. |
-| 4 — Advanced desktop | Dynamic Island, Quick Settings, Session Drawer, Workspace Overview, Smart Layouts, widgets/presets, reduced motion, brightness/mic controls, and PipeWire sink/source selection are implemented. | Phase 4 Python Tests passed 151 tests and 131 subtests; Python quality and QML parsing passed at head `34ac71d8`. | Not verified. | Live device switching, workspace/layout behavior, panel lifecycle, and Night Light capability behavior. |
-| 5 — Reliability / recovery | Recovery Center with manifest-verified restore review, plus Update Center with package review and PolicyKit helper. | Phase 5: 192 tests and 137 subtests passed; Python/Bash/QML quality checks passed. | Not verified. | Disposable Btrfs VM tests for snapshots, interrupted updates, rollback, and package database recovery. |
-| 6 — Core / experience modes | Core daemon, IPC/CLI, Daily/Gaming modes, Full Experience Switch, and Phase 5 carry-forward are present. | Phase 6 Python Tests passed 215 tests and 140 subtests; Python quality passed at head `e8945268`. | Not verified. | User daemon lifecycle, D-Bus behavior, mode switching, restart, and persistence in a live session. |
-| 7 — Applications / performance / security | Hardware Center, Observatory, Command Center, clipboard/screenshot, performance and security source work are present. | Phase 7 Python Tests passed 245 tests and 155 subtests; Python quality and the Phase 8 boundary workflow passed. | Not verified. | Hardware inventory accuracy, screenshot/clipboard behavior, permission review, and performance baselines. |
-| 8 — Distribution / ISO | UEFI/GRUB Archiso profile, Calamares recipe, package layout, SDDM session, one-shot live-user creation, live shell setup, Recovery Center, Update Center, and CI build pipeline are present. | Latest full Python suite passed 259 tests and 174 subtests; Python compilation, Bash syntax, and all-QML parsing passed in run `51927279657`; profile validation passed in run `51927279708`. The ISO build job is queued; no successful ISO artifact is claimed yet. | Not verified. | Complete ISO build, UEFI boot, live session, Calamares install, first boot, update, and recovery tests in disposable VMs. |
+| 1 — Desktop foundation | ShellRoot, Launcher IPC, per-screen Dock, shared services, theme tokens, and atomic appearance writes are present in the stack. | Included in the full Phase 8 suite: 259 tests and 174 subtests passed at `a10d1970`. | Not verified. | Quickshell/Hyprland startup, reload, IPC, focus, multi-monitor, and theme propagation. |
+| 2 — Wallpaper Center / Chromatic | Library, playlists, scheduler, quiet hours, preview/apply, and awww adapter are present in the stack. | Included in the full Phase 8 suite. | Not verified. | Real awww daemon, transitions, schedule rotation, quiet-hour boundaries, restart persistence, and missing-image behavior. |
+| 3 — Settings / notifications | Settings backend, D-Bus notifications, DND/quiet hours, and system integrations are present in the stack. | Included in the full Phase 8 suite; historical Phase 3 checks are retained in the branch history. | Not verified. | Live D-Bus, notification server, audio/network controls, and multi-monitor behavior. |
+| 4 — Advanced desktop | Dynamic Island, Quick Settings, Session Drawer, Workspace Overview, Smart Layouts, widgets/presets, reduced motion, brightness/mic controls, and PipeWire selection are present. | Head `34ac71d8`: 151 tests and 131 subtests; Python quality/QML passed. | Not verified. | Live device switching, workspace/layout behavior, panel lifecycle, and Night Light capability behavior. |
+| 5 — Reliability / recovery | Recovery Center, manifest-verified restore review, Update Center, and PolicyKit helper are present. | Head `dd1de4b5`: 192 tests and 137 subtests; Python quality/QML passed. | Not verified. | Disposable Btrfs VM tests for snapshots, interrupted updates, rollback, and package database recovery. |
+| 6 — Core / experience modes | Core daemon, IPC/CLI, Daily/Gaming modes, Full Experience Switch, and prior reliability features are present. | Current head `0372ec54`: 215 tests and 140 subtests; Python quality/QML passed. | Not verified. | User daemon lifecycle, D-Bus behavior, mode switching, restart, and persistence in a live session. |
+| 7 — Applications / performance / security | Hardware Center, Observatory, Command Center, clipboard/screenshot, performance and security source work are present. | Head `16e34407`: 245 tests and 155 subtests; Python quality/QML passed. Distribution profile validation passed; ISO job was skipped. | Not verified. | Hardware inventory accuracy, screenshot/clipboard behavior, permission review, and performance baselines. |
+| 8 — Distribution / installer source | UEFI/GRUB Archiso profile, Calamares recipe, package layout, SDDM session, live-user setup, live shell setup, and packaging checks are present. | Head `a10d1970`: 259 tests and 174 subtests passed. Python quality and profile-validation are being re-run for this head. ISO build is intentionally opt-in and deferred. | Not verified. | Source/package audit now; later, at the final stage, explicit ISO build and disposable-VM boot/installer verification. |
 
-## Known non-test blocker
+## Current work boundary
 
-The Yujruu package currently declares `license=('unknown')` because the project owner has not selected a license. Development CI can build an internal test image, but **public redistribution is blocked** until the owner chooses and adds a license. This is an owner decision, not a test result.
+- No ISO build or installation is being requested or started as part of the current source-audit work.
+- The distribution workflow runs profile validation automatically. The ISO build now requires an explicit manual workflow dispatch with `build_iso=true`.
+- Do not merge phase branches into `main`; preserve the isolated phase branches.
+- Do not modify the user's local checkout or installed system.
 
-## Current release gate
+## Known owner decision
 
-The project is not ready to call complete or release-ready yet. The remaining work is:
-1. Finish and pass the current ISO build workflow.
-2. Fix any build/package issues it exposes.
-3. Run the target-session matrix for Phases 1–7.
-4. Boot and install the ISO in disposable UEFI VMs; test first boot, updates, and recovery.
-5. Resolve the project license before any public release.
+The Yujruu package currently declares `license=('unknown')`. Public redistribution is blocked until the project owner chooses and adds an explicit license. This is not a CI failure, but it is a release blocker.
 
-No local machine, local checkout, or `main` branch has been modified by this work.
+## Work remaining before user-side testing
+
+1. Finish source review across the complete stacked branch, including dependency and packaging consistency.
+2. Fix defects found by that review and add regression tests.
+3. Obtain green Python, QML, Bash, and distribution-profile checks on the final source head.
+4. Produce a concise, safe real-device test plan for the user. The user-side session/hardware tests remain intentionally outstanding.
+5. Only after source work and user-side testing are complete, revisit ISO creation and installation.
