@@ -29,7 +29,7 @@
 
 ## Automated verification
 
-Latest integrated Phase 7 head: `31a922eade31cb1010f8d2e3de9cc9d1075df600`.
+Latest integrated Phase 7 head: `096d08e9838019d82eb61adc156c2bc0b90be3df`.
 
 - Python Tests: **245 passed, 155 subtests passed**.
 - Python compilation, Bash syntax, QML parsing/quality checks, and distribution profile validation passed.
