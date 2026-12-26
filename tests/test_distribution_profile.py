@@ -76,6 +76,8 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("qs -p /usr/share/yujruu-os/shell/main.qml", hypr)
         self.assertIn("systemctl --user enable --now yujruu-core.service", hypr)
         self.assertIn("exec-once = awww-daemon", hypr)
+        self.assertIn("qs ipc -p /usr/share/yujruu-os/shell/main.qml call yujruuLauncher toggle", hypr)
+        self.assertNotIn("qs ipc -p /usr/share/yujruu-os/apps/launcher/main.qml", hypr)
         installed_session = ROOT / "packaging" / "sessions" / "yujruu.desktop"
         installed_sddm = ROOT / "packaging" / "sddm" / "10-yujruu.conf"
         installer = (ROOT / "scripts" / "install-layout.sh").read_text(encoding="utf-8")
