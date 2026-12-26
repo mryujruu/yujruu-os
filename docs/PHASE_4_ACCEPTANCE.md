@@ -37,11 +37,11 @@ Phase 4 scope follows the current branch roadmap:
 - [ ] Verify refresh after both success and failure.
 
 ### Session Drawer
-- [ ] Add a dedicated session surface with lock, logout, suspend, reboot, and shutdown actions only when the corresponding system command is available.
-- [ ] Require confirmation for disruptive power actions.
-- [ ] Use argument arrays, bounded timeouts, and clear errors.
-- [ ] Never run privileged commands directly from QML or silently change session state.
-- [ ] Keep session actions separate from power profiles and Gaming Mode.
+- [x] Add a dedicated session surface with lock, logout, suspend, reboot, and shutdown actions only when the corresponding system command is available.
+- [x] Require confirmation for logout, suspend, reboot, and shutdown; lock is an immediate explicit action.
+- [x] Use argument arrays, bounded timeouts, and clear errors in the session action adapter.
+- [x] QML calls a fixed Python allowlist; no shell command strings or direct privileged command execution.
+- [x] Session actions are isolated from power-profile and layout adapters.
 
 ### Workspace Overview and Smart Layouts
 - [ ] Reuse the shared WindowService and Hyprland IPC integration.
@@ -65,7 +65,7 @@ Phase 4 scope follows the current branch roadmap:
 - [ ] Roll back partial application failures.
 - [ ] Preserve unrelated user settings and component state.
 
-### Shared quality requirements
+### Session Drawer implementation notes\n\n- Backend: `core/integrations/session_actions.py`; only fixed `loginctl`/`systemctl` actions are accepted.\n- UI: `shell/components/SessionDrawer.qml`, connected to the Shell top bar.\n- Automated tests: `tests/test_session_actions.py`; execution result is pending CI.\n- Runtime execution is intentionally not performed during source-only implementation.\n\n### Shared quality requirements
 - [ ] Shared semantic theme tokens across all new/updated surfaces.
 - [ ] Keyboard navigation, visible focus, sensible tab order, and accessible labels.
 - [ ] Reduced-motion preference respected by all transitions.
