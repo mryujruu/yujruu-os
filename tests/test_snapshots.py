@@ -38,6 +38,16 @@ class SnapshotTests(unittest.TestCase):
             snapshots.create_snapshot("invalid\ndescription")
         run.assert_not_called()
 
+    def test_post_snapshot_requires_pre_number(self):
+        with (
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
+            mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
+            mock.patch.object(snapshots, "_run") as run,
+            self.assertRaises(snapshots.SnapshotError),
+        ):
+            snapshots.create_snapshot("after update", snapshot_type="post")
+        run.assert_not_called()
+
     def test_create_snapshot_uses_argument_array_and_returns_number(self):
         with (
             mock.patch.object(snapshots.os, "geteuid", return_value=0),
