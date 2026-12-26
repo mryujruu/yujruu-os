@@ -19,7 +19,7 @@ not Python packages and must be handled by the distribution's package layer:
 - Quickshell and Qt Quick modules used by QML applications.
 - `qt6-5compat` for the `Qt5Compat.GraphicalEffects` import used by the Dock.
 - `gtk3` for `gtk-launch`, which the application scanner uses to launch installed desktop entries.
-- Hyprland compositor and its IPC/runtime interfaces.
+- Hyprland compositor and its IPC/runtime interfaces. The target package is current Hyprland (0.55+), so the shipped session uses the Lua configuration API and `start-hyprland` wrapper; the legacy `hyprland.conf` syntax is not supported by the target version.
 - systemd/systemctl for service inspection and the guarded optional-service
   controller.
 - `power-profiles-daemon` (`powerprofilesctl`) plus `python-gobject` (the Arch package marks it optional but required by the CLI) for the Balanced/Performance/Power Saver adapter and Hybrid Gaming Mode; included in the target package set and enabled by the installer when available ([Arch Extra package](https://archlinux.org/packages/extra/x86_64/power-profiles-daemon/)).
