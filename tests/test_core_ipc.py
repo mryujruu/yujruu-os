@@ -59,13 +59,14 @@ class CoreIPCTests(unittest.TestCase):
 
 class DbusClientTests(unittest.IsolatedAsyncioTestCase):
     async def test_client_calls_generated_dbus_proxy_method(self):
+        case = self
         class Interface:
             async def call_get_experience_mode(self):
                 return '{"mode":"daily","fullExperienceEnabled":true}'
 
         class Proxy:
             def get_interface(self, name):
-                self.assertEqual(name, "org.yujruu.Core1.Control")
+                case.assertEqual(name, "org.yujruu.Core1.Control")
                 return Interface()
 
         class Bus:
@@ -73,8 +74,8 @@ class DbusClientTests(unittest.IsolatedAsyncioTestCase):
                 return self
 
             async def introspect(self, name, path):
-                self.assertEqual(name, "org.yujruu.Core1")
-                self.assertEqual(path, "/org/yujruu/Core1")
+                case.assertEqual(name, "org.yujruu.Core1")
+                case.assertEqual(path, "/org/yujruu/Core1")
                 return object()
 
             def get_proxy_object(self, name, path, introspection):
