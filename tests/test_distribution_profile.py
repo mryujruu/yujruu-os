@@ -130,7 +130,12 @@ class DistributionProfileTests(unittest.TestCase):
         for fragment in ('for tree in apps core shell wallpapers', '/usr/share/applications', '/usr/lib/systemd/user', 'RUNTIME_DATA_ROOT="/usr/share/yujruu-os"', 'core.daemon', 'packaging/hyprland/hyprland.lua'):
             self.assertIn(fragment, script)
         for desktop in ("yujruu-hardware-center.desktop", "yujruu-observatory.desktop", "yujruu-command-center.desktop", "yujruu-clipboard-manager.desktop", "yujruu-screenshot-tool.desktop", "yujruu-recovery-center.desktop", "yujruu-update-center.desktop"):
-            self.assertTrue((ROOT / "applications" / desktop).is_file())
+            desktop_path = ROOT / "applications" / desktop
+            self.assertTrue(desktop_path.is_file())
+            desktop_content = desktop_path.read_text(encoding="utf-8")
+            match = re.search(r"^Exec=qs -p /usr/share/yujruu-os/(.+)$", desktop_content, re.MULTILINE)
+            self.assertIsNotNone(match, f"{desktop} must launch a packaged QML entry point")
+            self.assertTrue((ROOT / match.group(1)).is_file(), f"{desktop} points to a missing QML entry point")
 
     def test_iso_build_script_has_package_gate_and_retains_work_dirs(self):
         script = read("scripts/build-iso.sh")
