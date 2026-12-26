@@ -194,6 +194,7 @@ ShellRoot {
                             surfaceColor: themeService.tokens["surface.card"] || "#17171d"
                             textColor: themeService.tokens["text.primary"] || "#f3eff5"
                             mutedColor: themeService.tokens["text.secondary"] || "#aaa3b0"
+                            onOpenQuickSettingsRequested: root.openQuickSettings()
                         }
 
                         Item { width: Math.max(0, (parent.width - 780) / 2); height: 1 }
