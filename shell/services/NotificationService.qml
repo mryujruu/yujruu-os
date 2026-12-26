@@ -22,6 +22,8 @@ QtObject {
             const key = item.appKey || root.preferenceKey(item.appName)
             if (!apps[key])
                 apps[key] = { key: key, name: item.appName || key.replace(/^app:/, "") }
+            else if (item.appName)
+                apps[key].name = item.appName
         })
         return Object.keys(apps).sort().map(key => apps[key])
     }
@@ -61,14 +63,17 @@ QtObject {
 
         const preferences = Object.assign({}, historyStore.appPreferences || ({}))
         const current = Object.assign({}, appPreference(key), preferences[key] || ({}))
+        const historyEntry = (historyStore.history || []).find(item => item.appKey === key)
+        if (historyEntry && historyEntry.appName)
+            current.name = historyEntry.appName
         current[setting] = value
         preferences[key] = current
 
-        const keys = Object.keys(preferences)
-        while (keys.length > 50) {
-            const oldest = keys.shift()
-            if (oldest !== key)
-                delete preferences[oldest]
+        while (Object.keys(preferences).length > 50) {
+            const oldest = Object.keys(preferences).find(candidate => candidate !== key)
+            if (!oldest)
+                break
+            delete preferences[oldest]
         }
         historyStore.appPreferences = preferences
 
