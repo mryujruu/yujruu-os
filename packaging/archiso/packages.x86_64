@@ -1,0 +1,48 @@
+# Base system and boot support
+base
+linux
+linux-firmware
+amd-ucode
+intel-ucode
+grub
+efibootmgr
+dosfstools
+btrfs-progs
+
+# Desktop session
+hyprland
+quickshell
+sddm
+qt6-wayland
+xorg-xwayland
+wayland-protocols
+polkit
+xdg-desktop-portal
+xdg-desktop-portal-hyprland
+
+# Core runtime
+python
+python-pillow
+python-dbus-next
+
+# Audio, networking, Bluetooth, and power
+networkmanager
+iwd
+bluez
+bluez-utils
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+power-profiles-daemon
+brightnessctl
+
+# Desktop utilities
+foot
+thunar
+firefox
+grim
+slurp
+wl-clipboard
+playerctl
+git
