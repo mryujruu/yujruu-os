@@ -29,6 +29,8 @@ depends=(
   'btrfs-progs'
   'snapper'
   'pacman-contrib'
+  'polkit'
+  'foot'
 )
 optdepends=(
   'grim: fullscreen screenshot capture'
