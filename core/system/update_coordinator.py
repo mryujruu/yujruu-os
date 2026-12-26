@@ -26,7 +26,9 @@ class UpdateError(RuntimeError):
     pass
 
 
-def _write_journal(payload: dict[str, Any], state_dir: Path = UPDATE_STATE_DIR) -> Path:
+def _write_journal(payload: dict[str, Any], state_dir: Path | None = None) -> Path:
+    if state_dir is None:
+        state_dir = UPDATE_STATE_DIR
     state_dir.mkdir(parents=True, exist_ok=True, mode=0o755)
     os.chmod(state_dir, 0o755)
     directory = state_dir / "updates"
