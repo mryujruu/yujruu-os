@@ -24,6 +24,7 @@ ShellRoot {
     }
     function openWorkspaceOverview() { workspaceOverview.open() }
     function openWidgets() { widgetsPanel.visible = true }
+    function openDesktopLayouts() { desktopLayouts.visible = true; desktopLayouts.refresh() }
     function openNotifications() {
         notificationCenter.visible = true
         notificationService.markAllRead()
@@ -109,6 +110,12 @@ ShellRoot {
     Components.DesktopWidgets {
         id: widgetsPanel
         themeTokens: themeService.tokens
+    }
+
+    Components.DesktopLayoutPanel {
+        id: desktopLayouts
+        themeTokens: themeService.tokens
+        onLayoutApplied: (widgets) => { widgetsPanel.widgetVisibility = widgets }
     }
 
     Components.SmartLayoutPanel {
@@ -245,6 +252,15 @@ ShellRoot {
                             border.color: "#514455"
                             Text { anchors.centerIn: parent; text: "☷"; color: "#E5DCE9"; font.pixelSize: 17 }
                             MouseArea { anchors.fill: parent; onClicked: root.openQuickSettings() }
+                        }
+
+                        Rectangle {
+                            width: 36; height: 36; radius: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "#211D26"
+                            border.color: themeService.tokens["border.default"] || "#302C36"
+                            Text { anchors.centerIn: parent; text: "▤"; color: themeService.tokens["text.primary"] || "#F4F4F5"; font.pixelSize: 16 }
+                            MouseArea { anchors.fill: parent; onClicked: root.openDesktopLayouts() }
                         }
 
                         Rectangle {

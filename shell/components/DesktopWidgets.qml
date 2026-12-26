@@ -8,6 +8,7 @@ PanelWindow {
     id: root
 
     property var themeTokens: ({})
+    property var widgetVisibility: ({clock: true, workspace: true, media: true})
 
     visible: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
@@ -77,7 +78,8 @@ PanelWindow {
 
             Rectangle {
                 width: parent.width
-                height: 120
+                height: root.widgetVisibility.clock === false ? 0 : 120
+                visible: root.widgetVisibility.clock !== false
                 radius: 15
                 color: "#1C1921"
                 border.color: "#3A3240"
@@ -102,7 +104,8 @@ PanelWindow {
 
             Rectangle {
                 width: parent.width
-                height: 90
+                height: root.widgetVisibility.workspace === false ? 0 : 90
+                visible: root.widgetVisibility.workspace !== false
                 radius: 14
                 color: "#1A181F"
                 border.color: root.themeTokens["border.default"] || "#302C36"
@@ -127,7 +130,8 @@ PanelWindow {
 
             Rectangle {
                 width: parent.width
-                height: 110
+                height: root.widgetVisibility.media === false ? 0 : 110
+                visible: root.widgetVisibility.media !== false
                 radius: 14
                 color: "#1A181F"
                 border.color: root.themeTokens["border.default"] || "#302C36"
