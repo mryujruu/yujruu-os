@@ -23,6 +23,7 @@ pipewire
 pipewire-pulse
 wireplumber
 power-profiles-daemon
+python-gobject
 networkmanager
 bluez
 bluez-utils
