@@ -16,6 +16,8 @@ btrfs-progs
 hyprland
 quickshell
 sddm
+xorg-server
+xorg-xauth
 qt6-wayland
 xorg-xwayland
 wayland-protocols
