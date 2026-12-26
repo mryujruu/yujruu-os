@@ -19,8 +19,8 @@ A phase is not fully verified until its source audit, automated checks, and runt
 
 | Phase | Source status | Latest automated evidence | Runtime status | Remaining gate |
 |---|---|---|---|---|
-| 1 — Desktop foundation | ShellRoot, Launcher IPC, per-screen Dock, shared services, theme tokens, and atomic appearance writes are present in the stack. | Included in the full Phase 8 suite: 285 tests and 223 subtests passed at `2bdd13e5`. | Not verified. | Quickshell/Hyprland startup, reload, IPC, focus, multi-monitor, and theme propagation. |
-| 2 — Wallpaper Center / Chromatic | Library, playlists, scheduler, quiet hours, preview/apply, and awww adapter are present in the stack. | Included in the full Phase 8 suite. | Not verified. | Real awww daemon, transitions, schedule rotation, quiet-hour boundaries, restart persistence, and missing-image behavior. |
+| 1 — Desktop foundation | ShellRoot, Launcher IPC, per-screen Dock, shared services, theme tokens, and atomic appearance writes are present in the stack. | Included in the full integrated Phase 8 suite: 285 tests and 223 subtests passed at source head `e55acd0d`. | Not verified. | Quickshell/Hyprland startup, reload, IPC, focus, multi-monitor, and theme propagation. |
+| 2 — Wallpaper Center / Chromatic | Library, playlists, scheduler, quiet hours, preview/apply, and awww adapter are present in the stack. | Included in the full integrated Phase 8 suite at source head `e55acd0d`. | Not verified. | Real awww daemon, transitions, schedule rotation, quiet-hour boundaries, restart persistence, and missing-image behavior. |
 | 3 — Settings / notifications | Settings backend, D-Bus notifications, DND/quiet hours, and system integrations are present in the stack. | Included in the full Phase 8 suite; historical Phase 3 checks are retained in the branch history. | Not verified. | Live D-Bus, notification server, audio/network controls, and multi-monitor behavior. |
 | 4 — Advanced desktop | Dynamic Island, Quick Settings, Session Drawer, Workspace Overview, Smart Layouts, widgets/presets, reduced motion, brightness/mic controls, and PipeWire selection are present. | Integrated head `e92dc061`: 151 tests and 131 subtests; Python quality/QML passed. | Not verified. | Live device switching, workspace/layout behavior, panel lifecycle, and Night Light capability behavior. |
 | 5 — Reliability / recovery | Recovery Center, manifest-verified restore review, Update Center, and PolicyKit helper are present. | Integrated head `c5ccfb16`: 192 tests and 137 subtests; Python tests and quality checks passed. | Not verified. | Disposable Btrfs VM tests for snapshots, interrupted updates, rollback, and package database recovery. |
@@ -41,7 +41,7 @@ The Yujruu package currently declares `license=('unknown')`. Public redistributi
 
 ## Work remaining before user-side testing
 
-1. Automated source and package CI is complete on `e55acd0d`: all three workflows succeeded, including both package builds; ISO build was skipped.
+1. Automated source and package CI is complete for source head `e55acd0d`: all three workflows succeeded, including both package builds; documentation-only commits followed, and ISO build was skipped.
 2. No further automated source-check blocker is currently known. The remaining gates are target-session runtime checks and the owner's license decision.
 3. The full stack from `main` through Phase 3 and Phases 4→5→6→7→8 has been reconciled sequentially with fast-forward-only branch updates; every adjacent comparison reports `behind_by=0`.
 4. Source-side automated verification is complete; the remaining work is the user's real-device/session/hardware acceptance testing.
