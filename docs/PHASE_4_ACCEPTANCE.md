@@ -70,7 +70,7 @@
 
 ## Automated verification
 
-Latest integrated Phase 4 head: `e92dc0619a10ea835046dcfa7390129acb08d5a3`.
+Latest integrated Phase 4 head: `5d42bc4e87ae20646526dcba310cf45b3fc213b8`.
 
 - Python Tests: **151 passed, 131 subtests passed**.
 - Python quality checks and QML parsing passed.
