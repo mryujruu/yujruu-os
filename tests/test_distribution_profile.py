@@ -56,6 +56,7 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("Exec=Hyprland", session)
         self.assertIn("qs -p /usr/share/yujruu-os/shell/main.qml", hypr)
         self.assertIn("systemctl --user enable --now yujruu-core.service", hypr)
+        self.assertIn("exec-once = awww-daemon", hypr)
 
     def test_live_only_sudo_rule_is_private_and_scoped_to_live_user(self):
         sudoers = read("iso/profile/airootfs/etc/sudoers.d/10-yujruu-live")
