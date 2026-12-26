@@ -59,6 +59,13 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("defaultFileSystemType: btrfs", partition)
         self.assertIn("localInstall:", packages)
         self.assertIn("yujruu-os-0.1.0-1-any.pkg.tar.zst", packages)
+        install_block = packages.split("  - install:", 1)[1].split("  - localInstall:", 1)[0]
+        installed_packages = re.findall(r"^\s*-\s+([a-z0-9][a-z0-9@._+-]*)$", install_block, re.MULTILINE)
+        self.assertEqual(
+            len(installed_packages),
+            len(set(installed_packages)),
+            "Calamares install list must not contain duplicate packages",
+        )
         self.assertIn('efiBootLoader: "grub"', bootloader)
         self.assertIn('name: "NetworkManager.service"', services)
         self.assertIn('name: "sddm.service"', services)
