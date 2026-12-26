@@ -98,13 +98,28 @@ PanelWindow {
 
             Row {
                 width: parent.width
-                Text { text: "HISTORY"; color: "#8D8492"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
+                Text { text: root.showPreferences ? "APPLICATION PREFERENCES" : "HISTORY"; color: "#8D8492"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
                 Item { width: Math.max(0, parent.width - 180); height: 1 }
                 Text {
                     text: root.notificationService ? root.notificationService.unreadCount + " unread" : " "
                     color: "#8D8492"
                     font.pixelSize: 9
                 }
+            }
+
+            Text {
+                width: parent.width
+                visible: !!root.notificationService
+                text: root.notificationService
+                    ? root.notificationService.serverStatus
+                        + (root.notificationService.serverOwner ? " · " + root.notificationService.serverOwner : "")
+                    : ""
+                color: root.notificationService && (root.notificationService.serverStatus.indexOf("Another notification service") === 0
+                    || root.notificationService.serverStatus.indexOf("No process currently") === 0)
+                    ? (root.themeTokens["status.warning"] || "#B8873B")
+                    : (root.themeTokens["text.muted"] || "#77727D")
+                font.pixelSize: 8
+                wrapMode: Text.WordWrap
             }
 
             Flickable {
