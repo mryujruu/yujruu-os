@@ -11,7 +11,7 @@
 - systemd user service unit and Python package entry points.
 - Versioned, atomic, private experience-mode state.
 - Daily mode is the default; Hybrid Gaming Mode is a reversible overlay.
-- Full Experience Switch is a separate persisted boolean preference, exposed through the Core D-Bus API, CLI, and Settings panel. Mode transitions preserve this preference.
+- Full Experience Switch is a separate persisted boolean preference, exposed through the Core D-Bus API, CLI, and Settings panel. The Shell watches the state file and gates Dynamic Island, Workspace Overview, Widgets, and layout panels while preserving access to Launcher, Settings, Quick Settings, and notifications. Mode transitions preserve this preference.
 - Gaming Mode changes only the supported power profile, records the previous value, and restores it only if the current value is still the value Gaming Mode applied.
 - Unsupported controls are reported as warnings; protected services, application installation, user data, and system-wide settings are not modified.
 
