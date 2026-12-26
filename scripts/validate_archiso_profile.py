@@ -13,6 +13,9 @@ REQUIRED_PACKAGES = {
     "linux",
     "linux-firmware",
     "grub",
+    "syslinux",
+    "mkinitcpio",
+    "mkinitcpio-archiso",
     "efibootmgr",
     "hyprland",
     "quickshell",
@@ -29,6 +32,8 @@ REQUIRED_FILES = (
     PROFILE / "airootfs" / "etc" / "hostname",
     PROFILE / "airootfs" / "etc" / "locale.conf",
     PROFILE / "airootfs" / "etc" / "sddm.conf.d" / "10-yujruu.conf",
+    PROFILE / "syslinux" / "archiso_sys-linux.cfg",
+    PROFILE / "grub" / "grub.cfg",
 )
 
 
@@ -57,7 +62,14 @@ def validate() -> list[str]:
     profile_def = PROFILE / "profiledef.sh"
     if profile_def.is_file():
         content = profile_def.read_text(encoding="utf-8")
-        for token in ('iso_name="yujruu"', 'arch="x86_64"', 'buildmodes=(\'iso\')'):
+        required_tokens = (
+            'iso_name="yujruu"',
+            'arch="x86_64"',
+            "buildmodes=('iso')",
+            "bootmodes=('bios.syslinux' 'uefi.grub')",
+            'iso_label="YUJRUU_$(date +%y%m)"',
+        )
+        for token in required_tokens:
             if token not in content:
                 errors.append(f"profiledef.sh is missing required declaration: {token}")
         if "airootfs_image_type=" not in content:
