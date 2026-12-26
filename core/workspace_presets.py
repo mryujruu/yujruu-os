@@ -47,9 +47,14 @@ def create_workspace(name: str, preset_id: str, root: Path | None = None) -> dic
         target.mkdir(mode=0o700)
     except FileExistsError as error:
         raise WorkspaceError("Workspace already exists; existing files were not changed") from error
+    created_directories: list[Path] = []
+    manifest_path = target / ".yujruu-workspace.json"
+    manifest_created = False
     try:
         for folder in PRESETS[preset_id]["folders"]:
-            (target / folder).mkdir(mode=0o700)
+            directory = target / folder
+            directory.mkdir(mode=0o700)
+            created_directories.append(directory)
         manifest = {
             "schemaVersion": 1,
             "name": name,
@@ -57,13 +62,24 @@ def create_workspace(name: str, preset_id: str, root: Path | None = None) -> dic
             "createdAt": int(time.time()),
             "suggestedTools": PRESETS[preset_id]["tools"],
         }
-        manifest_path = target / ".yujruu-workspace.json"
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        with manifest_path.open("x", encoding="utf-8") as stream:
+            manifest_created = True
+            stream.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
         os.chmod(manifest_path, 0o600)
     except Exception:
-        # Remove only the newly created, still-empty workspace tree.
-        import shutil
-        shutil.rmtree(target, ignore_errors=True)
+        if manifest_created:
+            manifest_path.unlink(missing_ok=True)
+        for directory in reversed(created_directories):
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+        try:
+            target.rmdir()
+        except OSError:
+            pass
         raise
     return {"created": True, "path": str(target), "preset": preset_id, "folders": list(PRESETS[preset_id]["folders"])}
 
