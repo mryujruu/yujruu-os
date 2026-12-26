@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 iso_name="yujruu"
-iso_label="YUJRUU_$(date +%Y%m)"
+iso_label="YUJRUU_$(date +%y%m)"
 iso_publisher="Yujruu OS"
 iso_application="Yujruu OS developer preview"
 iso_version="$(date +%Y.%m.%d)"
