@@ -4,6 +4,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
+import "." as SettingsComponents
 
 FloatingWindow {
     id: root
@@ -702,7 +703,7 @@ FloatingWindow {
                     }
 
                     Repeater {
-                        model: ["Appearance", "Display", "System", "About", "Connectivity", "Notifications"]
+                        model: ["Appearance", "Display", "System", "About", "Connectivity", "Notifications", "Experience"]
 
                         delegate: Rectangle {
                             required property string modelData
@@ -746,6 +747,8 @@ FloatingWindow {
                                     root.currentPage = index
                                     if (index === 1 || index === 4)
                                         root.refreshIntegrations()
+                                    if (index === 6)
+                                        experienceModePanel.refresh()
                                 }
                             }
 
@@ -2372,6 +2375,17 @@ FloatingWindow {
                                     Text { text: "Monitor and workspace editing will be added with transaction previews and rollback."; color: root.secondaryTextColor; font.pixelSize: 10; wrapMode: Text.WordWrap }
                                 }
                             }
+                        }
+
+                        SettingsComponents.ExperienceModePanel {
+                            id: experienceModePanel
+                            visible: root.currentPage === 6
+                            width: parent.width
+                            clientPath: root.projectFile("../../core/ipc/client.py")
+                            mainTextColor: root.mainTextColor
+                            secondaryTextColor: root.secondaryTextColor
+                            accentColor: root.accentColor
+                            cardSurfaceColor: root.cardSurfaceColor
                         }
                     }
                 }
