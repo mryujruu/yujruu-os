@@ -113,6 +113,7 @@ PanelWindow {
                 text: root.notificationService
                     ? root.notificationService.serverStatus
                         + (root.notificationService.serverOwner ? " · " + root.notificationService.serverOwner : "")
+                        + " · " + root.notificationService.historyStatus
                     : ""
                 color: root.notificationService && (root.notificationService.serverStatus.indexOf("Another notification service") === 0
                     || root.notificationService.serverStatus.indexOf("No process currently") === 0)
