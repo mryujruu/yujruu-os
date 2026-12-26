@@ -16,6 +16,15 @@ dependencies = [
 yujruu-core-daemon = "core.daemon:main"
 yujruu-experience-mode = "core.experience_mode_cli:main"
 yujruu-corectl = "core.ipc.client:main"
+yujruu-hardware-center = "core.hardware:main"
+yujruu-observatory = "core.observatory:main"
+yujruu-command-center = "core.command_center:main"
+yujruu-clipboard = "core.clipboard:main"
+yujruu-screenshot = "core.screenshot:main"
+yujruu-performance = "core.performance:main"
+yujruu-security-audit = "core.security_audit:main"
+yujruu-dev-toolsets = "core.dev_toolsets:main"
+yujruu-workspace-presets = "core.workspace_presets:main"
 
 [tool.setuptools.packages.find]
 include = ["core*"]

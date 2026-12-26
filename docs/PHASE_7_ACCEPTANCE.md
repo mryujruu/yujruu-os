@@ -29,7 +29,13 @@
 
 ## Automated verification
 
-Verified at Phase 7 head `408e5187b707e5bfd7c1acd366920d3eeb5ea047`: Python Tests run `51926377734` passed 245 tests and 155 subtests; Python quality run `51926377793` passed; the Phase 8 boundary workflow `51926377850` passed and intentionally skips ISO construction on Phase 7.
+Latest integrated Phase 7 head: `096d08e9838019d82eb61adc156c2bc0b90be3df`.
+
+- Python Tests: **245 passed, 155 subtests passed**.
+- Python compilation, Bash syntax, QML parsing/quality checks, and distribution profile validation passed.
+- The ISO build job was skipped intentionally.
+- This result includes the reconciled Phase 6 baseline.
+- Hardware, clipboard, screenshot, and installed desktop-entry behavior still require target-session verification.
 
 ## Target-session test gate
 

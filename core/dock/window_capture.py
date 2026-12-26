@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 def get_output_dir():
     cache_home = os.environ.get("XDG_CACHE_HOME")
     if cache_home:
@@ -39,6 +41,21 @@ def ensure_private_output_dir():
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
         raise PermissionError(f"Preview directory is not owned by the current user: {OUTPUT_DIR}")
     OUTPUT_DIR.chmod(0o700)
+
+
+def create_thumbnail(source_path, destination_path):
+    try:
+        with Image.open(source_path) as source:
+            source.load()
+            preview = ImageOps.fit(
+                source.convert("RGBA"),
+                (240, 240),
+                method=Image.Resampling.LANCZOS,
+            )
+            preview.save(destination_path, format="PNG", optimize=True)
+        return True
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False
 
 
 def capture_windows(app_class):
@@ -85,11 +102,7 @@ def capture_windows(app_class):
             screenshot = run(["grim", "-g", geometry, str(output)])
             if screenshot is None or screenshot.returncode != 0:
                 continue
-            resized = run([
-                "magick", str(output), "-thumbnail", "240x240^",
-                "-gravity", "center", "-extent", "240x240", str(temporary)
-            ])
-            if resized is not None and resized.returncode == 0:
+            if create_thumbnail(output, temporary):
                 temporary.replace(output)
                 output.chmod(0o600)
             elif temporary.exists() and not temporary.is_symlink():

@@ -25,7 +25,12 @@
 
 ## Automated verification
 
-Verified at Phase 6 head `e8945268743b56e180bca85de44cf71034f9a560`: Python Tests run `51926022262` passed 215 tests and 140 subtests; Python quality run `51926022173` passed Python compilation, Bash syntax, unit tests, and all-QML parsing.
+Latest integrated Phase 6 head: `ddf557cb216cb1908a9e9c680f1a2658b48da2be`.
+
+- Python Tests: **215 passed, 140 subtests passed**.
+- Python compilation, Bash syntax, and QML parsing/quality checks passed.
+- This result includes the reconciled Phase 5 baseline.
+- CI does not verify the live user-session D-Bus daemon, systemd lifecycle, or actual power-profile changes.
 
 ## Target-session test gate
 

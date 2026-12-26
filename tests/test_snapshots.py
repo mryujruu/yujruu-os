@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from core.system import snapshots
@@ -70,6 +71,25 @@ class SnapshotTests(unittest.TestCase):
             snapshots.rollback_snapshot(7, "yes")
         run.assert_not_called()
 
+    def test_rollback_is_restricted_to_root_configuration(self):
+        with (
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
+            mock.patch.object(snapshots, "_run") as run,
+            self.assertRaisesRegex(snapshots.SnapshotError, "restricted to the root"),
+        ):
+            snapshots.rollback_snapshot(7, "ROLLBACK ROOT SNAPSHOT 7", config="home")
+        run.assert_not_called()
+
+    def test_post_snapshot_rejects_boolean_pre_number(self):
+        with (
+            mock.patch.object(snapshots.os, "geteuid", return_value=0),
+            mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
+            mock.patch.object(snapshots, "_run") as run,
+            self.assertRaises(snapshots.SnapshotError),
+        ):
+            snapshots.create_snapshot("after update", snapshot_type="post", pre_number=True)
+        run.assert_not_called()
+
     def test_rollback_refuses_non_btrfs_root(self):
         with (
             mock.patch.object(snapshots.os, "geteuid", return_value=0),
@@ -91,6 +111,11 @@ class SnapshotTests(unittest.TestCase):
             result = snapshots.rollback_snapshot(7, "ROLLBACK ROOT SNAPSHOT 7")
         self.assertTrue(result["requested"])
         self.assertEqual(run.call_args_list[1].args[0], ["snapper", "-c", "root", "rollback", "7"])
+
+
+    def test_cli_entrypoint_is_after_rollback_implementation(self):
+        source = Path(snapshots.__file__).read_text(encoding="utf-8")
+        self.assertLess(source.index("def rollback_snapshot"), source.index('if __name__ == "__main__":'))
 
 
 if __name__ == "__main__":

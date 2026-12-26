@@ -26,7 +26,12 @@
 
 ## Automated verification
 
-Run the repository Python test workflow and quality workflow on this branch. Record exact workflow IDs, commit SHA, and counts here only after observing successful runs.
+Latest integrated Phase 5 head: `8522944f85c6875e78807abd8772a275157b3e96`.
+
+- Python Tests: **192 passed, 137 subtests passed**.
+- Python compilation, Bash syntax, and QML parsing/quality checks passed.
+- This result includes the reconciled Phase 4 baseline.
+- CI does not verify privileged Btrfs/Snapper behavior, recovery after power loss, or actual package transactions.
 
 ## Target-system test gate
 
