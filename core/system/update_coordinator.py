@@ -16,18 +16,20 @@ import time
 from pathlib import Path
 from typing import Any
 
-from core.paths import STATE_DIR
 from core.system.snapshots import SnapshotError, create_snapshot, filesystem_info
+
+
+UPDATE_STATE_DIR = Path("/var/lib/yujruu-os")
 
 
 class UpdateError(RuntimeError):
     pass
 
 
-def _write_journal(payload: dict[str, Any], state_dir: Path = STATE_DIR) -> Path:
+def _write_journal(payload: dict[str, Any], state_dir: Path = UPDATE_STATE_DIR) -> Path:
     directory = state_dir / "updates"
-    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    os.chmod(directory, 0o700)
+    directory.mkdir(parents=True, exist_ok=True, mode=0o755)
+    os.chmod(directory, 0o755)
     destination = directory / "last-transaction.json"
     fd, temporary = tempfile.mkstemp(prefix=".update-", suffix=".tmp", dir=directory)
     try:
@@ -36,7 +38,7 @@ def _write_journal(payload: dict[str, Any], state_dir: Path = STATE_DIR) -> Path
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(temporary, 0o600)
+        os.chmod(temporary, 0o644)
         os.replace(temporary, destination)
     except Exception:
         try:
@@ -57,10 +59,10 @@ def preflight() -> dict[str, Any]:
         return {"ready": False, "reason": "The root filesystem is not confirmed as Btrfs", "filesystem": filesystem}
     if not os.path.exists("/etc/snapper/configs/root"):
         return {"ready": False, "reason": "Snapper root configuration is missing", "filesystem": filesystem}
-    return {"ready": True, "filesystem": filesystem, "snapshotConfig": "root", "packageManager": "pacman"}
+    return {"ready": True, "filesystem": filesystem, "snapshotConfig": "root", "packageManager": "pacman", "authorizationAvailable": shutil.which("pkexec") is not None, "terminalAvailable": shutil.which("foot") is not None}
 
 
-def last_transaction(state_dir: Path = STATE_DIR) -> dict[str, Any]:
+def last_transaction(state_dir: Path = UPDATE_STATE_DIR) -> dict[str, Any]:
     path = state_dir / "updates" / "last-transaction.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
