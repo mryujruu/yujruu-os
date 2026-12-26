@@ -7,6 +7,7 @@
 - Archiso x86_64 profile with a UEFI GRUB boot mode, SquashFS root image, package list, and profile-specific pacman configuration.
 - GRUB live-ISO menu entry using the Archiso template variables and Linux Zen kernel/initramfs paths.
 - SDDM live-session configuration and a Yujruu Hyprland Wayland session entry.
+- A one-shot Archiso Pacman hook creates the `live` account (UID/GID 1000, wheel group) when `shadow` is installed, then removes its hook and helper so it cannot replay on later package transactions. The live home receives the Hyprland skeleton and its ownership is fixed by `profiledef.sh`.
 - Minimal live Hyprland configuration that starts the installed Yujruu Shell path, the awww wallpaper daemon, and the user Core service.
 - Runtime dependencies for the existing code paths, including awww, GTK desktop-entry launching, Qt5Compat GraphicalEffects, and the X11 SDDM greeter.
 - Calamares settings, branding, manual GPT partitioning defaults, Btrfs filesystem preference, GRUB bootloader configuration, SDDM selection, and pacman target package operations.
@@ -35,7 +36,7 @@
 - Validate shell syntax for the ISO and package scripts.
 - Validate profiledef required values, package manifest entries, and absence of duplicates.
 - Validate Calamares module sequence, manual partitioning, GRUB, and SDDM configuration.
-- Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, and the fixed update helper.
+- Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, the live-account creation hook and helper permissions, and the fixed update helper.
 - Do not claim a bootable ISO until an actual Archiso build succeeds.
 
 ## Runtime/release test gate
