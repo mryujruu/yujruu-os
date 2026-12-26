@@ -47,3 +47,26 @@ The Yujruu package currently declares `license=('unknown')`. Public redistributi
 4. Source-side automated verification is complete; the remaining work is the user's real-device/session/hardware acceptance testing.
 5. Keep VM recovery/rollback and installer tests deferred to disposable environments; do not run them on the user's daily-use disk.
 6. Only after source work and user-side testing are complete, revisit ISO creation and installation.
+
+
+## Source-audit follow-up checkpoint — 2026-12-26
+
+A separate audit/fix branch was created from the Phase 8 integration head without changing `main` or any phase branch:
+
+- Branch: `work/source-audit-recovery-manifest-hardening-2026-12-26`
+- Base: Phase 8 head `401d1b2e0244ea9cbd97f41bafcdf3ee8ea9e209`
+- Current source fix commit: `c6bc4276159e55c2b07fed53527f0b30a326c241`
+- Draft PR: [#14](https://github.com/mryujruu/yujruu-os/pull/14), targeting the Phase 8 branch, not `main`.
+
+The first confirmed defect was in backup enumeration: a valid JSON value that was not an object could raise an uncaught `AttributeError` and break the Recovery Center backup list. The implementation now rejects non-object manifests and invalid required-field types before accessing them. Regression cases cover malformed JSON, array, null, string, number, missing fields, and negative counters.
+
+Verification on the fix branch:
+- Targeted isolated `test_config_backups.py`: 14 tests passed.
+- Python Tests workflow run `51970562580`: success.
+- Python quality workflow run `51970562555`: success, including Python compilation, Bash/package syntax, Hyprland Lua syntax, and QML parsing.
+- Distribution profile/layout and shell/package syntax steps in run `51970562532`: success.
+- The distribution workflow's package-validation job was still running at this checkpoint; its ISO job was skipped because `build_iso=false`.
+
+Repository-wide text inventory and static triage covered 170 relevant source/test/config files from the integrated branch. No TODO, FIXME, or NotImplementedError markers were found; no `shell=True`, `os.system`, or `eval/exec` calls were found in the scanned source. This scan is not a substitute for manual semantic review of every module or Quickshell runtime testing.
+
+**Important:** the full source/integration audit is still in progress. Do not treat this checkpoint as the Definition of Done. See [SOURCE_AUDIT.md](SOURCE_AUDIT.md), [INTEGRATION_AUDIT.md](INTEGRATION_AUDIT.md), [PRE_DEVICE_TEST_CHECKLIST.md](PRE_DEVICE_TEST_CHECKLIST.md), and [DEFERRED_VM_TESTS.md](DEFERRED_VM_TESTS.md) for current evidence and remaining gates.
