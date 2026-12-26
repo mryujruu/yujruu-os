@@ -702,10 +702,19 @@ Implementation checklist and deferred verification matrix: [Phase 2 Acceptance](
 
 ## Phase 3 — Settings and Notifications
 
-- Complete Settings pages and capability-aware controls.
-- Finish Notification Center behavior, preferences, and popup presentation.
-- Integrate notification events with the Dynamic Island.
-- Add explicit user-facing failure and permission feedback.
+- [x] Repair Settings appearance loading for partial and legacy configuration objects.
+- [x] Add capability-aware power-profile discovery, validation, apply verification, and error feedback.
+- [x] Replace the Display placeholder with a read-only Hyprland monitor inventory and unavailable states.
+- [x] Add session and integration capability details to About.
+- [x] Add a Notifications Settings page for DND, local history controls, and notification service status.
+- [x] Add per-application allow, popup, and history preferences to Notification Center.
+- [x] Add bounded desktop notification popups with expiry and manual dismissal.
+- [x] Forward concise notification summaries into Dynamic Island while preserving MPRIS controls.
+- [x] Detect notification D-Bus ownership and report conflicts without stopping or replacing another service.
+- [x] Surface integration command errors and notification-history persistence failures.
+- [~] Quickshell/Hyprland runtime, D-Bus coexistence, multi-monitor, keyboard/accessibility, and visual validation remain required.
+
+Implementation checklist and deferred verification matrix: [Phase 3 Acceptance](PHASE_3_ACCEPTANCE.md).
 
 ## Phase 4 — Advanced Desktop Experience
 
