@@ -251,7 +251,7 @@ PanelWindow {
                                         anchors.centerIn: parent
                                         width: 22; height: 22
                                         source: modelData.appIcon
-                                        visible: modelData.appIcon.length > 0
+                                        visible: !!modelData.appIcon
                                     }
                                     Text {
                                         anchors.centerIn: parent
