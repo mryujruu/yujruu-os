@@ -19,7 +19,7 @@ class DistributionProfileTests(unittest.TestCase):
         packages = read("iso/profile/packages.x86_64").splitlines()
         package_names = [line.strip() for line in packages if line.strip() and not line.lstrip().startswith("#")]
         self.assertEqual(len(package_names), len(set(package_names)))
-        for required in ("mkinitcpio", "mkinitcpio-archiso", "linux-zen", "grub", "sddm", "hyprland", "quickshell", "qt6-5compat", "gtk3", "calamares"):
+        for required in ("mkinitcpio", "mkinitcpio-archiso", "linux-zen", "grub", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "calamares"):
             self.assertIn(required, package_names)
 
     def test_live_grub_config_uses_archiso_label_as_root(self):
