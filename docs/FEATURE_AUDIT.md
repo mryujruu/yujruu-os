@@ -1,6 +1,6 @@
 # Yujruu OS — Feature Audit and Integration Plan
 
-**Audit basis:** repository source on `work/wallpaper-chromatic-phase-2-2026-12-25`. This audit includes the Wallpaper Center, wallpaper library/scheduler, Chromatic engine, custom theme presets, and shared semantic-token integration. No Phase 2 tests or runtime checks have been executed on this branch; source implementation and verified runtime behavior remain separate.
+**Audit basis:** repository source on `work/wallpaper-chromatic-phase-2-2026-12-25`, continued by `work/settings-notifications-phase-3-2026-12-26`. This audit includes the Wallpaper Center, wallpaper library/scheduler, Chromatic engine, custom theme presets, shared semantic-token integration, Settings, and Notifications. The Phase 2 Python suite was run in the isolated local worktree and reported **110 passed, 116 subtests passed**; QML/runtime verification remains separate. Exact test history is recorded in [Testing Checkpoint](TESTING_CHECKPOINT.md).
 
 This document compares the dotfiles.lol-inspired proposals and previously selected Yujruu OS features with the implementation that actually exists. A roadmap checkbox is not proof of runtime completeness.
 
@@ -25,7 +25,7 @@ The Phase 2 implementation branch now contains:
 - Built-in and custom theme preset lifecycle, including save, apply, rename, delete, import, and export.
 - A shared semantic token service wired through the integrated QML desktop surfaces.
 
-**Remaining Phase 2 gate:** deferred verification only. Source review and implementation updates are complete on this branch; the required test pass includes Python unit/CLI coverage, QML syntax/import checks, Quickshell runtime behavior, preview rollback, scheduling/quiet-hours, online-source safety, accessibility/contrast review, and live theme propagation. None of those tests are claimed as passed here.
+**Remaining Phase 2 gate:** the Python unit suite passed at the recorded local checkpoint. CLI coverage, QML syntax/import checks, Quickshell runtime behavior, preview rollback, scheduling/quiet-hours, online-source safety, accessibility/contrast review, and live theme propagation remain deferred. The Phase 3 branch adds additional Python tests for power-profile and notification-owner integrations; those new tests have not yet been executed.
 
 ## 1. Desktop shell, panels, and navigation
 
