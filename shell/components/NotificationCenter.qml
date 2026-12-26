@@ -13,6 +13,13 @@ PanelWindow {
     property bool showPreferences: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     screen: targetScreen
+
+    function toggleAppPreference(appKey, setting) {
+        if (!root.notificationService)
+            return
+        const current = root.notificationService.appPreference(appKey)
+        root.notificationService.setAppPreference(appKey, setting, !current[setting])
+    }
     implicitWidth: 430
     implicitHeight: targetScreen ? targetScreen.height : 900
     visible: false
@@ -172,37 +179,35 @@ PanelWindow {
                                 Row {
                                     width: parent.width
                                     spacing: 6
-                                    Repeater {
-                                        model: [
-                                            {key: "enabled", label: "ALLOW"},
-                                            {key: "showPopups", label: "POPUPS"},
-                                            {key: "saveHistory", label: "HISTORY"}
-                                        ]
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            width: (parent.width - 12) / 3
-                                            height: 30
-                                            radius: 7
-                                            property bool active: root.notificationService
-                                                ? root.notificationService.appPreference(appPreferenceCard.modelData.key)[modelData.key]
-                                                : false
-                                            color: active ? "#4B3549" : "#29232D"
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: parent.modelData.label + (parent.active ? " ON" : " OFF")
-                                                color: "#E8E4EA"
-                                                font.pixelSize: 7
-                                                font.bold: true
-                                            }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                enabled: !!root.notificationService
-                                                onClicked: {
-                                                    const current = root.notificationService.appPreference(appPreferenceCard.modelData.key)
-                                                    root.notificationService.setAppPreference(appPreferenceCard.modelData.key, modelData.key, !current[modelData.key])
-                                                }
-                                            }
-                                        }
+                                    Rectangle {
+                                        width: (parent.width - 12) / 3
+                                        height: 30
+                                        radius: 7
+                                        property bool active: root.notificationService
+                                            ? root.notificationService.appPreference(modelData.key).enabled : false
+                                        color: active ? "#4B3549" : "#29232D"
+                                        Text { anchors.centerIn: parent; text: active ? "ALLOW ON" : "ALLOW OFF"; color: "#E8E4EA"; font.pixelSize: 7; font.bold: true }
+                                        MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.toggleAppPreference(modelData.key, "enabled") }
+                                    }
+                                    Rectangle {
+                                        width: (parent.width - 12) / 3
+                                        height: 30
+                                        radius: 7
+                                        property bool active: root.notificationService
+                                            ? root.notificationService.appPreference(modelData.key).showPopups : false
+                                        color: active ? "#4B3549" : "#29232D"
+                                        Text { anchors.centerIn: parent; text: active ? "POPUPS ON" : "POPUPS OFF"; color: "#E8E4EA"; font.pixelSize: 7; font.bold: true }
+                                        MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.toggleAppPreference(modelData.key, "showPopups") }
+                                    }
+                                    Rectangle {
+                                        width: (parent.width - 12) / 3
+                                        height: 30
+                                        radius: 7
+                                        property bool active: root.notificationService
+                                            ? root.notificationService.appPreference(modelData.key).saveHistory : false
+                                        color: active ? "#4B3549" : "#29232D"
+                                        Text { anchors.centerIn: parent; text: active ? "HISTORY ON" : "HISTORY OFF"; color: "#E8E4EA"; font.pixelSize: 7; font.bold: true }
+                                        MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.toggleAppPreference(modelData.key, "saveHistory") }
                                     }
                                 }
                             }
