@@ -78,6 +78,58 @@ def audio_snapshot() -> dict[str, Any]:
     return result
 
 
+
+def audio_devices() -> dict[str, Any]:
+    """Return the current PipeWire sink/source inventory and default markers."""
+    if not shutil.which("wpctl"):
+        return {"available": False, "reason": "PipeWire control utility (wpctl) is not installed", "sinks": [], "sources": []}
+    output = _run(["wpctl", "status", "-n"])
+    devices: dict[str, list[dict[str, Any]]] = {"sinks": [], "sources": []}
+    section: str | None = None
+    for line in output.splitlines():
+        header = re.search(r"\\b(Sinks|Sources):\\s*$", line.strip())
+        if header:
+            section = "sinks" if header.group(1) == "Sinks" else "sources"
+            continue
+        if re.search(r"\\b(?:Filters|Streams|Devices):\\s*$", line.strip()):
+            section = None
+            continue
+        if section is None:
+            continue
+        match = re.match(r"^\\s*[│├└─]*\\s*(\\*)?\\s*(\\d+)\\.\\s+(.+?)\\s*$", line)
+        if not match:
+            continue
+        identifier = int(match.group(2))
+        if identifier <= 0 or identifier > 2_147_483_647:
+            continue
+        name = match.group(3).strip()
+        if name:
+            devices[section].append({
+                "id": identifier,
+                "name": name,
+                "default": bool(match.group(1)),
+            })
+    return {"available": True, **devices}
+
+
+def set_audio_device(kind: str, device_id: int) -> dict[str, Any]:
+    if kind not in {"output", "input"}:
+        raise ValueError("Audio device kind must be output or input")
+    if isinstance(device_id, bool) or not isinstance(device_id, int) or not 1 <= device_id <= 2_147_483_647:
+        raise ValueError("Audio device ID is invalid")
+    devices = audio_devices()
+    if not devices.get("available"):
+        raise IntegrationError(devices.get("reason", "PipeWire device inventory is unavailable"))
+    collection = "sinks" if kind == "output" else "sources"
+    if not any(item["id"] == device_id for item in devices[collection]):
+        raise ValueError("Choose a device ID returned by the current PipeWire inventory")
+    _run(["wpctl", "set-default", str(device_id)])
+    updated = audio_devices()
+    if not any(item["id"] == device_id and item["default"] for item in updated.get(collection, [])):
+        raise IntegrationError("PipeWire did not confirm the requested default audio device")
+    return updated
+
+
 def bluetooth_snapshot() -> dict[str, Any]:
     if not shutil.which("bluetoothctl"):
         return {"available": False, "reason": "BlueZ control utility (bluetoothctl) is not installed"}
@@ -236,7 +288,7 @@ def snapshot() -> dict[str, Any]:
     result: dict[str, Any] = {"capabilities": capabilities(), "integrations": {}}
     readers = {
         "network": network_snapshot,
-        "audio": audio_snapshot,
+        "audio": audio_snapshot,\n        "audioDevices": audio_devices,
         "bluetooth": bluetooth_snapshot,
         "hyprland": hyprland_snapshot,
         "powerProfiles": power_profile_snapshot,
@@ -263,7 +315,7 @@ def main() -> int:
     volume.add_argument("kind", choices=("output", "input"))
     volume.add_argument("value", type=float)
 
-    mute = commands.add_parser("audio-mute")
+    commands.add_parser("audio-devices")\n    audio_device = commands.add_parser("audio-device-set")\n    audio_device.add_argument("kind", choices=("output", "input"))\n    audio_device.add_argument("device_id", type=int)\n\n    mute = commands.add_parser("audio-mute")
     mute.add_argument("kind", choices=("output", "input"))
     mute.add_argument("state", choices=("on", "off"))
 
