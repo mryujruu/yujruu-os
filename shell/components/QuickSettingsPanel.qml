@@ -30,7 +30,7 @@ PanelWindow {
     focusable: true
     exclusiveZone: 0
     implicitWidth: 390
-    implicitHeight: 650
+    implicitHeight: 790
     anchors { top: true; right: true }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
@@ -193,6 +193,89 @@ PanelWindow {
                             text: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.output && root.systemState.integrations.audio.output.muted ? "MUTED" : "ACTIVE"
                             color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true
                         }
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 96
+                radius: 12
+                color: root.themeTokens["surface.card"] || "#1B1A20"
+                border.color: root.themeTokens["border.default"] || "#302C36"
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 5
+                    Row {
+                        width: parent.width
+                        Text { text: "MICROPHONE INPUT"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.1 }
+                        Item { width: Math.max(0, parent.width - 190); height: 1 }
+                        Text {
+                            text: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.input
+                                ? Math.round(root.systemState.integrations.audio.input.volume * 100) + "%"
+                                : "Unavailable"
+                            color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8
+                        }
+                    }
+                    Slider {
+                        width: parent.width
+                        from: 0; to: 1.5
+                        value: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.input ? root.systemState.integrations.audio.input.volume : 0
+                        enabled: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.input && root.systemState.integrations.audio.input.available !== false
+                        onPressedChanged: if (!pressed && enabled) root.runAction(["audio-volume", "input", String(value)])
+                    }
+                    Row {
+                        width: parent.width
+                        Text { text: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.input && root.systemState.integrations.audio.input.muted ? "Microphone muted" : "Microphone active"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8 }
+                        Item { width: Math.max(0, parent.width - 150); height: 1 }
+                        Text { text: "TOGGLE MUTE"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true }
+                    }
+                }
+                MouseArea {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    width: 108
+                    height: 26
+                    enabled: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.input && root.systemState.integrations.audio.input.available !== false
+                    onClicked: root.runAction(["audio-mute", "input", root.systemState.integrations.audio.input.muted ? "off" : "on"])
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 92
+                radius: 12
+                color: root.themeTokens["surface.card"] || "#1B1A20"
+                border.color: root.themeTokens["border.default"] || "#302C36"
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 4
+                    Row {
+                        width: parent.width
+                        Text { text: "DISPLAY BRIGHTNESS"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true; font.letterSpacing: 1.1 }
+                        Item { width: Math.max(0, parent.width - 160); height: 1 }
+                        Text {
+                            text: root.systemState.integrations && root.systemState.integrations.brightness && root.systemState.integrations.brightness.available
+                                ? root.systemState.integrations.brightness.percent + "%"
+                                : "Unavailable"
+                            color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8
+                        }
+                    }
+                    Slider {
+                        width: parent.width
+                        from: 0; to: 100; stepSize: 1
+                        value: root.systemState.integrations && root.systemState.integrations.brightness && root.systemState.integrations.brightness.available ? root.systemState.integrations.brightness.percent : 50
+                        enabled: root.systemState.integrations && root.systemState.integrations.brightness && root.systemState.integrations.brightness.available
+                        onPressedChanged: if (!pressed && enabled) root.runAction(["brightness-set", String(Math.round(value))])
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.systemState.integrations && root.systemState.integrations.brightness
+                            ? (root.systemState.integrations.brightness.reason || "Night Light unavailable: no supported color-temperature adapter is configured.")
+                            : "Brightness and Night Light capabilities are being checked."
+                        color: root.themeTokens["text.muted"] || "#77727D"; font.pixelSize: 7; elide: Text.ElideRight
                     }
                 }
             }
