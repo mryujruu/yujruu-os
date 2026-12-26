@@ -399,6 +399,24 @@ def _trusted_https_url(value: Any, allowed_hosts: set[str]) -> bool:
         return False
 
 
+class _TrustedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject redirects before urllib sends a request to an untrusted host."""
+
+    def __init__(self, allowed_hosts: set[str]) -> None:
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        if not _trusted_https_url(new_url, self.allowed_hosts):
+            raise ValueError("Wallpaper source attempted an untrusted redirect")
+        return super().redirect_request(request, fp, code, message, headers, new_url)
+
+
+def _open_trusted(request: urllib.request.Request, allowed_hosts: set[str], timeout: int):
+    opener = urllib.request.build_opener(_TrustedRedirectHandler(allowed_hosts))
+    return opener.open(request, timeout=timeout)
+
+
 def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[str, Any]]:
     if not isinstance(query, str) or not query.strip() or len(query) > 120:
         raise ValueError("Search query must contain between 1 and 120 characters")
@@ -409,7 +427,7 @@ def search_wallhaven(query: str, page: int = 1, timeout: int = 12) -> list[dict[
         f"{WALLHAVEN_API}?{params}",
         headers={"User-Agent": "YujruuOS-WallpaperCenter/1.0", "Accept": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with _open_trusted(request, {"wallhaven.cc"}, timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Wallpaper source returned HTTP {response.status}")
         if not _trusted_https_url(response.geturl(), {"wallhaven.cc"}):
@@ -475,7 +493,7 @@ def download_wallhaven_image(
         suffix_number += 1
 
     request = urllib.request.Request(image_url, headers={"User-Agent": "YujruuOS-WallpaperCenter/1.0"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with _open_trusted(request, WALLHAVEN_IMAGE_HOSTS, timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Image download returned HTTP {response.status}")
         if not _trusted_https_url(response.geturl(), WALLHAVEN_IMAGE_HOSTS):
