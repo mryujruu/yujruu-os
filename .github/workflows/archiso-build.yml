@@ -83,7 +83,7 @@ jobs:
                 python python-build python-installer python-setuptools python-wheel \
                 python-pillow python-dbus-next quickshell hyprland \
                 qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat gtk3 \
-                pipewire wireplumber networkmanager sddm xorg-server xorg-xauth awww foot \
+                pipewire wireplumber power-profiles-daemon networkmanager sddm xorg-server xorg-xauth awww foot \
                 btrfs-progs snapper polkit-gnome brightnessctl grim slurp wl-clipboard pciutils \
                 kcoreaddons kpmcore libpwquality yaml-cpp
               useradd --create-home builder
