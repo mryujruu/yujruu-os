@@ -1983,7 +1983,7 @@ FloatingWindow {
                             }
                             Rectangle {
                                 width: parent.width
-                                height: 100
+                                height: 142
                                 radius: 12
                                 color: root.cardSurfaceColor
                                 border.color: root.themeTokens["border.default"] || "#303038"
@@ -2004,6 +2004,11 @@ FloatingWindow {
                                             Text { anchors.centerIn: parent; text: "CLEAR HISTORY"; color: "#E5B8B8"; font.pixelSize: 8; font.bold: true }
                                             MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.clearHistory() }
                                         }
+                                    }
+                                    Rectangle {
+                                        width: 160; height: 32; radius: 8; color: root.accentColor
+                                        Text { anchors.centerIn: parent; text: "OPEN NOTIFICATION CENTER"; color: "#17141A"; font.pixelSize: 8; font.bold: true }
+                                        MouseArea { anchors.fill: parent; onClicked: root.openNotificationCenterRequested() }
                                     }
                                 }
                             }
