@@ -86,6 +86,7 @@ def last_transaction(state_dir: Path = UPDATE_STATE_DIR) -> dict[str, Any]:
         not isinstance(data, dict)
         or type(data.get("schemaVersion")) is not int
         or data.get("schemaVersion") != 1
+        or not isinstance(data.get("status"), str)
         or data.get("status") not in valid_statuses
     ):
         return {"available": True, "status": "journal-corrupt"}
