@@ -1,3 +1,5 @@
+> **Phase status note (2026-12-26):** This roadmap contains long-range wishlist items and historical checkboxes. For current implementation and verification state, use [PHASE_STATUS.md](PHASE_STATUS.md) and the individual phase acceptance documents. An unchecked wishlist item does not automatically mean a numbered phase is incomplete, and source/CI status does not imply runtime verification.
+
 
 # Yujruu OS — Project Roadmap
 
