@@ -22,7 +22,8 @@
 - [x] Add brightness control through `brightnessctl` only when the executable is available; otherwise display an unavailable reason.
 - [x] Show an explicit Night Light unavailable state when no supported color-temperature adapter is configured; do not start an unconfigured background process.
 - [x] Show the active default PipeWire endpoints and retain explicit capability/error states.
-- [~] Switching between individual audio devices is not exposed by the current adapter; it remains disabled rather than guessing device IDs or changing defaults unsafely.
+- [x] Discover PipeWire sinks and sources through `wpctl status -n`, mark the active default, and allow explicit output/input selection only from the current discovered device list.
+- [x] Verify the selected default after `wpctl set-default`; reject unknown IDs and report missing PipeWire capability.
 - [x] Reuse the Phase 3 power-profile adapter and verify the requested profile.
 
 ### Session Drawer
@@ -83,7 +84,7 @@ These checks cannot be proven by repository CI alone and must be exercised on th
 | Area | Required runtime check |
 |---|---|
 | Dynamic Island | MPRIS playback while notifications arrive, auto-collapse, focus behavior, timer cleanup |
-| Quick Settings | Real Wi-Fi/BlueZ/PipeWire/power-profile/brightness capability states, mic mute, failure recovery |
+| Quick Settings | Real Wi-Fi/BlueZ/PipeWire/power-profile/brightness capability states, output/input device selection, mic mute, failure recovery |
 | Session Drawer | Current-session lock/logout and confirmation/cancellation behavior; do not test disruptive actions without an intentional maintenance window |
 | Workspace Overview | Zero/one/multiple monitors, workspace activation, window close/focus, monitor hotplug |
 | Smart Layouts | Dwindle/Master apply, restore, unsupported compositor state |
