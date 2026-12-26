@@ -40,7 +40,7 @@ jobs:
             -v "${RUNNER_TEMP}/archiso-work:/work" \
             -v "${RUNNER_TEMP}/archiso-out:/out" \
             archlinux:latest bash -lc '
-              pacman -Syu --noconfirm archiso &&
+              pacman -Syu --noconfirm archiso grub syslinux &&
               mkarchiso -v -w /work -o /out /src/packaging/archiso
             '
       - name: Upload development ISO artifact
