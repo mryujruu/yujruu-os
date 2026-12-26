@@ -1,13 +1,14 @@
 # Phase 8 — Distribution and ISO Acceptance
 
-**Status:** Initial UEFI/GRUB Archiso profile, package layout, and Calamares configuration are authored. This phase is not runtime-complete until the ISO is built and installation/recovery are verified in disposable virtual machines and representative hardware.
+**Status:** UEFI/GRUB Archiso profile, package layout, Calamares configuration, package build recipes, and CI ISO build workflow are authored. This phase is not runtime-complete until CI produces an ISO and it boots/installs successfully in disposable virtual machines and representative hardware.
 
 ## Implemented source
 
 - Archiso x86_64 profile with a UEFI GRUB boot mode, SquashFS root image, package list, and profile-specific pacman configuration.
 - GRUB live-ISO menu entry using the Archiso template variables and Linux Zen kernel/initramfs paths.
 - SDDM live-session configuration and a Yujruu Hyprland Wayland session entry.
-- Minimal live Hyprland configuration that starts the installed Yujruu Shell path.
+- Minimal live Hyprland configuration that starts the installed Yujruu Shell path, the awww wallpaper daemon, and the user Core service.
+- Runtime dependencies for the existing code paths, including awww, GTK desktop-entry launching, Qt5Compat GraphicalEffects, and the X11 SDDM greeter.
 - Calamares settings, branding, manual GPT partitioning defaults, Btrfs filesystem preference, GRUB bootloader configuration, SDDM selection, and pacman target package operations.
 - A local-install slot for the versioned Yujruu OS package artifact. The ISO build refuses to proceed if that package artifact is missing.
 - A separate Calamares package input indexed into a temporary local pacman repository for Archiso. The ISO build refuses to proceed if that artifact is missing.
@@ -20,12 +21,13 @@
 - The first profile targets x86_64 UEFI with GRUB. BIOS and non-x86_64 boot paths are not claimed.
 - Manual partitioning is the only installer path configured. No automatic disk erase or automatic partition layout is enabled.
 - The live ISO's passwordless sudo rule is limited to the live user overlay; it must not be copied into the installed target package.
-- The installed package artifact must be built separately from the release-tagged source and copied to the expected package path before ISO creation.
-- Calamares is supplied as a separately reviewed package artifact; its source, dependencies, and license must be reviewed before the ISO build.
-- Package availability and names must be verified against current Arch repositories before building. AUR packages are never built automatically; Calamares is injected only as a separately built and reviewed local package artifact.
+- The development CI builds the Yujruu package from the checked-out commit. Public releases must switch to a signed, immutable source tag and verify package provenance.
+- Calamares is built from a vendored, version-pinned recipe with a SHA-256-verified upstream source archive. The recipe is based on the AUR package and must be reviewed again before every release.
+- Package availability and names are checked by the Archiso build workflow. The workflow builds the vendored Calamares recipe in a clean Arch container and injects the resulting package through a temporary local repository; it does not dynamically execute arbitrary AUR recipes.
 - The Calamares sequence, package operations, SDDM autologin, live-user creation, GRUB installation, and Btrfs behavior are source configuration only until tested in a VM.
 - Secure Boot is not enabled or claimed.
 - The build script intentionally retains temporary profile/work directories after success or failure. Inspect mount state before manually removing any Archiso work directory.
+- The Yujruu PKGBUILD still declares an unknown project license. Development CI may build an internal test image, but public redistribution is blocked until the project owner chooses and adds a license.
 
 ## Automated verification
 
