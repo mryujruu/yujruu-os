@@ -570,6 +570,28 @@ def run_awww(image_path):
     return image
 
 
+def _clear_wallpaper_to_theme_background():
+    try:
+        from ..theme import tokens as theme_tokens
+    except ImportError:
+        from theme import tokens as theme_tokens
+
+    palette = theme_tokens.refresh_from_appearance()
+    background = palette.get("background.canvas", "#09090B")
+    if not isinstance(background, str) or len(background) != 7 or not background.startswith("#"):
+        background = "#09090B"
+
+    result = subprocess.run(
+        ["awww", "clear", background[1:]],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or "awww failed to clear the wallpaper")
+
+
 def apply_wallpaper(path, update_colors=True):
     try:
         image = run_awww(path)
@@ -823,10 +845,14 @@ def cancel_preview():
                     f"Previous wallpaper no longer exists: {previous_wallpaper}"
                 )
 
-        # Restore the exact previous appearance configuration.
+        # Restore the exact previous appearance configuration first, so a
+        # wallpaper-less initial state clears to the correct theme background.
         appearance.write_config(
             previous_appearance
         )
+
+        if not previous_wallpaper:
+            _clear_wallpaper_to_theme_background()
 
         # Restore the previous wallpaper state.
         save_state(previous_state)

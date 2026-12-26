@@ -17,6 +17,49 @@ with mock.patch.dict(sys.modules, {"PIL": _pillow}):
 
 
 class WallpaperStorageTests(unittest.TestCase):
+    def test_cancel_preview_clears_to_theme_background_when_no_previous_wallpaper(self):
+        preview = {
+            "active": True,
+            "previewWallpaper": "/tmp/preview.png",
+            "previousState": {"currentWallpaper": None, "source": "local", "mode": "static"},
+            "previousAppearance": {"themePreset": "deep-dark"},
+        }
+        with (
+            mock.patch.object(wallpaper, "load_preview", return_value=preview),
+            mock.patch.object(wallpaper.appearance, "write_config") as write_appearance,
+            mock.patch.object(wallpaper, "save_state") as save_state,
+            mock.patch.object(wallpaper, "clear_preview") as clear_preview,
+            mock.patch.object(wallpaper.subprocess, "run", return_value=types.SimpleNamespace(returncode=0, stderr="")) as run,
+            mock.patch("core.theme.tokens.refresh_from_appearance", return_value={"background.canvas": "#09090B"}),
+        ):
+            self.assertTrue(wallpaper.cancel_preview())
+
+        write_appearance.assert_called_once_with(preview["previousAppearance"])
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ["awww", "clear", "09090B"])
+        save_state.assert_called_once_with(preview["previousState"])
+        clear_preview.assert_called_once()
+
+    def test_cancel_preview_keeps_preview_active_if_background_clear_fails(self):
+        preview = {
+            "active": True,
+            "previewWallpaper": "/tmp/preview.png",
+            "previousState": {"currentWallpaper": None},
+            "previousAppearance": {"themePreset": "deep-dark"},
+        }
+        with (
+            mock.patch.object(wallpaper, "load_preview", return_value=preview),
+            mock.patch.object(wallpaper.appearance, "write_config"),
+            mock.patch.object(wallpaper, "save_state") as save_state,
+            mock.patch.object(wallpaper, "clear_preview") as clear_preview,
+            mock.patch.object(wallpaper.subprocess, "run", return_value=types.SimpleNamespace(returncode=1, stderr="clear failed")),
+            mock.patch("core.theme.tokens.refresh_from_appearance", return_value={"background.canvas": "#09090B"}),
+        ):
+            self.assertFalse(wallpaper.cancel_preview())
+
+        save_state.assert_not_called()
+        clear_preview.assert_not_called()
+
     def test_save_json_writes_private_valid_json_atomically(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "state" / "state.json"
