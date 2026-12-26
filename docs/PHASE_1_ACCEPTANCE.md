@@ -25,7 +25,7 @@
 
 ## Automated verification
 
-Run the full Python test workflow, Python quality checks, Bash syntax checks, and the all-QML parser on the current branch. Record exact workflow IDs and counts only after they complete successfully. Static QML parsing does not prove Quickshell component loading or behavior.
+Verified in the stacked Phase 8 integration branch: Python Tests run `51927279674` passed 259 tests and 174 subtests; Python quality run `51927279657` passed Python compilation, Bash syntax, unit tests, and all-QML parsing. These checks include the Phase 1 foundation tests. Static QML parsing does not prove Quickshell component loading or behavior.
 
 ## Deferred target-session verification
 
