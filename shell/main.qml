@@ -111,6 +111,8 @@ ShellRoot {
     Components.DesktopWidgets {
         id: widgetsPanel
         themeTokens: themeService.tokens
+        clockText: root.clockText
+        dateText: Qt.formatDateTime(new Date(), "dddd, d MMMM")
     }
 
     Components.DesktopLayoutPanel {
