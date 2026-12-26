@@ -28,4 +28,29 @@ done
 install -Dm644 "$ROOT_DIR/systemd/user/yujruu-core.service" \
     "$DESTDIR/usr/lib/systemd/user/yujruu-core.service"
 
+install -d "$DESTDIR/usr/bin"
+declare -A entrypoints=(
+    [yujruu-core-daemon]="core.daemon"
+    [yujruu-corectl]="core.ipc.client"
+    [yujruu-hardware-center]="core.hardware"
+    [yujruu-observatory]="core.observatory"
+    [yujruu-command-center]="core.command_center"
+    [yujruu-clipboard]="core.clipboard"
+    [yujruu-screenshot]="core.screenshot"
+    [yujruu-performance]="core.performance"
+    [yujruu-security-audit]="core.security_audit"
+    [yujruu-dev-toolsets]="core.dev_toolsets"
+    [yujruu-workspace-presets]="core.workspace_presets"
+)
+for command_name in "${!entrypoints[@]}"; do
+    module_name="${entrypoints[$command_name]}"
+    wrapper="$DESTDIR/usr/bin/$command_name"
+    cat > "$wrapper" <<EOF
+#!/usr/bin/env bash
+export PYTHONPATH="$DATA_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m "$module_name" "\$@"
+EOF
+    chmod 0755 "$wrapper"
+done
+
 printf 'Yujruu OS application layout installed under %s\n' "$DATA_ROOT"
