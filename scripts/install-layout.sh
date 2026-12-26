@@ -20,6 +20,9 @@ for tree in apps core shell wallpapers; do
     done < <(find "$source_dir" -type f -print0)
 done
 
+install -Dm644 "$ROOT_DIR/packaging/hyprland/hyprland.lua" \\
+    "$DESTDIR/etc/skel/.config/hypr/hyprland.lua"
+
 install -d "$DESTDIR/usr/share/applications"
 for desktop_file in "$ROOT_DIR"/applications/*.desktop; do
     [[ -f "$desktop_file" ]] || continue
