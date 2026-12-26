@@ -103,6 +103,7 @@ def main() -> int:
     create.add_argument("description")
     create.add_argument("--config", default="root")
     create.add_argument("--type", choices=("single", "pre", "post"), default="single")
+    create.add_argument("--pre-number", type=int)
     args = parser.parse_args()
     try:
         if args.action == "capabilities":
@@ -112,7 +113,7 @@ def main() -> int:
         elif args.action == "list":
             result = list_snapshots(args.config)
         else:
-            result = create_snapshot(args.description, args.config, args.type)
+            result = create_snapshot(args.description, args.config, args.type, args.pre_number)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except SnapshotError as error:
