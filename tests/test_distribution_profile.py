@@ -38,6 +38,11 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("vmlinuz-linux-zen", grub)
         self.assertIn("initramfs-linux-zen.img", grub)
         self.assertIn("archisobasedir=%INSTALL_DIR%", grub)
+        initramfs = read("iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf")
+        self.assertIn("archiso", initramfs)
+        self.assertIn("block", initramfs)
+        self.assertIn("filesystems", initramfs)
+        self.assertNotIn("archiso_pxe_", initramfs)
 
     def test_calamares_uses_manual_partitioning_and_local_package(self):
         settings = read("iso/profile/airootfs/etc/calamares/settings.conf")
