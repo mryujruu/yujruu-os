@@ -39,9 +39,9 @@ class DistributionProfileTests(unittest.TestCase):
         workflow = read(".github/workflows/archiso-build.yml")
         resolver = workflow.split("pacman -Sp", 1)[1].split("useradd --create-home builder", 1)[0]
         for section, optional in (("depends", False), ("optdepends", True)):
-            match = re.search(rf"(?m)^{section}=\\((.*?)\\)", package, re.DOTALL)
-            self.assertIsNotNone(match, f"PKGBUILD is missing its {section} array")
-            names = re.findall(r"'([^']+)'", match.group(1))
+            self.assertIn(f"{section}=(", package, f"PKGBUILD is missing its {section} array")
+            block = package.split(f"{section}=(", 1)[1].split(")", 1)[0]
+            names = re.findall(r"'([^']+)'", block)
             for item in names:
                 name = item.split(":", 1)[0] if optional else item
                 with self.subTest(section=section, package=name):
