@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Guarded interactive system update transaction with Snapper pre/post records.
+
+This command is intentionally root-only, requires an explicit confirmation
+flag, refuses non-Btrfs or unconfigured Snapper systems, and never auto-rolls
+back. Pacman runs interactively without --noconfirm.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from core.paths import STATE_DIR
+from core.system.snapshots import SnapshotError, create_snapshot, filesystem_info
+
+
+class UpdateError(RuntimeError):
+    pass
+
+
+def _write_journal(payload: dict[str, Any], state_dir: Path = STATE_DIR) -> Path:
+    directory = state_dir / "updates"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(directory, 0o700)
+    destination = directory / "last-transaction.json"
+    fd, temporary = tempfile.mkstemp(prefix=".update-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, destination)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+    return destination
+
+
+def preflight() -> dict[str, Any]:
+    if not shutil.which("pacman"):
+        return {"ready": False, "reason": "pacman is not installed"}
+    if not shutil.which("snapper"):
+        return {"ready": False, "reason": "Snapper is not installed"}
+    filesystem = filesystem_info("/")
+    if not filesystem.get("available") or not filesystem.get("supportsBtrfsSnapshots"):
+        return {"ready": False, "reason": "The root filesystem is not confirmed as Btrfs", "filesystem": filesystem}
+    if not os.path.exists("/etc/snapper/configs/root"):
+        return {"ready": False, "reason": "Snapper root configuration is missing", "filesystem": filesystem}
+    return {"ready": True, "filesystem": filesystem, "snapshotConfig": "root", "packageManager": "pacman"}
+
+
+def run_update(confirmed: bool = False, timeout: int = 3600) -> dict[str, Any]:
+    if os.geteuid() != 0:
+        raise UpdateError("Updates require an explicitly root-run authorized helper")
+    if confirmed is not True:
+        raise UpdateError("Explicit confirmation is required")
+    if not isinstance(timeout, int) or timeout < 60 or timeout > 7200:
+        raise UpdateError("Update timeout must be between 60 and 7200 seconds")
+    status = preflight()
+    if not status["ready"]:
+        raise UpdateError(status["reason"])
+    try:
+        before = create_snapshot("Yujruu OS pre-update", "root", "pre")
+    except SnapshotError as error:
+        raise UpdateError(f"Pre-update snapshot failed; update was not started: {error}") from error
+
+    transaction: dict[str, Any] = {
+        "schemaVersion": 1,
+        "startedAt": int(time.time()),
+        "status": "running",
+        "preSnapshot": before["number"],
+        "filesystem": status["filesystem"],
+    }
+    journal = _write_journal(transaction)
+    try:
+        result = subprocess.run(["pacman", "-Syu"], check=False, timeout=timeout)
+        transaction["packageManagerExitCode"] = result.returncode
+        transaction["status"] = "completed" if result.returncode == 0 else "failed"
+        transaction["finishedAt"] = int(time.time())
+    except subprocess.TimeoutExpired:
+        transaction["status"] = "interrupted-timeout"
+        transaction["finishedAt"] = int(time.time())
+    except OSError as error:
+        transaction["status"] = "failed-to-start"
+        transaction["error"] = str(error)[:500]
+        transaction["finishedAt"] = int(time.time())
+    try:
+        after = create_snapshot("Yujruu OS post-update", "root", "post")
+        transaction["postSnapshot"] = after["number"]
+    except SnapshotError as error:
+        transaction["postSnapshotError"] = str(error)[:500]
+    _write_journal(transaction)
+    return {"transaction": transaction, "journal": str(journal)}
+
+
+def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description="Yujruu safe system update coordinator")
+    parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--confirm-system-update", action="store_true")
+    args = parser.parse_args()
+    try:
+        result = preflight() if args.preflight else run_update(confirmed=args.confirm_system_update)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result.get("ready", True) else 1
+    except UpdateError as error:
+        parser.exit(1, f"Error: {error}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
