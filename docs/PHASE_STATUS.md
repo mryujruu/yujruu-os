@@ -1,7 +1,7 @@
 # Yujruu OS — Phase Completion Status
 
 **Checkpoint:** 2026-12-26  
-**Integration branch:** `work/distribution-iso-installer-phase-8-2026-12-26` (head `8761a182`)  
+**Integration branch:** `work/distribution-iso-installer-phase-8-2026-12-26` (head `e55acd0d`)  
 **Main branch:** unchanged; no phase PR has been merged.
 
 ## Completion levels
@@ -26,7 +26,7 @@ A phase is not fully verified until its source audit, automated checks, and runt
 | 5 — Reliability / recovery | Recovery Center, manifest-verified restore review, Update Center, and PolicyKit helper are present. | Integrated head `c5ccfb16`: 192 tests and 137 subtests; Python tests and quality checks passed. | Not verified. | Disposable Btrfs VM tests for snapshots, interrupted updates, rollback, and package database recovery. |
 | 6 — Core / experience modes | Core daemon, IPC/CLI, Daily/Gaming modes, Full Experience Switch, and prior reliability features are present. | Integrated head `3a388ab3`: 215 tests and 140 subtests; Python tests and quality checks passed. | Not verified. | User daemon lifecycle, D-Bus behavior, mode switching, restart, and persistence in a live session. |
 | 7 — Applications / performance / security | Hardware Center, Observatory, Command Center, clipboard/screenshot, performance and security source work are present. | Integrated head `31a922ea`: 245 tests and 155 subtests; Python tests and quality checks passed; distribution profile validation passed and ISO job was skipped. | Not verified. | Hardware inventory accuracy, screenshot/clipboard behavior, permission review, and performance baselines. |
-| 8 — Distribution / installer source | UEFI/GRUB Archiso profile, Calamares recipe, package layout, SDDM session, systemd-sysusers live-account setup, live shell setup, and packaging checks are present. | Latest integrated head `8761a182`: 285 tests and 223 subtests passed; Python quality (including Hyprland Lua syntax), QML syntax parsing, and distribution profile-validation passed. Yujruu/Calamares package validation is running on the latest PR workflow; ISO build is skipped by design. | Not verified. | Source/package audit now; later, at the final stage, explicit ISO build and disposable-VM boot/installer verification. |
+| 8 — Distribution / installer source | UEFI/GRUB Archiso profile, Calamares recipe, package layout, SDDM session, systemd-sysusers live-account setup, live shell setup, and packaging checks are present. | Latest integrated head `e55acd0d`: 285 tests and 223 subtests passed; Python compilation/tests, Hyprland Lua syntax, QML parsing, distribution profile validation, and both Yujruu OS (`0.1.0-1`) and Calamares (`3.4.2-2`) package builds passed. ISO build was skipped by design. | Not verified. | Source/package audit now; later, at the final stage, explicit ISO build and disposable-VM boot/installer verification. |
 
 ## Current work boundary
 
@@ -37,13 +37,13 @@ A phase is not fully verified until its source audit, automated checks, and runt
 
 ## Known owner decision
 
-The Yujruu package currently declares `license=('unknown')`. Public redistribution is blocked until the project owner chooses and adds an explicit license. This is not a CI failure, but it is a release blocker.
+The Yujruu package currently declares `license=('unknown')`. Public redistribution is blocked until the project owner chooses and adds an explicit license. This is not a CI failure, but it is a release blocker. Do not guess or choose a license on the owner's behalf.
 
 ## Work remaining before user-side testing
 
-1. Confirm the Yujruu and Calamares package-build job completes successfully; all other automated checks are green on latest integrated head `8761a182`.
-2. If package validation exposes a defect, fix it and rerun the full affected checks; then record the final result.
+1. Automated source and package CI is complete on `e55acd0d`: all three workflows succeeded, including both package builds; ISO build was skipped.
+2. No further automated source-check blocker is currently known. The remaining gates are target-session runtime checks and the owner's license decision.
 3. The full stack from `main` through Phase 3 and Phases 4→5→6→7→8 has been reconciled sequentially with fast-forward-only branch updates; every adjacent comparison reports `behind_by=0`.
-4. Then source-side automated verification is complete; the remaining work is the user's real-device/session/hardware acceptance testing.
+4. Source-side automated verification is complete; the remaining work is the user's real-device/session/hardware acceptance testing.
 5. Keep VM recovery/rollback and installer tests deferred to disposable environments; do not run them on the user's daily-use disk.
 6. Only after source work and user-side testing are complete, revisit ISO creation and installation.
