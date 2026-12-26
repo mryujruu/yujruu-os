@@ -13,7 +13,8 @@
 - A local-install slot for the versioned Yujruu OS package artifact. The ISO build refuses to proceed if that package artifact is missing.
 - A separate Calamares package input indexed into a temporary local pacman repository for Archiso. The ISO build refuses to proceed if that artifact is missing.
 - Python wheel packaging metadata and an Arch PKGBUILD template.
-- A layout installer that places the Python package, QML applications, shell, wallpapers, desktop entries, and user systemd unit into their expected locations.
+- A layout installer that places the Python package, QML applications, shell, wallpapers, desktop entries, user systemd unit, Yujruu Wayland session entry, target SDDM X11 greeter configuration, and fixed update helper into their expected locations.
+- Recovery Center and Update Center desktop applications; the Update Center launches only a fixed no-argument root helper through PolicyKit and retains pacman's interactive transaction prompt.
 - An ISO build script that uses a copied profile, unique temporary work directories, a separate output directory, and no automatic work-directory deletion.
 
 ## Explicit constraints and limitations
@@ -34,7 +35,7 @@
 - Validate shell syntax for the ISO and package scripts.
 - Validate profiledef required values, package manifest entries, and absence of duplicates.
 - Validate Calamares module sequence, manual partitioning, GRUB, and SDDM configuration.
-- Validate package-layout destinations and required desktop entries.
+- Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, and the fixed update helper.
 - Do not claim a bootable ISO until an actual Archiso build succeeds.
 
 ## Runtime/release test gate
