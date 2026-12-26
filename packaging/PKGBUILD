@@ -4,6 +4,7 @@ pkgrel=1
 pkgdesc='Independent Arch-based Yujruu OS desktop and core services'
 arch=('any')
 url='https://github.com/mryujruu/yujruu-os'
+# The project owner must choose and add the actual project license before release.
 license=('unknown')
 depends=(
   'python'
@@ -31,17 +32,20 @@ optdepends=(
   'brightnessctl: brightness control'
   'pciutils: graphics and hardware inventory'
 )
-makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
-source=("yujruu-os::git+https://github.com/mryujruu/yujruu-os.git#tag=v${pkgver}")
-sha256sums=('SKIP')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+# Build from the clean repository checkout containing this PKGBUILD. This avoids
+# depending on an unpublished tag during developer-preview CI builds.
+source=()
+sha256sums=()
 
 build() {
-  cd "$srcdir/yujruu-os"
+  cd "$startdir/.."
+  test -f pyproject.toml
   python -m build --wheel --no-isolation
 }
 
 package() {
-  cd "$srcdir/yujruu-os"
+  cd "$startdir/.."
   python -m installer --destdir="$pkgdir" dist/*.whl
   DESTDIR="$pkgdir" bash scripts/install-layout.sh
 }
