@@ -12,6 +12,7 @@ class DesktopIntegrationTests(unittest.TestCase):
                 "pipeWire": False,
                 "bluez": False,
                 "hyprland": False,
+                "powerProfiles": False,
             })
 
     def test_network_snapshot_parses_devices_and_wifi_state(self):
@@ -46,6 +47,36 @@ class DesktopIntegrationTests(unittest.TestCase):
             result = desktop.bluetooth_snapshot()
         self.assertTrue(result["powered"])
         self.assertEqual(result["devices"][0]["name"], "Headphones")
+
+    def test_power_profile_snapshot_reports_missing_utility(self):
+        with mock.patch.object(desktop.shutil, "which", return_value=None):
+            result = desktop.power_profile_snapshot()
+        self.assertFalse(result["available"])
+        self.assertIn("powerprofilesctl", result["reason"])
+
+    def test_power_profile_snapshot_reads_supported_profile(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/powerprofilesctl"),
+            mock.patch.object(desktop, "_run", return_value="performance"),
+        ):
+            result = desktop.power_profile_snapshot()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["current"], "performance")
+
+    def test_power_profile_set_validates_before_running_command(self):
+        with mock.patch.object(desktop, "_run") as run:
+            with self.assertRaises(ValueError):
+                desktop.set_power_profile("unknown")
+            run.assert_not_called()
+
+    def test_power_profile_set_verifies_applied_profile(self):
+        with (
+            mock.patch.object(desktop, "_run", side_effect=["", "balanced"]) as run,
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/powerprofilesctl"),
+        ):
+            result = desktop.set_power_profile("balanced")
+        self.assertEqual(result["current"], "balanced")
+        self.assertEqual(run.call_args_list[0].args[0], ["powerprofilesctl", "set", "balanced"])
 
     def test_hyprland_snapshot_requires_json_arrays(self):
         with (
