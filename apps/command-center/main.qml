@@ -29,6 +29,7 @@ FloatingWindow {
         else if (id === "performance-compare") command = ["python3", root.projectFile("../../core/performance.py"), "compare"]
         else if (id === "security-audit") command = ["python3", root.projectFile("../../core/security_audit.py")]
         else if (id === "developer-toolsets") command = ["python3", root.projectFile("../../core/dev_toolsets.py")]
+        else if (id === "workspace-presets") command = ["python3", root.projectFile("../../core/workspace_presets.py"), "list"]
         else { statusText = "This action is not available."; return }
         runner.command = command
         runner.running = true
