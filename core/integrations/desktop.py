@@ -197,7 +197,7 @@ def brightness_snapshot() -> dict[str, Any]:
                 percent = int(percent_match.group(1)) if percent_match else round(current * 100 / maximum)
                 if maximum <= 0:
                     raise ValueError("invalid maximum")
-                return {"available": True, "device": fields[1], "current": current, "maximum": maximum, "percent": min(100, max(0, percent))}
+                return {"available": True, "device": fields[0], "current": current, "maximum": maximum, "percent": min(100, max(0, percent))}
             except (ValueError, ZeroDivisionError):
                 continue
     raise IntegrationError("Could not parse brightnessctl output")
