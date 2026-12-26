@@ -25,8 +25,10 @@ class DistributionProfileTests(unittest.TestCase):
     def test_target_and_package_manifests_include_power_profile_support(self):
         target = read("packages/target.x86_64").splitlines()
         self.assertIn("power-profiles-daemon", target)
+        self.assertIn("python-gobject", target)
         package = read("packaging/PKGBUILD")
         self.assertIn("'power-profiles-daemon'", package)
+        self.assertIn("'python-gobject'", package)
         services = read("iso/profile/airootfs/etc/calamares/modules/services-systemd.conf")
         self.assertIn('name: "power-profiles-daemon.service"', services)
 
