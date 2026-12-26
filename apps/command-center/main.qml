@@ -13,6 +13,7 @@ FloatingWindow {
     property string searchedQuery: "__unsearched__"
     property var results: []
     property string statusText: "Search supported Yujruu actions."
+    property string projectRoot: root.projectFile("../..")
     function projectFile(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace("file://", "")) }
     function search() {
         if (searcher.running || root.searchedQuery === root.query) return
@@ -24,17 +25,17 @@ FloatingWindow {
         if (id === "open-settings") command = ["qs", "-p", root.projectFile("../settings/main.qml")]
         else if (id === "open-wallpaper") command = ["qs", "-p", root.projectFile("../wallpaper/main.qml")]
         else if (id === "open-launcher") command = ["qs", "ipc", "-p", root.projectFile("../launcher/main.qml"), "call", "yujruuLauncher", "open"]
-        else if (id === "system-status") command = ["python3", root.projectFile("../../core/system_monitor.py")]
-        else if (id === "hardware-summary") command = ["python3", root.projectFile("../../core/hardware.py")]
-        else if (id === "diagnostics") command = ["python3", root.projectFile("../../core/system/reliability.py"), "diagnostics"]
-        else if (id === "check-updates") command = ["python3", root.projectFile("../../core/system/reliability.py"), "updates"]
+        else if (id === "system-status") command = ["python3", "-m", "core.system_monitor"]
+        else if (id === "hardware-summary") command = ["python3", "-m", "core.hardware"]
+        else if (id === "diagnostics") command = ["python3", "-m", "core.system.reliability", "diagnostics"]
+        else if (id === "check-updates") command = ["python3", "-m", "core.system.reliability", "updates"]
         else if (id === "open-screenshot") command = ["qs", "-p", root.projectFile("../screenshot/main.qml")]
         else if (id === "open-clipboard") command = ["qs", "-p", root.projectFile("../clipboard/main.qml")]
-        else if (id === "performance-baseline") command = ["python3", root.projectFile("../../core/performance.py"), "capture"]
-        else if (id === "performance-compare") command = ["python3", root.projectFile("../../core/performance.py"), "compare"]
-        else if (id === "security-audit") command = ["python3", root.projectFile("../../core/security_audit.py")]
-        else if (id === "developer-toolsets") command = ["python3", root.projectFile("../../core/dev_toolsets.py")]
-        else if (id === "workspace-presets") command = ["python3", root.projectFile("../../core/workspace_presets.py"), "list"]
+        else if (id === "performance-baseline") command = ["python3", "-m", "core.performance", "capture"]
+        else if (id === "performance-compare") command = ["python3", "-m", "core.performance", "compare"]
+        else if (id === "security-audit") command = ["python3", "-m", "core.security_audit"]
+        else if (id === "developer-toolsets") command = ["python3", "-m", "core.dev_toolsets"]
+        else if (id === "workspace-presets") command = ["python3", "-m", "core.workspace_presets", "list"]
         else { statusText = "This action is not available."; return }
         runner.command = command
         runner.running = true
@@ -42,7 +43,8 @@ FloatingWindow {
     }
     Process {
         id: searcher
-        command: ["python3", root.projectFile("../../core/command_center.py"), root.query]
+        command: ["python3", "-m", "core.command_center", root.query]
+        workingDirectory: root.projectRoot
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.results = JSON.parse(text) }
@@ -58,6 +60,7 @@ FloatingWindow {
     Timer { id: searchDebounce; interval: 160; repeat: false; onTriggered: root.search() }
     Process {
         id: runner
+        workingDirectory: root.projectRoot
         stdout: StdioCollector { onStreamFinished: { if (text.trim()) root.statusText = text.trim() } }
         stderr: StdioCollector { id: runErrors }
         onExited: (code) => { if (code !== 0) root.statusText = runErrors.text.trim() || "Action failed." }
