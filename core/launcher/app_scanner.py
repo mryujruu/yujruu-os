@@ -91,13 +91,18 @@ def get_exec_binary(command):
     except ValueError:
         return ""
 
+    skip_next = False
     for part in parts:
-        if part.startswith("%"):
+        if skip_next:
+            skip_next = False
             continue
-
+        if part in {"-u", "--unset"}:
+            skip_next = True
+            continue
+        if part == "env" or part.startswith("-") or part.startswith("%"):
+            continue
         if "=" in part and not part.startswith("/"):
             continue
-
         return Path(part).name
 
     return ""
@@ -264,22 +269,21 @@ def choose_primary_terminal(apps):
 def discover_apps():
     apps = {}
 
-    # User desktop entries take precedence over system entries.
+    # User desktop entries take precedence, including Hidden=true tombstones.
+    seen_ids = set()
     for directory in APP_DIRS:
         if not directory.is_dir():
             continue
 
         for path in sorted(directory.glob("*.desktop")):
-            app = read_desktop_file(path)
+            app_id = path.stem.casefold()
+            if app_id in seen_ids:
+                continue
+            seen_ids.add(app_id)
 
+            app = read_desktop_file(path)
             if app is None or should_hide_app(app):
                 continue
-
-            app_id = app["id"].casefold()
-
-            if app_id in apps:
-                continue
-
             apps[app_id] = app
 
     app_list = list(apps.values())
@@ -312,18 +316,23 @@ def launch_app(app_id):
 
     known_apps = discover_apps()
 
-    if not any(
-        app["id"].casefold() == app_id.casefold()
-        for app in known_apps
-    ):
+    known_app = next(
+        (app for app in known_apps if app["id"].casefold() == app_id.casefold()),
+        None,
+    )
+    if known_app is None:
         return False
 
-    result = subprocess.run(
-        ["gtk-launch", app_id],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False
-    )
+    try:
+        result = subprocess.run(
+            ["gtk-launch", known_app["id"]],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
 
     return result.returncode == 0
 
