@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import QtQuick
 
 PanelWindow {
@@ -20,7 +21,8 @@ PanelWindow {
     implicitWidth: 380
     implicitHeight: 590
     anchors { top: true; right: true }
-    screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var targetScreen: Quickshell.screens.find(output => Hyprland.focusedMonitor && output.name === Hyprland.focusedMonitor.name) || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
+    screen: targetScreen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
