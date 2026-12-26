@@ -23,6 +23,18 @@ class UpdateCoordinatorTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertIn("Btrfs", result["reason"])
 
+
+    def test_preflight_reports_authorization_and_terminal_capabilities(self):
+        with (
+            mock.patch.object(update_coordinator.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}"),
+            mock.patch.object(update_coordinator, "filesystem_info", return_value={"available": True, "supportsBtrfsSnapshots": True}),
+            mock.patch.object(update_coordinator.os.path, "exists", return_value=True),
+        ):
+            result = update_coordinator.preflight()
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["authorizationAvailable"])
+        self.assertTrue(result["terminalAvailable"])
+
     def test_run_update_requires_root_and_confirmation(self):
         with mock.patch.object(update_coordinator.os, "geteuid", return_value=1000), self.assertRaises(update_coordinator.UpdateError):
             update_coordinator.run_update(confirmed=True)
