@@ -53,6 +53,8 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("partition", settings)
         self.assertIn("packages", settings)
         self.assertIn("services-systemd", settings)
+        exec_sequence = settings.split("  - exec:", 1)[1].split("  - show:", 1)[0]
+        self.assertLess(exec_sequence.index("packages"), exec_sequence.index("users"))
         self.assertIn("requiredPartitionTableType: gpt", partition)
         self.assertIn("defaultFileSystemType: btrfs", partition)
         self.assertIn("localInstall:", packages)
@@ -65,7 +67,7 @@ class DistributionProfileTests(unittest.TestCase):
     def test_live_sddm_and_session_are_configured(self):
         sddm = read("iso/profile/airootfs/etc/sddm.conf.d/10-yujruu-live.conf")
         session = read("iso/profile/airootfs/usr/share/wayland-sessions/yujruu.desktop")
-        hypr = read("iso/profile/airootfs/etc/skel/.config/hypr/hyprland.conf")
+        hypr = read("packaging/hyprland/hyprland.lua")
         self.assertIn("User=live", sddm)
         self.assertIn("Session=yujruu.desktop", sddm)
         live_hook = read("iso/profile/airootfs/etc/pacman.d/hooks/20-yujruu-live-user.hook")
@@ -77,18 +79,21 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("useradd --create-home --uid 1000 --user-group --groups wheel", live_creator)
         self.assertIn("20-yujruu-live-user.hook", live_creator)
         self.assertIn('["/usr/local/libexec/yujruu-create-live-user"]="0:0:755"', profile)
-        self.assertIn("Exec=Hyprland", session)
+        self.assertIn("Exec=start-hyprland", session)
+        self.assertIn('hl.on("hyprland.start"', hypr)
         self.assertIn("qs -p /usr/share/yujruu-os/shell/main.qml", hypr)
         self.assertIn("systemctl --user enable --now yujruu-core.service", hypr)
-        self.assertIn("exec-once = awww-daemon", hypr)
+        self.assertIn("awww-daemon &", hypr)
         self.assertIn("qs ipc -p /usr/share/yujruu-os/shell/main.qml call yujruuLauncher toggle", hypr)
-        self.assertNotIn("qs ipc -p /usr/share/yujruu-os/apps/launcher/main.qml", hypr)
+        self.assertFalse((ROOT / "iso/profile/airootfs/etc/skel/.config/hypr/hyprland.conf").exists())
         installed_session = ROOT / "packaging" / "sessions" / "yujruu.desktop"
         installed_sddm = ROOT / "packaging" / "sddm" / "10-yujruu.conf"
         installer = (ROOT / "scripts" / "install-layout.sh").read_text(encoding="utf-8")
-        self.assertIn("Exec=Hyprland", installed_session.read_text(encoding="utf-8"))
+        self.assertIn("Exec=start-hyprland", installed_session.read_text(encoding="utf-8"))
         self.assertIn("DisplayServer=x11", installed_sddm.read_text(encoding="utf-8"))
         self.assertIn("/usr/share/wayland-sessions/yujruu.desktop", installer)
+        self.assertIn("packaging/hyprland/hyprland.lua", installer)
+        self.assertIn("/etc/skel/.config/hypr/hyprland.lua", installer)
         self.assertIn("/etc/sddm.conf.d/10-yujruu.conf", installer)
 
     def test_live_only_sudo_rule_is_private_and_scoped_to_live_user(self):
@@ -100,7 +105,7 @@ class DistributionProfileTests(unittest.TestCase):
 
     def test_package_layout_copies_qml_core_and_desktop_entries(self):
         script = read("scripts/install-layout.sh")
-        for fragment in ('for tree in apps core shell wallpapers', '/usr/share/applications', '/usr/lib/systemd/user', 'RUNTIME_DATA_ROOT="/usr/share/yujruu-os"', 'core.daemon'):
+        for fragment in ('for tree in apps core shell wallpapers', '/usr/share/applications', '/usr/lib/systemd/user', 'RUNTIME_DATA_ROOT="/usr/share/yujruu-os"', 'core.daemon', 'packaging/hyprland/hyprland.lua'):
             self.assertIn(fragment, script)
         for desktop in ("yujruu-hardware-center.desktop", "yujruu-observatory.desktop", "yujruu-command-center.desktop", "yujruu-clipboard-manager.desktop", "yujruu-screenshot-tool.desktop", "yujruu-recovery-center.desktop", "yujruu-update-center.desktop"):
             self.assertTrue((ROOT / "applications" / desktop).is_file())
