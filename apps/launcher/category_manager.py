@@ -9,13 +9,24 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-CONFIG = Path(__file__).resolve().with_name("app_categories.json")
+def config_path() -> Path:
+    value = os.environ.get("XDG_CONFIG_HOME")
+    if value:
+        candidate = Path(value).expanduser()
+        if candidate.is_absolute():
+            return candidate / "yujruu-os" / "launcher" / "app_categories.json"
+    return Path.home() / ".config" / "yujruu-os" / "launcher" / "app_categories.json"
+
+
+CONFIG = config_path()
+LEGACY_CONFIG = Path(__file__).resolve().with_name("app_categories.json")
 PLANETS = Path(__file__).resolve().with_name("planets.json")
 
 
 def read_assignments() -> dict[str, str]:
+    source = CONFIG if CONFIG.exists() else LEGACY_CONFIG
     try:
-        value: Any = json.loads(CONFIG.read_text(encoding="utf-8"))
+        value: Any = json.loads(source.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     except (json.JSONDecodeError, OSError) as error:
@@ -47,7 +58,7 @@ def allowed_categories() -> set[str]:
 
 
 def write_assignments(assignments: dict[str, str]) -> None:
-    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, temporary_path = tempfile.mkstemp(
         prefix=".app_categories.",
         suffix=".tmp",
