@@ -1,7 +1,7 @@
 # Phase 6 — Core Architecture and Experience Modes Acceptance
 
 **Base:** Phase 5 System Reliability and Recovery branch.
-**Status:** Implementation in progress; target-session runtime checks remain separate.
+**Status:** Source implementation and CI are complete for this branch. Python Tests passed **215 tests and 140 subtests**; Python quality, Bash syntax, and QML parsing passed at the current Phase 6 checkpoint. Target-session runtime checks remain separate.
 
 ## Implemented in this branch
 
@@ -25,7 +25,7 @@
 
 ## Automated verification
 
-Run Python compilation, unit tests, and QML validation on the final Phase 6 head. Record the exact workflow IDs and outcomes after observing them.
+Verified at Phase 6 head `e8945268743b56e180bca85de44cf71034f9a560`: Python Tests run `51926022262` passed 215 tests and 140 subtests; Python quality run `51926022173` passed Python compilation, Bash syntax, unit tests, and all-QML parsing.
 
 ## Target-session test gate
 
