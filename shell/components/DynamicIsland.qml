@@ -14,6 +14,14 @@ Item {
     property bool notificationVisible: false
     property string notificationAppName: ""
     property string notificationSummary: ""
+    signal openQuickSettingsRequested()
+
+    onExpandedChanged: {
+        if (expanded)
+            collapseTimer.restart()
+        else
+            collapseTimer.stop()
+    }
 
     readonly property var activePlayer: {
         const players = Mpris.players.values;
@@ -51,6 +59,13 @@ Item {
         interval: 4800
         repeat: false
         onTriggered: root.notificationVisible = false
+    }
+
+    Timer {
+        id: collapseTimer
+        interval: 12000
+        repeat: false
+        onTriggered: root.expanded = false
     }
 
     Connections {
@@ -311,6 +326,19 @@ Item {
                                         root.activePlayer.next();
                                 }
                             }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 34
+                        height: 32
+                        radius: 11
+                        color: "#302839"
+                        Text { anchors.centerIn: parent; text: "⚙"; color: root.accentColor; font.pixelSize: 14 }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openQuickSettingsRequested()
                         }
                     }
 
