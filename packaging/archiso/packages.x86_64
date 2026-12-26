@@ -5,6 +5,9 @@ linux-firmware
 amd-ucode
 intel-ucode
 grub
+syslinux
+mkinitcpio
+mkinitcpio-archiso
 efibootmgr
 dosfstools
 btrfs-progs
