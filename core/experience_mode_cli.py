@@ -27,7 +27,7 @@ def main() -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (ValueError, experience_modes.ExperienceModeError) as error:
-        parser.exit(1, f"Error: {error}\\n")
+        parser.exit(1, f"Error: {error}\n")
 
 
 if __name__ == "__main__":
