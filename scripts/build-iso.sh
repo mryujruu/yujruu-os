@@ -32,6 +32,7 @@ fi
 PROFILE_WORK="$(mktemp -d "${TMPDIR:-/tmp}/yujruu-profile.XXXXXX")"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/yujruu-archiso-work.XXXXXX")"
 cp -a "$PROFILE_SOURCE/." "$PROFILE_WORK/"
+DESTDIR="$PROFILE_WORK/airootfs" bash "$ROOT_DIR/scripts/install-layout.sh"
 install -Dm644 "$PACKAGE_FILE" "$PROFILE_WORK/airootfs/usr/share/calamares/packages/$(basename "$PACKAGE_FILE")"
 
 printf 'Profile copy: %s\n' "$PROFILE_WORK"
