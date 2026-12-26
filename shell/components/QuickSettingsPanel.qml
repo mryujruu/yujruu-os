@@ -189,9 +189,30 @@ PanelWindow {
                     }
                     Row {
                         width: parent.width
-                        Text { text: "Default PipeWire sink"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8 }
-                        Item { width: Math.max(0, parent.width - 155); height: 1 }
+                        spacing: 6
+                        ComboBox {
+                            width: parent.width - 62
+                            height: 26
+                            font.pixelSize: 8
+                            model: root.systemState.integrations && root.systemState.integrations.audioDevices
+                                ? root.systemState.integrations.audioDevices.sinks : []
+                            textRole: "name"
+                            enabled: root.systemState.integrations && root.systemState.integrations.audioDevices
+                                && root.systemState.integrations.audioDevices.available
+                                && root.systemState.integrations.audioDevices.sinks.length > 0
+                            currentIndex: {
+                                const devices = root.systemState.integrations && root.systemState.integrations.audioDevices
+                                    ? root.systemState.integrations.audioDevices.sinks : []
+                                for (let i = 0; i < devices.length; i++) if (devices[i].default) return i
+                                return -1
+                            }
+                            onActivated: index => {
+                                const device = model[index]
+                                if (device) root.runAction(["audio-device-set", "output", String(device.id)])
+                            }
+                        }
                         Text {
+                            anchors.verticalCenter: parent.verticalCenter
                             text: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.output && root.systemState.integrations.audio.output.muted ? "MUTED" : "ACTIVE"
                             color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true
                         }
@@ -229,9 +250,33 @@ PanelWindow {
                     }
                     Row {
                         width: parent.width
-                        Text { text: root.systemState.integrations && root.systemState.integrations.audio && root.systemState.integrations.audio.input && root.systemState.integrations.audio.input.muted ? "Microphone muted" : "Microphone active"; color: root.themeTokens["text.secondary"] || "#A1A1AA"; font.pixelSize: 8 }
-                        Item { width: Math.max(0, parent.width - 150); height: 1 }
-                        Text { text: "TOGGLE MUTE"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true }
+                        spacing: 6
+                        ComboBox {
+                            width: parent.width - 112
+                            height: 26
+                            font.pixelSize: 8
+                            model: root.systemState.integrations && root.systemState.integrations.audioDevices
+                                ? root.systemState.integrations.audioDevices.sources : []
+                            textRole: "name"
+                            enabled: root.systemState.integrations && root.systemState.integrations.audioDevices
+                                && root.systemState.integrations.audioDevices.available
+                                && root.systemState.integrations.audioDevices.sources.length > 0
+                            currentIndex: {
+                                const devices = root.systemState.integrations && root.systemState.integrations.audioDevices
+                                    ? root.systemState.integrations.audioDevices.sources : []
+                                for (let i = 0; i < devices.length; i++) if (devices[i].default) return i
+                                return -1
+                            }
+                            onActivated: index => {
+                                const device = model[index]
+                                if (device) root.runAction(["audio-device-set", "input", String(device.id)])
+                            }
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "MUTE"
+                            color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true
+                        }
                     }
                 }
                 MouseArea {
