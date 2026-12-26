@@ -12,6 +12,12 @@ on:
       - "docs/**"
       - "*.md"
   workflow_dispatch:
+    inputs:
+      build_iso:
+        description: "Explicitly opt in to building the ISO (deferred until final release preparation)"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -54,9 +60,40 @@ jobs:
         if: steps.detect.outputs.profile_exists != 'true'
         run: echo "Phase 8 distribution profile is not present in this branch; ISO validation is deferred."
 
+  package-validation:
+    needs: profile-validation
+    if: needs.profile-validation.outputs.profile_exists == 'true' && (github.event_name != 'workflow_dispatch' || inputs.build_iso != true)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Build Yujruu and Calamares packages only (no ISO)
+        run: |
+          docker run --rm --privileged -v "${GITHUB_WORKSPACE}:/src" archlinux:latest bash -euc '
+            pacman -Syu --noconfirm --needed \
+              base-devel python python-build python-installer python-setuptools python-wheel python-pillow python-dbus-next \
+              cmake extra-cmake-modules libglvnd ninja qt6-tools qt6-translations \
+              kcoreaddons kpmcore libpwquality qt6-declarative qt6-svg yaml-cpp
+            pacman -Sp --needed --noconfirm \
+              python python-pillow python-dbus-next linux-zen linux-zen-headers linux-firmware efibootmgr \
+              quickshell hyprland qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat wayland wayland-protocols \
+              xorg-xwayland xdg-desktop-portal xdg-desktop-portal-hyprland gtk3 pipewire wireplumber \
+              power-profiles-daemon python-gobject networkmanager bluez bluez-utils thunar firefox git sudo \
+              sddm xorg-server xorg-xauth awww grub dracut btrfs-progs snapper pacman-contrib polkit polkit-gnome foot \
+              pipewire-pulse grim slurp wl-clipboard brightnessctl pciutils
+            useradd --create-home builder
+            mkdir -p /var/tmp/yujruu-src
+            cp -a /src/apps /src/core /src/shell /src/wallpapers /src/applications /src/scripts /src/systemd /src/pyproject.toml /src/requirements.txt /src/packaging /var/tmp/yujruu-src/
+            chown -R builder:builder /var/tmp/yujruu-src
+            runuser -u builder -- bash -lc "cd /var/tmp/yujruu-src/packaging && makepkg --nodeps --noconfirm --cleanbuild"
+            runuser -u builder -- bash -lc "cd /var/tmp/yujruu-src/packaging/aur/calamares && makepkg --noconfirm --cleanbuild"
+            test -f /var/tmp/yujruu-src/packaging/yujruu-os-0.1.0-1-any.pkg.tar.zst
+            test -n "$(find /var/tmp/yujruu-src/packaging/aur/calamares -maxdepth 1 -type f -name "calamares-[0-9]*-x86_64.pkg.tar.zst" -print -quit)"
+          '
+
   build-iso:
     needs: profile-validation
-    if: needs.profile-validation.outputs.profile_exists == 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.build_iso == true && needs.profile-validation.outputs.profile_exists == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -75,10 +112,12 @@ jobs:
                 archiso base-devel grub efibootmgr dosfstools pacman-contrib \
                 cmake extra-cmake-modules libglvnd ninja qt6-tools qt6-translations \
                 python python-build python-installer python-setuptools python-wheel \
-                python-pillow python-dbus-next quickshell hyprland \
+                python-pillow python-dbus-next python-gobject quickshell hyprland \
+                linux-zen linux-zen-headers linux-firmware bluez bluez-utils thunar firefox git sudo \
+                wayland wayland-protocols xorg-xwayland xdg-desktop-portal xdg-desktop-portal-hyprland \
                 qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat gtk3 \
-                pipewire wireplumber networkmanager sddm xorg-server xorg-xauth awww foot \
-                btrfs-progs snapper polkit-gnome brightnessctl grim slurp wl-clipboard pciutils \
+                pipewire pipewire-pulse wireplumber power-profiles-daemon networkmanager sddm xorg-server xorg-xauth awww foot \
+                btrfs-progs snapper polkit polkit-gnome brightnessctl grim slurp wl-clipboard pciutils \
                 kcoreaddons kpmcore libpwquality yaml-cpp
               useradd --create-home builder
               mkdir -p /var/tmp/yujruu-src
