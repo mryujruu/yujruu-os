@@ -26,7 +26,7 @@ FloatingWindow {
         Row {
             width: parent.width
             Text { text: "Hardware Center"; color: "#F4F4F5"; font.pixelSize: 25; font.bold: true }
-            Item { width: 1; height: 1; Layout.fillWidth: true }
+            Item { width: parent.width - 110; height: 1 }
             Button { text: "Refresh"; onClicked: if (!reader.running) reader.running = true }
         }
         Text { text: "Read-only inventory. Serial numbers and MAC addresses are not collected."; color: "#A1A1AA"; font.pixelSize: 11 }
