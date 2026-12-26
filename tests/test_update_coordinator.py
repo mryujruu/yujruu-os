@@ -82,10 +82,19 @@ class UpdateCoordinatorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary) / "updates"
             directory.mkdir()
-            (directory / "last-transaction.json").write_text(json.dumps({"status": "running", "preSnapshot": 9}), encoding="utf-8")
+            (directory / "last-transaction.json").write_text(json.dumps({"schemaVersion": 1, "status": "running", "preSnapshot": 9}), encoding="utf-8")
             result = update_coordinator.last_transaction(Path(temporary))
         self.assertEqual(result["transaction"]["status"], "interrupted-or-power-loss")
         self.assertTrue(result["transaction"]["recoveryRequired"])
+
+    def test_valid_json_with_invalid_journal_shape_is_reported_corrupt(self):
+        import json
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "updates"
+            directory.mkdir()
+            (directory / "last-transaction.json").write_text(json.dumps(["not", "an", "object"]), encoding="utf-8")
+            result = update_coordinator.last_transaction(Path(temporary))
+        self.assertEqual(result, {"available": True, "status": "journal-corrupt"})
 
     def test_keyboard_interrupt_is_recorded(self):
         with tempfile.TemporaryDirectory() as temporary:
