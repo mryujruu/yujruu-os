@@ -43,7 +43,7 @@ class ServicesMonitorTests(unittest.TestCase):
             side_effect=RuntimeError("permission denied"),
         ):
             result = services_monitor.get_stats("example.service")
-        self.assertEqual(result, {})
+        self.assertEqual(result, {"_error": "permission denied"})
         self.assertIn("example.service: permission denied", services_monitor.WARNINGS)
 
 
