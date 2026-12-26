@@ -105,6 +105,7 @@ ShellRoot {
     Components.WorkspaceOverview {
         id: workspaceOverview
         themeTokens: themeService.tokens
+        windowService: windowService
     }
 
     Components.DesktopWidgets {

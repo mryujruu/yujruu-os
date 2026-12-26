@@ -7,6 +7,7 @@ PanelWindow {
     id: root
 
     property var themeTokens: ({})
+    property var windowService: null
 
     visible: false
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
@@ -43,6 +44,20 @@ PanelWindow {
         onActivated: root.visible = false
     }
 
+    Shortcut {
+        sequence: "Ctrl+Left"
+        context: Qt.ApplicationShortcut
+        enabled: root.visible
+        onActivated: Hyprland.dispatch("workspace -1")
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Right"
+        context: Qt.ApplicationShortcut
+        enabled: root.visible
+        onActivated: Hyprland.dispatch("workspace +1")
+    }
+
     Rectangle {
         anchors.fill: parent
         color: "#B809090B"
@@ -73,7 +88,7 @@ PanelWindow {
                 }
                 Item { width: Math.max(0, parent.width - 390); height: 1 }
                 Text {
-                    text: Hyprland.monitors.values.length + " displays  ·  " + Hyprland.workspaces.values.length + " workspaces"
+                    text: Hyprland.monitors.values.length + " displays  ·  " + Hyprland.workspaces.values.length + " workspaces  ·  " + (root.windowService ? root.windowService.windows.length : 0) + " windows"
                     color: root.themeTokens["text.secondary"] || "#A1A1AA"
                     font.pixelSize: 10
                     anchors.verticalCenter: parent.verticalCenter
@@ -97,6 +112,15 @@ PanelWindow {
                     id: monitorColumn
                     width: parent.width
                     spacing: 16
+
+                    Text {
+                        visible: Hyprland.monitors.values.length === 0
+                        width: monitorColumn.width
+                        text: "No displays detected by Hyprland. Check the compositor connection and reopen this overview."
+                        color: root.themeTokens["text.secondary"] || "#A1A1AA"
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
 
                     Repeater {
                         model: Hyprland.monitors
