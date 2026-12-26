@@ -1,6 +1,6 @@
 # Phase 8 — Distribution and ISO Acceptance
 
-**Status:** UEFI/GRUB Archiso profile, package layout, Calamares configuration, package build recipes, and CI ISO build workflow are authored. This phase is not runtime-complete until CI produces an ISO and it boots/installs successfully in disposable virtual machines and representative hardware.
+**Status:** UEFI/GRUB Archiso profile, package layout, Calamares configuration, package recipes, and profile-validation workflow are authored. ISO creation and installation are deliberately deferred until the final project stage. No ISO artifact or runtime success is claimed.
 
 ## Implemented source
 
@@ -23,7 +23,8 @@
 - The first profile targets x86_64 UEFI with GRUB. BIOS and non-x86_64 boot paths are not claimed.
 - Manual partitioning is the only installer path configured. No automatic disk erase or automatic partition layout is enabled.
 - The live ISO's passwordless sudo rule is limited to the live user overlay; it must not be copied into the installed target package.
-- The development CI builds the Yujruu package from the checked-out commit. Public releases must switch to a signed, immutable source tag and verify package provenance.
+- The development workflow validates the profile and staged package layout automatically. The ISO build job is gated behind a manual workflow dispatch with `build_iso=true`; do not opt in until the final project stage.
+- The development CI can build the Yujruu package from a checked-out commit when the ISO gate is explicitly enabled. Public releases must switch to a signed, immutable source tag and verify package provenance.
 - Calamares is built from a vendored, version-pinned recipe with a SHA-256-verified upstream source archive. The recipe is based on the AUR package and must be reviewed again before every release.
 - Package availability and names are checked by the Archiso build workflow. The workflow builds the vendored Calamares recipe in a clean Arch container and injects the resulting package through a temporary local repository; it does not dynamically execute arbitrary AUR recipes.
 - The Calamares sequence, package operations, SDDM autologin, live-user creation, GRUB installation, and Btrfs behavior are source configuration only until tested in a VM.
@@ -39,7 +40,9 @@
 - Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, the live-account creation hook and helper permissions, and the fixed update helper.
 - Do not claim a bootable ISO until an actual Archiso build succeeds.
 
-## Runtime/release test gate
+## Deferred runtime/release test gate
+
+The following steps are intentionally not part of current source-audit work. Start them only after source review, automated checks, and the user's real-device testing are complete.
 
 1. Build the ISO on a supported Arch Linux host using the current Archiso toolchain.
 2. Verify the ISO checksum and boot it in a clean UEFI VM.
