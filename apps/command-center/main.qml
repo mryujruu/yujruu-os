@@ -10,7 +10,7 @@ FloatingWindow {
     implicitHeight: 600
     color: "#09090B"
     property string query: ""
-    property string searchedQuery: ""
+    property string searchedQuery: "__unsearched__"
     property var results: []
     property string statusText: "Search supported Yujruu actions."
     function projectFile(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace("file://", "")) }
