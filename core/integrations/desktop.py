@@ -42,6 +42,7 @@ def capabilities() -> dict[str, bool]:
         "bluez": shutil.which("bluetoothctl") is not None,
         "hyprland": shutil.which("hyprctl") is not None,
         "powerProfiles": shutil.which("powerprofilesctl") is not None,
+        "brightness": shutil.which("brightnessctl") is not None,
     }
 
 
@@ -131,6 +132,35 @@ def set_power_profile(profile: str) -> dict[str, Any]:
     return result
 
 
+def brightness_snapshot() -> dict[str, Any]:
+    if not shutil.which("brightnessctl"):
+        return {"available": False, "reason": "Brightness control is unavailable: install or configure brightnessctl"}
+    output = _run(["brightnessctl", "-m"])
+    for line in output.splitlines():
+        fields = line.split(",")
+        if len(fields) >= 5:
+            try:
+                current, maximum = int(fields[2]), int(fields[3])
+                percent_match = re.search(r"(\\d+)%", fields[4])
+                percent = int(percent_match.group(1)) if percent_match else round(current * 100 / maximum)
+                if maximum <= 0:
+                    raise ValueError("invalid maximum")
+                return {"available": True, "device": fields[1], "current": current, "maximum": maximum, "percent": min(100, max(0, percent))}
+            except (ValueError, ZeroDivisionError):
+                continue
+    raise IntegrationError("Could not parse brightnessctl output")
+
+
+def set_brightness(percent: int) -> dict[str, Any]:
+    if isinstance(percent, bool) or not isinstance(percent, int) or not 0 <= percent <= 100:
+        raise ValueError("Brightness must be an integer between 0 and 100")
+    _run(["brightnessctl", "set", f"{percent}%"])
+    result = brightness_snapshot()
+    if not result.get("available") or abs(result["percent"] - percent) > 2:
+        raise IntegrationError(result.get("reason", "Could not verify the requested brightness"))
+    return result
+
+
 def hyprland_snapshot() -> dict[str, Any]:
     if not shutil.which("hyprctl"):
         return {"available": False, "reason": "Hyprland control utility (hyprctl) is not installed"}
@@ -210,6 +240,7 @@ def snapshot() -> dict[str, Any]:
         "bluetooth": bluetooth_snapshot,
         "hyprland": hyprland_snapshot,
         "powerProfiles": power_profile_snapshot,
+        "brightness": brightness_snapshot,
     }
     for name, reader in readers.items():
         try:
@@ -246,6 +277,8 @@ def main() -> int:
     commands.add_parser("power-profile-get")
     profile_set = commands.add_parser("power-profile-set")
     profile_set.add_argument("profile", choices=("balanced", "performance", "power-saver"))
+    brightness = commands.add_parser("brightness-set")
+    brightness.add_argument("percent", type=int)
 
     args = parser.parse_args()
     try:
