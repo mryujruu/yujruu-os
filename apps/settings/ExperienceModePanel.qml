@@ -10,7 +10,7 @@ Item {
     property color secondaryTextColor: "#A1A1AA"
     property color accentColor: "#AC8FAB"
     property color cardSurfaceColor: "#18181D"
-    property var modeState: ({mode: "daily", ownedSettings: {}, warnings: []})
+    property var modeState: ({mode: "daily", fullExperienceEnabled: true, ownedSettings: {}, warnings: []})
     property string statusText: "Checking Core service…"
     property string pendingMode: ""
     property bool busy: false
@@ -28,6 +28,16 @@ Item {
         root.pendingMode = mode
         root.statusText = "Requesting " + (mode === "hybrid-gaming" ? "Hybrid Gaming Mode" : "Daily Experience") + "…"
         modeWriter.command = ["python3", root.clientPath, "set-mode", mode]
+        root.busy = true
+        modeWriter.running = true
+    }
+
+    function selectFullExperience(enabled) {
+        if (root.busy || root.modeState.fullExperienceEnabled === enabled)
+            return
+        root.pendingMode = "full-experience"
+        root.statusText = "Updating Full Experience Switch…"
+        modeWriter.command = ["python3", root.clientPath, "set-full-experience", enabled ? "on" : "off"]
         root.busy = true
         modeWriter.running = true
     }
@@ -58,9 +68,9 @@ Item {
             onStreamFinished: {
                 try {
                     root.modeState = JSON.parse(text)
-                    root.statusText = root.modeState.mode === "hybrid-gaming"
-                        ? "Hybrid Gaming Mode is active"
-                        : "Daily Experience is active"
+                    root.statusText = root.pendingMode === "full-experience"
+                        ? (root.modeState.fullExperienceEnabled ? "Full Experience is enabled" : "Full Experience is disabled")
+                        : (root.modeState.mode === "hybrid-gaming" ? "Hybrid Gaming Mode is active" : "Daily Experience is active")
                 } catch (error) {
                     root.statusText = "Core returned an invalid mode response"
                 }
@@ -152,6 +162,59 @@ Item {
                         onClicked: root.selectMode(modelData.name)
                     }
                 }
+            }
+        }
+
+
+        Rectangle {
+            width: parent.width
+            height: 78
+            radius: 12
+            color: root.cardSurfaceColor
+            border.color: "#303038"
+            Row {
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 14
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 70
+                    spacing: 5
+                    Text {
+                        text: "Full Experience Switch"
+                        color: root.mainTextColor
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.modeState.fullExperienceEnabled ? "The complete integrated desktop experience is enabled." : "Optional integrated experience features are disabled."
+                        color: root.secondaryTextColor
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+                }
+                Rectangle {
+                    width: 46
+                    height: 26
+                    radius: 13
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: root.modeState.fullExperienceEnabled ? root.accentColor : "#45454F"
+                    Rectangle {
+                        width: 18
+                        height: 18
+                        radius: 9
+                        y: 4
+                        x: root.modeState.fullExperienceEnabled ? 24 : 4
+                        color: "#FFFFFF"
+                    }
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                enabled: !root.busy
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.selectFullExperience(!root.modeState.fullExperienceEnabled)
             }
         }
 
