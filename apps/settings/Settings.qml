@@ -1839,8 +1839,10 @@ FloatingWindow {
                                             (modelData.cpuPercent === null
                                             ? "N/A"
                                             : modelData.cpuPercent + "%") +
-                                            "    RAM: " + modelData.memoryMB +
-                                            " MB    Tasks: " + modelData.tasks
+                                            "    RAM: " + (modelData.memoryMB === null
+                                            ? "N/A" : modelData.memoryMB + " MB") +
+                                            "    Tasks: " + (modelData.tasks === null
+                                            ? "N/A" : modelData.tasks)
                                             color: root.accentColor
                                             font.pixelSize: 11
                                             elide: Text.ElideRight
