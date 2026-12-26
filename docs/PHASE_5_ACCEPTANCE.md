@@ -26,7 +26,7 @@
 
 ## Automated verification
 
-Latest integrated Phase 5 head: `c5ccfb164bb6fe297978db8d91c235b1f7188b4f`.
+Latest integrated Phase 5 head: `8522944f85c6875e78807abd8772a275157b3e96`.
 
 - Python Tests: **192 passed, 137 subtests passed**.
 - Python compilation, Bash syntax, and QML parsing/quality checks passed.
