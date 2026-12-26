@@ -193,3 +193,122 @@ def stage_restore(archive_path: str | Path) -> dict[str, Any]:
         "files": extracted,
         "warning": "No live files were changed. Review the staged files before any manual restore.",
     }
+
+
+def apply_staged_restore(staging_directory: str | Path, destination_directory: str | Path, confirmed: bool = False) -> dict[str, Any]:
+    """Merge staged regular files into a home directory with pre-backup and rollback."""
+    if confirmed is not True:
+        raise BackupError("Explicit restore confirmation is required")
+    stage_root = (STATE_DIR / "restore-staging").resolve()
+    staging = Path(staging_directory).expanduser().resolve(strict=True)
+    if stage_root not in staging.parents or not staging.is_dir():
+        raise BackupError("Restore staging directory is not managed by Yujruu OS")
+
+    destination = Path(destination_directory).expanduser()
+    if not destination.is_absolute():
+        destination = HOME / destination
+    parent = destination.parent.resolve(strict=True)
+    if parent == HOME or HOME not in parent.parents:
+        raise BackupError("Restore destination must be a directory inside the current user's home")
+    destination = parent / destination.name
+    if destination.is_symlink() or (destination.exists() and not destination.is_dir()):
+        raise BackupError("Restore destination must be a regular directory, not a symlink")
+    if destination == HOME:
+        raise BackupError("Restoring over the entire home directory is not allowed")
+
+    staged_files: list[tuple[Path, PurePosixPath]] = []
+    total = 0
+    for current, dirs, filenames in os.walk(staging, followlinks=False):
+        dirs[:] = sorted(name for name in dirs if not (Path(current) / name).is_symlink())
+        for filename in sorted(filenames):
+            source = Path(current) / filename
+            if source.is_symlink() or not source.is_file():
+                raise BackupError("Staging contains an unsupported filesystem entry")
+            relative = PurePosixPath(source.relative_to(staging).as_posix())
+            if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+                raise BackupError("Staging contains an unsafe path")
+            total += source.stat().st_size
+            if len(staged_files) >= MAX_FILES or total > MAX_TOTAL_BYTES:
+                raise BackupError("Staged restore exceeds safety limits")
+            staged_files.append((source, relative))
+
+    if not staged_files:
+        return {"status": "nothing-to-restore", "restoredFiles": 0}
+
+    for _, relative in staged_files:
+        current = destination
+        for part in relative.parts[:-1]:
+            current = current / part
+            if current.is_symlink():
+                raise BackupError("Restore destination contains a symlink")
+        target = destination.joinpath(*relative.parts)
+        if target.exists() and (target.is_symlink() or not target.is_file()):
+            raise BackupError("Restore destination contains a non-regular file")
+
+    pre_restore_backup = None
+    if destination.is_dir() and any(destination.iterdir()):
+        pre_restore_backup = create_backup(destination, name="pre-restore")
+
+    rollback_root = STATE_DIR / "restore-rollback"
+    rollback_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(rollback_root, 0o700)
+    rollback = Path(tempfile.mkdtemp(prefix="apply-", dir=rollback_root))
+    changed: list[tuple[Path, Path | None]] = []
+    try:
+        for source, relative in staged_files:
+            target = destination.joinpath(*relative.parts)
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            current = destination
+            for part in relative.parts[:-1]:
+                current = current / part
+                if current.is_symlink():
+                    raise BackupError("Restore destination contains a symlink")
+            previous: Path | None = None
+            if target.exists():
+                if target.is_symlink() or not target.is_file():
+                    raise BackupError("Restore destination contains a non-regular file")
+                previous = rollback.joinpath(*relative.parts)
+                previous.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                shutil.copy2(target, previous, follow_symlinks=False)
+            changed.append((target, previous))
+            fd, temporary = tempfile.mkstemp(prefix=".yujruu-restore-", suffix=".tmp", dir=target.parent)
+            try:
+                with os.fdopen(fd, "wb") as output, source.open("rb") as input_stream:
+                    shutil.copyfileobj(input_stream, output, length=1024 * 1024)
+                    output.flush()
+                    os.fsync(output.fileno())
+                os.chmod(temporary, 0o600)
+                os.replace(temporary, target)
+            finally:
+                Path(temporary).unlink(missing_ok=True)
+    except Exception as error:
+        rollback_errors: list[str] = []
+        for target, previous in reversed(changed):
+            try:
+                if previous is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    fd, temporary = tempfile.mkstemp(prefix=".yujruu-rollback-", suffix=".tmp", dir=target.parent)
+                    try:
+                        with os.fdopen(fd, "wb") as output, previous.open("rb") as input_stream:
+                            shutil.copyfileobj(input_stream, output, length=1024 * 1024)
+                            output.flush()
+                            os.fsync(output.fileno())
+                        shutil.copystat(previous, temporary, follow_symlinks=False)
+                        os.replace(temporary, target)
+                    finally:
+                        Path(temporary).unlink(missing_ok=True)
+            except OSError as rollback_error:
+                rollback_errors.append(str(rollback_error))
+        if rollback_errors:
+            raise BackupError(f"Restore failed and rollback needs attention: {error}; {rollback_errors}") from error
+        raise BackupError(f"Restore failed; changed files were rolled back: {error}") from error
+    finally:
+        shutil.rmtree(rollback, ignore_errors=True)
+
+    return {
+        "status": "restored",
+        "restoredFiles": len(changed),
+        "preRestoreBackup": pre_restore_backup,
+        "destination": str(destination),
+    }
