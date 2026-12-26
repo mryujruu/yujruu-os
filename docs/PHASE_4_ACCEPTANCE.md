@@ -1,97 +1,95 @@
-# Phase 4 — Advanced Desktop Experience Acceptance Plan
+# Phase 4 — Advanced Desktop Experience Acceptance
 
 **Implementation branch:** `work/advanced-desktop-experience-phase-4-2026-12-26`  
-**Base:** Phase 3 source/CI-complete checkpoint; target-session verification for Phases 1–3 remains separate and open.  
-**Gate:** source audit and implementation first. Do not claim runtime verification from static checks alone.
+**Base:** Phase 3 implementation/CI checkpoint. Runtime verification for Phases 1–3 remains a separate gate.  
+**Status:** Source implementation is complete for the supported feature set. Target-session runtime verification remains open.
 
-## Goals
-
-Complete the existing Linux-native desktop surfaces without introducing duplicate services, parallel monitoring engines, unnecessary resident processes, or dependencies on Caelestia.
-
-Phase 4 scope follows the current branch roadmap:
-
-- Dynamic Island completion.
-- Quick Settings completion.
-- Session Drawer.
-- Workspace Overview and Smart Window Layouts.
-- Optional Desktop Widgets.
-- Desktop Layout Presets.
-- Keyboard accessibility, focus visibility, reduced motion, and multi-monitor polish.
-
-## Implementation checklist
+## Scope and implementation
 
 ### Dynamic Island
-- [ ] Preserve existing MPRIS discovery, metadata, and playback controls.
-- [x] Present notification summaries without breaking media controls.
-- [x] Add a Dynamic Island shortcut to the existing shared Quick Settings panel.
-- [x] Define notification auto-dismiss and a single bounded auto-collapse timer; timer stops when the Island collapses.
-- [ ] Consume shared semantic theme tokens.
-- [ ] Support keyboard focus and screen-aware placement.
+- [x] Preserve MPRIS discovery, metadata, playback controls, and position updates.
+- [x] Show notification summaries without replacing the media controls.
+- [x] Provide a shortcut from expanded media controls to the shared Quick Settings panel.
+- [x] Bound notification display (4.8 seconds) and expanded-state lifetime (12 seconds); stop the collapse timer when collapsed.
+- [x] Consume shared semantic theme tokens for surface, border, text, and accent colors.
+- [x] Render through the existing per-screen top-bar variants.
+- [~] Keyboard-only expansion/focus behavior requires a live Quickshell/Wayland accessibility pass.
 
 ### Quick Settings
-- [ ] Audit existing NetworkManager, BlueZ, PipeWire, and DND actions before extending them.
-- [ ] Add audio-device selection and microphone controls only through supported PipeWire APIs.
-- [ ] Add brightness/Night Light only when a supported backend is detected; otherwise show an actionable unavailable state.
-- [x] Add power-profile control by reusing the Phase 3 adapter, not a second implementation.
-- [x] Keep every action explicit, capability-aware, and error-reporting for existing Wi-Fi, Bluetooth, audio, DND, and power-profile actions.
-- [ ] Verify refresh after both success and failure.
+- [x] Keep NetworkManager, BlueZ, PipeWire, DND, and power-profile actions on their existing shared adapters.
+- [x] Report action errors and refresh the capability snapshot after both successful and failed actions.
+- [x] Add microphone level and mute controls through the existing PipeWire `wpctl` adapter.
+- [x] Add brightness control through `brightnessctl` only when the executable is available; otherwise display an unavailable reason.
+- [x] Show an explicit Night Light unavailable state when no supported color-temperature adapter is configured; do not start an unconfigured background process.
+- [x] Show the active default PipeWire endpoints and retain explicit capability/error states.
+- [~] Switching between individual audio devices is not exposed by the current adapter; it remains disabled rather than guessing device IDs or changing defaults unsafely.
+- [x] Reuse the Phase 3 power-profile adapter and verify the requested profile.
 
 ### Session Drawer
-- [x] Add a dedicated session surface with lock, logout, suspend, reboot, and shutdown actions only when the corresponding system command is available.
-- [x] Require confirmation for logout, suspend, reboot, and shutdown; lock is an immediate explicit action.
-- [x] Use argument arrays, bounded timeouts, and clear errors in the session action adapter.
-- [x] QML calls a fixed Python allowlist; no shell command strings or direct privileged command execution.
-- [x] Session actions are isolated from power-profile and layout adapters.
+- [x] Provide lock, logout, suspend, reboot, and shutdown through a fixed action allowlist.
+- [x] Scope lock/logout to the validated current session ID.
+- [x] Require confirmation for logout, suspend, reboot, and shutdown.
+- [x] Use argument arrays, bounded timeouts, and actionable errors; no shell command strings or privilege escalation.
+- [x] Add keyboard shortcuts for the five explicit actions.
 
 ### Workspace Overview and Smart Layouts
-- [ ] Reuse the shared WindowService and Hyprland IPC integration.
-- [ ] Preserve per-monitor workspace ownership and focus behavior.
-- [ ] Add keyboard navigation and explicit focus indicators.
-- [ ] Validate unsupported layouts and unavailable Hyprland states.
-- [ ] Keep layout changes allowlisted and reversible.
+- [x] Reuse the shared WindowService for window-count/status context and the existing Hyprland integration for live workspace ownership and focus.
+- [x] Group workspace cards by their owning monitor and focus windows through Hyprland IPC.
+- [x] Add keyboard workspace navigation and explicit active-monitor/workspace styling.
+- [x] Report empty/unavailable Hyprland state rather than assuming monitors exist.
+- [x] Keep Dwindle/Master layout changes allowlisted and session-only.
+- [x] Preserve the previous layout for an explicit restore/toggle-back action; surface read/write errors.
+- [x] Add keyboard shortcuts for layout selection and restore.
 
 ### Desktop Widgets
-- [ ] Keep widgets optional and user-controlled.
-- [ ] Reuse shared clock, notification, and system-monitor sources.
-- [ ] Avoid independent high-frequency polling.
-- [ ] Persist visibility and placement safely.
-- [ ] Provide empty/unavailable states without blocking the shell.
+- [x] Keep the widget panel optional and user-opened.
+- [x] Reuse the Shell's shared clock/date state and MPRIS player source; do not create a second clock timer or polling loop.
+- [x] Persist Clock, Workspace, and Media visibility through the versioned desktop-layout settings.
+- [x] Provide empty states when no workspace or media player is available.
+- [x] Keep widgets non-blocking and dismissible with Escape.
+- [~] A standalone system-monitor/notification widget is not part of this widget set; existing shared monitor and notification surfaces remain their owners.
 
 ### Desktop Layout Presets
-- [ ] Define a versioned layout schema.
-- [ ] Provide Default, Minimal, Productivity, and Gaming layouts.
-- [ ] Preview before applying.
-- [ ] Save and restore custom layouts.
-- [ ] Roll back partial application failures.
-- [ ] Preserve unrelated user settings and component state.
+- [x] Add a versioned schema (`version: 1`) under the user's XDG config directory.
+- [x] Provide Default, Minimal, Productivity, and Gaming presets.
+- [x] Preview widget visibility before applying a preset.
+- [x] Save, apply, and delete custom layouts.
+- [x] Persist widget visibility and reduced-motion preference.
+- [x] Use atomic writes and restrictive file permissions; reject malformed schemas and invalid names without overwriting user data.
+- [x] Applying a preset changes only the supported shell widget preferences; no multi-step system mutation is performed, so there is no partial system-application rollback path.
+- [x] Preserve unrelated configuration files and settings.
 
-### Quick Settings implementation notes\n\n- Power-profile choices reuse `core/integrations/desktop.py` and its Phase 3 capability snapshot/set/verify path.\n- Controls disable when the backend is unavailable or the selected profile is already active; the unavailable reason is displayed.\n- Existing network, Bluetooth, audio, and DND controls remain on their existing adapters.\n\n### Dynamic Island implementation notes\n\n- The Island now emits a Quick Settings request from its expanded media controls.\n- Expanded state auto-collapses after 12 seconds; the timer is stopped when the Island collapses.\n- Notification summaries retain their existing bounded 4.8-second display timer.\n\n### Session Drawer implementation notes\n\n- Backend: `core/integrations/session_actions.py`; only fixed `loginctl`/`systemctl` actions are accepted.\n- UI: `shell/components/SessionDrawer.qml`, connected to the Shell top bar.\n- Automated tests: `tests/test_session_actions.py`; execution result is pending CI.\n- Runtime execution is intentionally not performed during source-only implementation.\n\n### Shared quality requirements
-- [ ] Shared semantic theme tokens across all new/updated surfaces.
-- [ ] Keyboard navigation, visible focus, sensible tab order, and accessible labels.
-- [ ] Reduced-motion preference respected by all transitions.
-- [ ] Multi-monitor placement and per-screen behavior.
-- [ ] No unnecessary polling or leaked timers/processes.
-- [ ] No automatic destructive or privileged system changes.
+### Shared quality requirements
+- [x] Use shared semantic theme tokens across the Phase 4 surfaces.
+- [x] Add keyboard shortcuts, Escape dismissal, and visible selected/active states for the supported panel actions.
+- [x] Persist a reduced-motion preference and disable Dynamic Island width/height/radius animations when enabled. Other Phase 4 panels do not add decorative transitions.
+- [x] Place single-instance panels on the currently focused display when it is present, with a first-screen fallback; top-bar Dynamic Islands are instantiated per screen.
+- [x] Avoid extra resident services and unnecessary polling; widget clock polling was removed in favor of the shared Shell clock.
+- [x] Do not perform automatic destructive or privileged actions.
 
-## Automated CI checkpoint\n\nAt commit `c936fe71839295740627cbe8b95c25fb351555b1`:\n\n- **Python Tests** run `51916682529`: passed; **134 passed, 128 subtests passed**.\n- **Python quality checks** run `51916682562`: passed. Python compilation, Bash syntax, unit tests, and the all-QML parse job completed successfully.\n- These are automated/static checks only. The Session Drawer has not been exercised against a live logind session, and the updated Shell has not been runtime-tested under Quickshell/Hyprland.\n\n## Deferred verification matrix
+## Automated verification
 
-| Area | Required verification |
+CI is being run against the current Phase 4 branch head. Record final run IDs, test counts, and QML parse results here only after those runs complete. Earlier checkpoint `c936fe71839295740627cbe8b95c25fb351555b1` passed 134 Python tests plus 128 subtests, Python quality checks, Bash syntax, and QML parsing; later Phase 4 changes require their own successful CI result.
+
+## Deferred target-session verification
+
+These checks cannot be proven by repository CI alone and must be exercised on the supported Quickshell/Hyprland session:
+
+| Area | Required runtime check |
 |---|---|
-| QML/static | Syntax, imports, duplicate IDs/properties, bindings, signal handlers |
-| Dynamic Island | MPRIS continues while notifications appear/disappear; auto-collapse; timer cleanup |
-| Quick Settings | Capability absent/present, action success/failure, refresh, rapid repeated actions |
-| Session Drawer | Every action availability state, cancellation, command failure, confirmation, lock path |
-| Workspace Overview | Zero/one/multiple monitors, workspace changes, window close/focus, stale IPC |
-| Smart Layouts | Allowed layouts, unsupported layout, apply/restore, failure recovery |
-| Widgets | Enable/disable, persistence, missing data source, refresh cost |
-| Layout Presets | Preview/cancel/apply, custom save/load, malformed config, partial rollback |
-| Accessibility | Keyboard-only navigation, focus order, contrast, reduced motion, screen-reader labels where supported |
-| Performance | CPU/RAM baseline, idle behavior, timer/process cleanup, multi-monitor scaling |
-| Runtime | Supported Quickshell + Hyprland session, reload/restart, real compositor IPC |
+| Dynamic Island | MPRIS playback while notifications arrive, auto-collapse, focus behavior, timer cleanup |
+| Quick Settings | Real Wi-Fi/BlueZ/PipeWire/power-profile/brightness capability states, mic mute, failure recovery |
+| Session Drawer | Current-session lock/logout and confirmation/cancellation behavior; do not test disruptive actions without an intentional maintenance window |
+| Workspace Overview | Zero/one/multiple monitors, workspace activation, window close/focus, monitor hotplug |
+| Smart Layouts | Dwindle/Master apply, restore, unsupported compositor state |
+| Widgets and presets | Visibility persistence across restart, custom save/load/delete, malformed config recovery |
+| Accessibility | Keyboard-only use, focus order/visibility, contrast, screen-reader behavior where supported |
+| Performance | Idle CPU/RAM, process/timer cleanup, monitor scaling |
+| Runtime | Quickshell reload/restart, real compositor IPC, live D-Bus/session behavior |
 
 ## Completion rules
 
-- **Implementation-complete:** all source checklist items are implemented, source review has no known defect, and automated CI passes.
-- **Fully verified:** the deferred verification matrix passes on the supported Quickshell/Hyprland target.
-- Phase 4 must not merge to `main` without explicit approval.
+- **Source implementation complete:** all supported source requirements above are implemented, source audit is clear, and current CI passes.
+- **Fully runtime verified:** deferred target-session checks pass on the supported Quickshell/Hyprland machine.
+- Phase 4 remains on its isolated draft PR and must not merge to `main` without explicit approval.
 - Do not mark Phases 1–3 runtime gates complete as a side effect of Phase 4 work.
