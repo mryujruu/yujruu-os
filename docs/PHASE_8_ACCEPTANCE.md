@@ -10,6 +10,7 @@
 - Minimal live Hyprland configuration that starts the installed Yujruu Shell path.
 - Calamares settings, branding, manual GPT partitioning defaults, Btrfs filesystem preference, GRUB bootloader configuration, SDDM selection, and pacman target package operations.
 - A local-install slot for the versioned Yujruu OS package artifact. The ISO build refuses to proceed if that package artifact is missing.
+- A separate Calamares package input indexed into a temporary local pacman repository for Archiso. The ISO build refuses to proceed if that artifact is missing.
 - Python wheel packaging metadata and an Arch PKGBUILD template.
 - A layout installer that places the Python package, QML applications, shell, wallpapers, desktop entries, and user systemd unit into their expected locations.
 - An ISO build script that uses a copied profile, unique temporary work directories, a separate output directory, and no automatic work-directory deletion.
@@ -20,6 +21,7 @@
 - Manual partitioning is the only installer path configured. No automatic disk erase or automatic partition layout is enabled.
 - The live ISO's passwordless sudo rule is limited to the live user overlay; it must not be copied into the installed target package.
 - The installed package artifact must be built separately from the release-tagged source and copied to the expected package path before ISO creation.
+- Calamares is supplied as a separately reviewed package artifact; its source, dependencies, and license must be reviewed before the ISO build.
 - Package availability and names must be verified against current Arch repositories before building. AUR entries are audit-only and are not installed by the profile.
 - The Calamares sequence, package operations, SDDM autologin, live-user creation, GRUB installation, and Btrfs behavior are source configuration only until tested in a VM.
 - Secure Boot is not enabled or claimed.
