@@ -13,6 +13,7 @@ class DesktopIntegrationTests(unittest.TestCase):
                 "bluez": False,
                 "hyprland": False,
                 "powerProfiles": False,
+                "brightness": False,
             })
 
     def test_network_snapshot_parses_devices_and_wifi_state(self):
@@ -37,6 +38,68 @@ class DesktopIntegrationTests(unittest.TestCase):
         self.assertEqual(result["output"]["volume"], 0.72)
         self.assertFalse(result["output"]["muted"])
         self.assertTrue(result["input"]["muted"])
+
+
+    def test_audio_devices_parse_pipewire_sinks_sources_and_defaults(self):
+        output = """Audio
+ ├─ Sinks:
+ │  * 51. Built-in Audio Analog Stereo [vol: 0.80]
+ │    52. USB Headset [vol: 0.55]
+ ├─ Sources:
+ │  * 61. Built-in Microphone [vol: 1.00]
+ │    62. USB Headset Mono [vol: 1.00]
+"""
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/wpctl"),
+            mock.patch.object(desktop, "_run", return_value=output),
+        ):
+            result = desktop.audio_devices()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["sinks"][0], {
+            "id": 51, "name": "Built-in Audio Analog Stereo [vol: 0.80]", "default": True
+        })
+        self.assertFalse(result["sinks"][1]["default"])
+        self.assertEqual(result["sources"][0]["id"], 61)
+        self.assertTrue(result["sources"][0]["default"])
+
+    def test_audio_device_selection_uses_listed_id_and_verifies_default(self):
+        before = """Audio
+ ├─ Sinks:
+ │  * 51. Built-in Audio Analog Stereo
+ │    52. USB Headset
+ ├─ Sources:
+ │  * 61. Built-in Microphone
+"""
+        after = """Audio
+ ├─ Sinks:
+ │    51. Built-in Audio Analog Stereo
+ │  * 52. USB Headset
+ ├─ Sources:
+ │  * 61. Built-in Microphone
+"""
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/wpctl"),
+            mock.patch.object(desktop, "_run", side_effect=[before, "", after]) as run,
+        ):
+            result = desktop.set_audio_device("output", 52)
+        self.assertTrue(result["available"])
+        self.assertTrue(next(item for item in result["sinks"] if item["id"] == 52)["default"])
+        self.assertEqual(run.call_args_list[1].args[0], ["wpctl", "set-default", "52"])
+
+    def test_audio_device_selection_rejects_unlisted_ids(self):
+        output = """Audio
+ ├─ Sinks:
+ │  * 51. Built-in Audio Analog Stereo
+ ├─ Sources:
+ │  * 61. Built-in Microphone
+"""
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/wpctl"),
+            mock.patch.object(desktop, "_run", return_value=output) as run,
+        ):
+            with self.assertRaises(ValueError):
+                desktop.set_audio_device("output", 999)
+            run.assert_called_once_with(["wpctl", "status", "-n"])
 
     def test_bluetooth_snapshot_parses_power_and_devices(self):
         details = "Controller AA:BB:CC:DD:EE:FF\n\tPowered: yes\n\tDiscovering: no"
@@ -77,6 +140,37 @@ class DesktopIntegrationTests(unittest.TestCase):
             result = desktop.set_power_profile("balanced")
         self.assertEqual(result["current"], "balanced")
         self.assertEqual(run.call_args_list[0].args[0], ["powerprofilesctl", "set", "balanced"])
+
+    def test_brightness_snapshot_parses_percent(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/brightnessctl"),
+            mock.patch.object(desktop, "_run", return_value="backlight,amdgpu_bl0,220,255,86%"),
+        ):
+            result = desktop.brightness_snapshot()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["percent"], 86)
+        self.assertEqual(result["device"], "amdgpu_bl0")
+
+    def test_brightness_snapshot_reports_missing_backend(self):
+        with mock.patch.object(desktop.shutil, "which", return_value=None):
+            result = desktop.brightness_snapshot()
+        self.assertFalse(result["available"])
+        self.assertIn("brightnessctl", result["reason"])
+
+    def test_invalid_brightness_is_rejected_before_command(self):
+        with mock.patch.object(desktop, "_run") as run:
+            with self.assertRaises(ValueError):
+                desktop.set_brightness(101)
+            run.assert_not_called()
+
+    def test_brightness_set_uses_bounded_percentage_and_verifies(self):
+        with (
+            mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/brightnessctl"),
+            mock.patch.object(desktop, "_run", side_effect=["", "backlight,amdgpu_bl0,128,255,50%"]) as run,
+        ):
+            result = desktop.set_brightness(50)
+        self.assertEqual(result["percent"], 50)
+        self.assertEqual(run.call_args_list[0].args[0], ["brightnessctl", "set", "50%"])
 
     def test_hyprland_snapshot_requires_json_arrays(self):
         with (

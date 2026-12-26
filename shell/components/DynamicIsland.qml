@@ -5,6 +5,7 @@ Item {
     id: root
 
     property bool expanded: false
+    property bool reducedMotion: false
     property var themeTokens: ({})
     property color accentColor: root.themeTokens["accent.primary"] || "#ac8fab"
     property color surfaceColor: root.themeTokens["surface.card"] || "#17171d"
@@ -14,6 +15,14 @@ Item {
     property bool notificationVisible: false
     property string notificationAppName: ""
     property string notificationSummary: ""
+    signal openQuickSettingsRequested()
+
+    onExpandedChanged: {
+        if (expanded)
+            collapseTimer.restart()
+        else
+            collapseTimer.stop()
+    }
 
     readonly property var activePlayer: {
         const players = Mpris.players.values;
@@ -30,7 +39,7 @@ Item {
     implicitHeight: height
 
     Behavior on width {
-        NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: root.reducedMotion ? 0 : 260; easing.type: Easing.OutCubic }
     }
     Behavior on height {
         NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
@@ -53,6 +62,13 @@ Item {
         onTriggered: root.notificationVisible = false
     }
 
+    Timer {
+        id: collapseTimer
+        interval: 12000
+        repeat: false
+        onTriggered: root.expanded = false
+    }
+
     Connections {
         target: root.notificationService
         enabled: root.notificationService !== null
@@ -73,7 +89,7 @@ Item {
         border.color: root.themeTokens["border.default"] || "#3b3540"
 
         Behavior on radius {
-            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: root.reducedMotion ? 0 : 220; easing.type: Easing.OutCubic }
         }
 
         MouseArea {
@@ -311,6 +327,19 @@ Item {
                                         root.activePlayer.next();
                                 }
                             }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 34
+                        height: 32
+                        radius: 11
+                        color: "#302839"
+                        Text { anchors.centerIn: parent; text: "⚙"; color: root.accentColor; font.pixelSize: 14 }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openQuickSettingsRequested()
                         }
                     }
 

@@ -12,6 +12,7 @@ Item {
     property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
     property string configHome: requestedConfigHome.startsWith("/") ? requestedConfigHome : homeDirectory + "/.config"
     property string tokenPath: configHome + "/yujruu-os/theme-tokens.json"
+    property bool reducedMotion: false
     property var tokens: ({
         "background.canvas": "#09090B",
         "background.sidebar": "#101014",
