@@ -1,0 +1,49 @@
+# Phase 8 — Distribution and ISO Acceptance
+
+**Status:** Initial UEFI/GRUB Archiso profile, package layout, and Calamares configuration are authored. This phase is not runtime-complete until the ISO is built and installation/recovery are verified in disposable virtual machines and representative hardware.
+
+## Implemented source
+
+- Archiso x86_64 profile with a UEFI GRUB boot mode, SquashFS root image, package list, and profile-specific pacman configuration.
+- GRUB live-ISO menu entry using the Archiso template variables and Linux Zen kernel/initramfs paths.
+- SDDM live-session configuration and a Yujruu Hyprland Wayland session entry.
+- Minimal live Hyprland configuration that starts the installed Yujruu Shell path.
+- Calamares settings, branding, manual GPT partitioning defaults, Btrfs filesystem preference, GRUB bootloader configuration, SDDM selection, and pacman target package operations.
+- A local-install slot for the versioned Yujruu OS package artifact. The ISO build refuses to proceed if that package artifact is missing.
+- Python wheel packaging metadata and an Arch PKGBUILD template.
+- A layout installer that places the Python package, QML applications, shell, wallpapers, desktop entries, and user systemd unit into their expected locations.
+- An ISO build script that uses a copied profile, unique temporary work directories, a separate output directory, and no automatic work-directory deletion.
+
+## Explicit constraints and limitations
+
+- The first profile targets x86_64 UEFI with GRUB. BIOS and non-x86_64 boot paths are not claimed.
+- Manual partitioning is the only installer path configured. No automatic disk erase or automatic partition layout is enabled.
+- The live ISO's passwordless sudo rule is limited to the live user overlay; it must not be copied into the installed target package.
+- The installed package artifact must be built separately from the release-tagged source and copied to the expected package path before ISO creation.
+- Package availability and names must be verified against current Arch repositories before building. AUR entries are audit-only and are not installed by the profile.
+- The Calamares sequence, package operations, SDDM autologin, live-user creation, GRUB installation, and Btrfs behavior are source configuration only until tested in a VM.
+- Secure Boot is not enabled or claimed.
+- The build script intentionally retains temporary profile/work directories after success or failure. Inspect mount state before manually removing any Archiso work directory.
+
+## Automated verification
+
+- Validate shell syntax for the ISO and package scripts.
+- Validate profiledef required values, package manifest entries, and absence of duplicates.
+- Validate Calamares module sequence, manual partitioning, GRUB, and SDDM configuration.
+- Validate package-layout destinations and required desktop entries.
+- Do not claim a bootable ISO until an actual Archiso build succeeds.
+
+## Runtime/release test gate
+
+1. Build the ISO on a supported Arch Linux host using the current Archiso toolchain.
+2. Verify the ISO checksum and boot it in a clean UEFI VM.
+3. Verify live SDDM login, Hyprland startup, Quickshell Shell, network, audio, and display scaling.
+4. Run Calamares using manual partitioning only; install to a disposable GPT/Btrfs VM disk.
+5. Verify GRUB installation, first boot, user creation, SDDM login, Core D-Bus service, desktop applications, and network/audio services.
+6. Verify Btrfs/Snapper snapshot creation and a tested rollback/recovery path on the disposable VM.
+7. Test a clean upgrade path and recovery after an interrupted package transaction.
+8. Test representative physical hardware and a second VM configuration before release.
+9. Verify that live-only autologin and passwordless sudo settings do not exist in the installed target.
+10. Review licenses, package versions, ISO size, checksums, and release documentation.
+
+Never run installer or rollback tests against the user's daily-use disk. Use disposable VM disks and snapshots.
