@@ -32,7 +32,7 @@ class SnapshotTests(unittest.TestCase):
         with (
             mock.patch.object(snapshots.os, "geteuid", return_value=0),
             mock.patch.object(snapshots.shutil, "which", return_value="/usr/bin/snapper"),
-            mock.patch.object(snapshots, "_run") as run,
+            mock.patch.object(snapshots, "_run", return_value=(0, "7", "")) as run,
             self.assertRaises(snapshots.SnapshotError),
         ):
             snapshots.create_snapshot("invalid\ndescription")
