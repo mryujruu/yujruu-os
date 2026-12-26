@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import json
+import fcntl
+import stat
 import os
 import tempfile
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from contextlib import contextmanager
 from typing import Any
 
 try:
@@ -36,6 +39,7 @@ DEFAULT_DATA: dict[str, Any] = {
         "playlistId": None,
         "lastAppliedAt": None,
         "nextRunAt": None,
+        "pendingWallpaper": None,
         "quietHours": {"enabled": False, "start": "22:00", "end": "08:00"},
     },
     "favorites": [],
@@ -47,6 +51,28 @@ DEFAULT_DATA: dict[str, Any] = {
         }
     },
 }
+
+
+@contextmanager
+def _library_lock(path: Path | None = None):
+    target = path or LIBRARY_FILE
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(target.parent, 0o700)
+    lock_path = target.with_name(target.name + ".lock")
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(lock_path, flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            raise ValueError("Wallpaper library lock is not a private regular file owned by this user")
+        os.fchmod(fd, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
 
 
 def _copy_default() -> dict[str, Any]:
@@ -71,10 +97,10 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
         data = json.loads(target.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return _copy_default()
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"Could not read wallpaper library: {error}") from error
 
-    if not isinstance(data, dict) or data.get("version") != 1:
+    if not isinstance(data, dict) or type(data.get("version")) is not int or data.get("version") != 1:
         raise ValueError("Unsupported wallpaper library format")
 
     for key, expected in (("collections", list), ("playlists", list), ("schedule", dict), ("sources", dict)):
@@ -132,6 +158,11 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
             raise ValueError("Quiet-hours times must use HH:MM") from error
         if not 0 <= hour <= 23 or not 0 <= minute <= 59:
             raise ValueError("Quiet-hours times must use HH:MM")
+    if quiet["start"] == quiet["end"]:
+        raise ValueError("Quiet-hours start and end times must be different")
+    pending_wallpaper = schedule.get("pendingWallpaper")
+    if pending_wallpaper is not None and (not isinstance(pending_wallpaper, str) or not pending_wallpaper.strip()):
+        raise ValueError("Pending scheduled wallpaper path is invalid")
     interval = schedule.get("intervalHours")
     if isinstance(interval, bool) or not isinstance(interval, int) or not 1 <= interval <= 168:
         raise ValueError("Schedule interval must be between 1 and 168 hours")
@@ -167,7 +198,7 @@ def load_library(path: Path | None = None) -> dict[str, Any]:
 
 def save_library(data: dict[str, Any], path: Path | None = None) -> None:
     target = path or LIBRARY_FILE
-    if not isinstance(data, dict) or data.get("version") != 1:
+    if not isinstance(data, dict) or type(data.get("version")) is not int or data.get("version") != 1:
         raise ValueError("Refusing to save an invalid wallpaper library")
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, temporary = tempfile.mkstemp(prefix=".wallpaper-library.", suffix=".tmp", dir=target.parent, text=True)
@@ -309,6 +340,7 @@ def configure_schedule(enabled: bool, interval_hours: int, playlist_id: str | No
     schedule["enabled"] = enabled
     schedule["intervalHours"] = interval_hours
     schedule["playlistId"] = playlist_id
+    schedule["pendingWallpaper"] = None
     schedule["nextRunAt"] = None
     schedule["paused"] = False
     if enabled:
@@ -379,8 +411,20 @@ def mark_schedule_applied(now: datetime | None = None, path: Path | None = None)
     schedule = data["schedule"]
     schedule["lastAppliedAt"] = current.isoformat()
     schedule["nextRunAt"] = (current + timedelta(hours=schedule["intervalHours"])).isoformat() if schedule["enabled"] else None
+    schedule["pendingWallpaper"] = None
     save_library(data, path)
     return schedule
+
+
+def set_pending_wallpaper(wallpaper_path: str | None, path: Path | None = None) -> dict[str, Any]:
+    if wallpaper_path is not None:
+        if not isinstance(wallpaper_path, str) or not wallpaper_path.strip():
+            raise ValueError("Pending wallpaper path is invalid")
+        wallpaper_path = str(Path(wallpaper_path).expanduser().resolve())
+    data = load_library(path)
+    data["schedule"]["pendingWallpaper"] = wallpaper_path
+    save_library(data, path)
+    return data["schedule"]
 
 
 def _trusted_https_url(value: Any, allowed_hosts: set[str]) -> bool:
@@ -512,7 +556,8 @@ def download_wallhaven_image(
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, target)
+        os.link(temporary, target, follow_symlinks=False)
+        os.unlink(temporary)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
@@ -527,6 +572,7 @@ def download_wallhaven_image(
     }
     metadata_target = target.with_name(target.name + ".source.json")
     fd, temporary = tempfile.mkstemp(prefix=".wallpaper-source.", suffix=".tmp", dir=destination, text=True)
+    metadata_created = False
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             os.fchmod(stream.fileno(), 0o600)
@@ -534,7 +580,9 @@ def download_wallhaven_image(
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, metadata_target)
+        os.link(temporary, metadata_target, follow_symlinks=False)
+        metadata_created = True
+        os.unlink(temporary)
         directory_fd = os.open(destination, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
             os.fsync(directory_fd)
@@ -542,7 +590,8 @@ def download_wallhaven_image(
             os.close(directory_fd)
     except Exception:
         target.unlink(missing_ok=True)
-        metadata_target.unlink(missing_ok=True)
+        if metadata_created:
+            metadata_target.unlink(missing_ok=True)
         raise
     finally:
         if os.path.exists(temporary):
@@ -738,71 +787,72 @@ def main() -> int:
 
     args = parser.parse_args()
     try:
-        if args.command == "list":
-            result = load_library()
-        elif args.command == "collection-create":
-            result = create_collection(args.name)
-        elif args.command == "collection-delete":
-            delete_collection(args.collection_id)
-            result = {"deleted": args.collection_id}
-        elif args.command == "collection-rename":
-            result = rename_collection(args.collection_id, args.name)
-        elif args.command == "collection-add":
-            result = add_to_collection(args.collection_id, args.wallpaper_path)
-        elif args.command == "collection-remove":
-            result = remove_from_collection(args.collection_id, args.wallpaper_path)
-        elif args.command == "playlist-create":
-            result = create_playlist(args.name, args.items)
-        elif args.command == "playlist-delete":
-            delete_playlist(args.playlist_id)
-            result = {"deleted": args.playlist_id}
-        elif args.command == "playlist-rename":
-            result = rename_playlist(args.playlist_id, args.name)
-        elif args.command == "playlist-move":
-            result = move_playlist_item(args.playlist_id, args.source_index, args.target_index)
-        elif args.command == "playlist-set":
-            result = set_playlist_items(args.playlist_id, args.items)
-        elif args.command == "schedule-set":
-            result = configure_schedule(args.enabled, args.interval_hours, args.playlist_id)
-        elif args.command == "schedule-show":
-            result = load_library()["schedule"]
-        elif args.command == "transition-set":
-            result = set_transition(args.type, args.duration)
-        elif args.command == "transition-show":
-            result = load_library()["transition"]
-        elif args.command == "schedule-pause":
-            result = set_schedule_paused(args.state == "on")
-        elif args.command == "quiet-hours":
-            if args.enabled and args.disabled:
-                raise ValueError("Choose either --enabled or --disabled")
-            result = set_quiet_hours(not args.disabled, args.start, args.end)
-        elif args.command == "missing":
-            result = find_missing_wallpapers()
-        elif args.command == "prune-missing":
-            result = prune_missing_wallpapers()
-        elif args.command == "favorite":
-            result = set_favorite(args.wallpaper_path, args.state == "on")
-        elif args.command == "source-toggle":
-            result = set_source_enabled(args.source_id, args.enabled == "on")
-        elif args.command == "online-search":
-            source = load_library()["sources"].get("wallhaven", {})
-            if source.get("enabled") is not True:
-                raise ValueError("Enable the Wallhaven source before searching online")
-            result = search_wallhaven(args.query, args.page)
-        elif args.command == "online-import":
-            source = load_library()["sources"].get("wallhaven", {})
-            if source.get("enabled") is not True:
-                raise ValueError("Enable the Wallhaven source before importing online images")
-            result = {"path": str(download_wallhaven_image(
-                args.url,
-                Path(args.directory).expanduser(),
-                attribution_url=args.attribution_url,
-                wallhaven_id=args.wallhaven_id,
-            ))}
-        else:
-            return 2
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
+        with _library_lock():
+            if args.command == "list":
+                result = load_library()
+            elif args.command == "collection-create":
+                result = create_collection(args.name)
+            elif args.command == "collection-delete":
+                delete_collection(args.collection_id)
+                result = {"deleted": args.collection_id}
+            elif args.command == "collection-rename":
+                result = rename_collection(args.collection_id, args.name)
+            elif args.command == "collection-add":
+                result = add_to_collection(args.collection_id, args.wallpaper_path)
+            elif args.command == "collection-remove":
+                result = remove_from_collection(args.collection_id, args.wallpaper_path)
+            elif args.command == "playlist-create":
+                result = create_playlist(args.name, args.items)
+            elif args.command == "playlist-delete":
+                delete_playlist(args.playlist_id)
+                result = {"deleted": args.playlist_id}
+            elif args.command == "playlist-rename":
+                result = rename_playlist(args.playlist_id, args.name)
+            elif args.command == "playlist-move":
+                result = move_playlist_item(args.playlist_id, args.source_index, args.target_index)
+            elif args.command == "playlist-set":
+                result = set_playlist_items(args.playlist_id, args.items)
+            elif args.command == "schedule-set":
+                result = configure_schedule(args.enabled, args.interval_hours, args.playlist_id)
+            elif args.command == "schedule-show":
+                result = load_library()["schedule"]
+            elif args.command == "transition-set":
+                result = set_transition(args.type, args.duration)
+            elif args.command == "transition-show":
+                result = load_library()["transition"]
+            elif args.command == "schedule-pause":
+                result = set_schedule_paused(args.state == "on")
+            elif args.command == "quiet-hours":
+                if args.enabled and args.disabled:
+                    raise ValueError("Choose either --enabled or --disabled")
+                result = set_quiet_hours(not args.disabled, args.start, args.end)
+            elif args.command == "missing":
+                result = find_missing_wallpapers()
+            elif args.command == "prune-missing":
+                result = prune_missing_wallpapers()
+            elif args.command == "favorite":
+                result = set_favorite(args.wallpaper_path, args.state == "on")
+            elif args.command == "source-toggle":
+                result = set_source_enabled(args.source_id, args.enabled == "on")
+            elif args.command == "online-search":
+                source = load_library()["sources"].get("wallhaven", {})
+                if source.get("enabled") is not True:
+                    raise ValueError("Enable the Wallhaven source before searching online")
+                result = search_wallhaven(args.query, args.page)
+            elif args.command == "online-import":
+                source = load_library()["sources"].get("wallhaven", {})
+                if source.get("enabled") is not True:
+                    raise ValueError("Enable the Wallhaven source before importing online images")
+                result = {"path": str(download_wallhaven_image(
+                    args.url,
+                    Path(args.directory).expanduser(),
+                    attribution_url=args.attribution_url,
+                    wallhaven_id=args.wallhaven_id,
+                ))}
+            else:
+                return 2
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
     except (ValueError, OSError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 1

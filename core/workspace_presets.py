@@ -2,6 +2,7 @@
 """Safe developer workspace preset catalog and non-overwriting folder creation."""
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -23,14 +24,22 @@ class WorkspaceError(RuntimeError):
 
 
 def list_presets() -> list[dict[str, Any]]:
-    return [{"id": key, **value} for key, value in PRESETS.items()]
+    return copy.deepcopy([{"id": key, **value} for key, value in PRESETS.items()])
 
 
 def create_workspace(name: str, preset_id: str, root: Path | None = None) -> dict[str, Any]:
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", name):
         raise WorkspaceError("Workspace name must use 1–48 letters, numbers, underscores, or hyphens")
-    if preset_id not in PRESETS:
+    if not isinstance(preset_id, str) or preset_id not in PRESETS:
         raise WorkspaceError("Unknown workspace preset")
+    preset = copy.deepcopy(PRESETS[preset_id])
+    folders = preset.get("folders")
+    tools = preset.get("tools")
+    if (not isinstance(folders, list) or not folders
+            or any(not isinstance(folder, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}", folder) for folder in folders)):
+        raise WorkspaceError("Workspace preset contains an unsafe folder name")
+    if not isinstance(tools, list) or any(not isinstance(tool, str) or not tool.strip() for tool in tools):
+        raise WorkspaceError("Workspace preset contains invalid tool suggestions")
     home = Path.home().resolve()
     parent = Path(root) if root is not None else home / "Projects"
     if not parent.is_absolute():
@@ -51,7 +60,7 @@ def create_workspace(name: str, preset_id: str, root: Path | None = None) -> dic
     manifest_path = target / ".yujruu-workspace.json"
     manifest_created = False
     try:
-        for folder in PRESETS[preset_id]["folders"]:
+        for folder in folders:
             directory = target / folder
             directory.mkdir(mode=0o700)
             created_directories.append(directory)
@@ -60,7 +69,7 @@ def create_workspace(name: str, preset_id: str, root: Path | None = None) -> dic
             "name": name,
             "preset": preset_id,
             "createdAt": int(time.time()),
-            "suggestedTools": PRESETS[preset_id]["tools"],
+            "suggestedTools": tools,
         }
         with manifest_path.open("x", encoding="utf-8") as stream:
             manifest_created = True
@@ -81,7 +90,7 @@ def create_workspace(name: str, preset_id: str, root: Path | None = None) -> dic
         except OSError:
             pass
         raise
-    return {"created": True, "path": str(target), "preset": preset_id, "folders": list(PRESETS[preset_id]["folders"])}
+    return {"created": True, "path": str(target), "preset": preset_id, "folders": list(folders)}
 
 
 def main() -> int:

@@ -69,7 +69,7 @@ def create_backup(paths: list[str] | None = None) -> dict[str, Any]:
 
     BACKUP_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(BACKUP_DIR, 0o700)
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime()) + f"-{time.time_ns() % 1_000_000_000:09d}"
     destination = BACKUP_DIR / f"config-{stamp}.tar.gz"
     manifest: list[dict[str, Any]] = []
     fd, temporary_name = tempfile.mkstemp(prefix=".backup-", suffix=".tar.gz", dir=BACKUP_DIR)
@@ -88,7 +88,8 @@ def create_backup(paths: list[str] | None = None) -> dict[str, Any]:
             import io
             archive.addfile(info, io.BytesIO(payload))
         os.chmod(temporary, 0o600)
-        temporary.replace(destination)
+        os.link(temporary, destination, follow_symlinks=False)
+        temporary.unlink()
     except Exception:
         temporary.unlink(missing_ok=True)
         raise
@@ -118,10 +119,11 @@ def inspect_backup(archive_path: str) -> dict[str, Any]:
             if manifest_file is None:
                 raise BackupError("Backup manifest is missing")
             manifest = json.loads(manifest_file.read(2 * 1024 * 1024))
-            if manifest.get("version") != 1 or not isinstance(manifest.get("files"), list):
+            if (not isinstance(manifest, dict) or type(manifest.get("version")) is not int
+                    or manifest.get("version") != 1 or not isinstance(manifest.get("files"), list)):
                 raise BackupError("Unsupported or malformed backup manifest")
             return manifest
-    except (OSError, tarfile.TarError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, tarfile.TarError, json.JSONDecodeError) as error:
         raise BackupError(f"Cannot read backup: {error}") from error
 
 

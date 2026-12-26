@@ -40,6 +40,22 @@ class ConfigBackupTests(unittest.TestCase):
         self.assertEqual(manifest["fileCount"], 1)
         self.assertEqual(manifest["files"][0]["path"], "settings.ini")
 
+    def test_manifest_write_failure_removes_archive_and_temporary_files(self):
+        with self._patch_paths():
+            real_link = os.link
+            calls = 0
+            def fail_manifest_link(source, target, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("manifest install failed")
+                return real_link(source, target, **kwargs)
+            with mock.patch.object(config_backups.os, "link", side_effect=fail_manifest_link):
+                with self.assertRaisesRegex(OSError, "manifest install failed"):
+                    config_backups.create_backup(self.source)
+            self.assertEqual(list(self.backup_dir.glob("*.tar.gz")), [])
+            self.assertEqual(list(self.backup_dir.glob("*.tmp")), [])
+
     def test_backup_rejects_path_outside_home(self):
         outside = self.root / "outside"
         outside.mkdir()
@@ -53,7 +69,28 @@ class ConfigBackupTests(unittest.TestCase):
     def test_list_backups_ignores_invalid_manifests(self):
         with self._patch_paths():
             self.backup_dir.mkdir(parents=True)
-            (self.backup_dir / "bad.tar.gz.json").write_text("{", encoding="utf-8")
+            invalid_manifests = {
+                "malformed.tar.gz.json": "{",
+                "array.tar.gz.json": "[]",
+                "null.tar.gz.json": "null",
+                "string.tar.gz.json": '"not-a-manifest"',
+                "number.tar.gz.json": "42",
+                "missing-fields.tar.gz.json": json.dumps({
+                    "schemaVersion": 1,
+                    "archive": "missing-fields.tar.gz",
+                }),
+                "negative-count.tar.gz.json": json.dumps({
+                    "schemaVersion": 1,
+                    "name": "invalid",
+                    "createdAt": "20261226",
+                    "archive": "negative-count.tar.gz",
+                    "fileCount": -1,
+                    "totalBytes": 0,
+                }),
+            }
+            for filename, content in invalid_manifests.items():
+                (self.backup_dir / filename).write_text(content, encoding="utf-8")
+
             self.assertEqual(config_backups.list_backups(), [])
 
     def test_list_backups_rejects_manifest_archive_path_traversal(self):

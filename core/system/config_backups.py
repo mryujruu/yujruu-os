@@ -62,7 +62,7 @@ def create_backup(source: str | Path, name: str | None = None) -> dict[str, Any]
     label = _safe_name(name or root.name)
     BACKUP_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(BACKUP_DIR, 0o700)
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime()) + f"-{time.time_ns() % 1_000_000_000:09d}"
     target = BACKUP_DIR / f"{label}-{stamp}.tar.gz"
     if target.exists():
         raise BackupError("A backup with this timestamp already exists")
@@ -87,7 +87,8 @@ def create_backup(source: str | Path, name: str | None = None) -> dict[str, Any]
                     archive.add(path, arcname=relative.as_posix(), recursive=False)
                     files.append({"path": relative.as_posix(), "size": size, "sha256": _digest(path)})
         os.chmod(temp_path, 0o600)
-        os.replace(temp_path, target)
+        os.link(temp_path, target, follow_symlinks=False)
+        temp_path.unlink()
     except Exception:
         temp_path.unlink(missing_ok=True)
         raise
@@ -111,12 +112,14 @@ def create_backup(source: str | Path, name: str | None = None) -> dict[str, Any]
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(temporary_manifest, 0o600)
-        os.replace(temporary_manifest, manifest_path)
+        os.link(temporary_manifest, manifest_path, follow_symlinks=False)
+        os.unlink(temporary_manifest)
     except Exception:
         try:
             os.unlink(temporary_manifest)
         except FileNotFoundError:
             pass
+        target.unlink(missing_ok=True)
         raise
     return {"archive": str(target), "manifest": str(manifest_path), "fileCount": len(files), "totalBytes": total}
 
@@ -130,27 +133,43 @@ def list_backups() -> list[dict[str, Any]]:
             if manifest_path.is_symlink():
                 continue
             data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                continue
+
             archive_name = data.get("archive")
+            name = data.get("name")
+            created_at = data.get("createdAt")
+            file_count = data.get("fileCount")
+            total_bytes = data.get("totalBytes")
             if (
                 not isinstance(archive_name, str)
                 or Path(archive_name).name != archive_name
                 or archive_name in {"", ".", ".."}
+                or not isinstance(name, str)
+                or not name
+                or not isinstance(created_at, str)
+                or type(file_count) is not int
+                or file_count < 0
+                or type(total_bytes) is not int
+                or total_bytes < 0
             ):
                 continue
+
             archive = BACKUP_DIR / archive_name
             if (
                 archive.is_file()
                 and not archive.is_symlink()
                 and archive.resolve(strict=True).parent == BACKUP_DIR.resolve()
+                and type(data.get("schemaVersion")) is int
                 and data.get("schemaVersion") == 1
             ):
                 items.append({
-                    "name": data["name"],
-                    "createdAt": data["createdAt"],
+                    "name": name,
+                    "createdAt": created_at,
                     "archive": str(archive),
                     "manifest": str(manifest_path),
-                    "fileCount": int(data["fileCount"]),
-                    "totalBytes": int(data["totalBytes"]),
+                    "fileCount": file_count,
+                    "totalBytes": total_bytes,
                 })
         except (OSError, ValueError, KeyError, TypeError):
             continue

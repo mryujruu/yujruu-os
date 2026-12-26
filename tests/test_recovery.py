@@ -47,10 +47,7 @@ class RecoveryWorkflowTests(unittest.TestCase):
         self.assertEqual(review["newCount"], 0)
         self.assertEqual(review["files"][0]["status"], "replace")
 
-        confirmation = (
-            f"RESTORE {Path(staged['stagingDirectory']).name} "
-            f"TO {source.relative_to(self.home).as_posix()}"
-        )
+        confirmation = review["confirmationPhrase"]
         result = recovery.apply_reviewed_restore(
             staged["stagingDirectory"], source, confirmation
         )
@@ -62,6 +59,25 @@ class RecoveryWorkflowTests(unittest.TestCase):
             '{"theme":"deep-dark"}',
         )
         self.assertIsNotNone(result["preRestoreBackup"])
+
+    def test_staged_file_change_invalidates_review_confirmation(self):
+        source, backup = self.make_backup()
+        staged = recovery.stage_backup(backup["archive"])
+        review = recovery.inspect_conflicts(staged["stagingDirectory"], source)
+        staged_file = Path(staged["stagingDirectory"]) / "settings.json"
+        staged_file.write_text('{"theme":"modified-after-review"}', encoding="utf-8")
+        with self.assertRaisesRegex(recovery.RecoveryError, "changed"):
+            recovery.apply_reviewed_restore(staged["stagingDirectory"], source, review["confirmationPhrase"])
+        self.assertEqual((source / "settings.json").read_text(encoding="utf-8"), '{"theme":"deep-dark"}')
+
+    def test_existing_file_change_invalidates_review_confirmation(self):
+        source, backup = self.make_backup()
+        staged = recovery.stage_backup(backup["archive"])
+        review = recovery.inspect_conflicts(staged["stagingDirectory"], source)
+        (source / "settings.json").write_text('{"theme":"changed-after-review"}', encoding="utf-8")
+        with self.assertRaisesRegex(recovery.RecoveryError, "changed"):
+            recovery.apply_reviewed_restore(staged["stagingDirectory"], source, review["confirmationPhrase"])
+        self.assertEqual((source / "settings.json").read_text(encoding="utf-8"), '{"theme":"changed-after-review"}')
 
     def test_restore_requires_exact_confirmation(self):
         source, backup = self.make_backup()
@@ -110,8 +126,8 @@ class RecoveryWorkflowTests(unittest.TestCase):
         _, backup = self.make_backup()
         staged = recovery.stage_backup(backup["archive"])
         destination = self.home / "restored"
-        confirmation = f"RESTORE {Path(staged['stagingDirectory']).name} TO restored"
-        result = recovery.apply_reviewed_restore(staged["stagingDirectory"], destination, confirmation)
+        review = recovery.inspect_conflicts(staged["stagingDirectory"], destination)
+        result = recovery.apply_reviewed_restore(staged["stagingDirectory"], destination, review["confirmationPhrase"])
         self.assertEqual(result["status"], "restored")
         self.assertEqual((destination / "settings.json").read_text(encoding="utf-8"), '{"theme":"deep-dark"}')
 

@@ -129,6 +129,14 @@ class ExperienceModeTests(unittest.TestCase):
             result = modes.set_mode("hybrid-gaming")
         self.assertFalse(result["fullExperienceEnabled"])
 
+    def test_boolean_schema_version_is_rejected(self):
+        self.state_file.write_text(json.dumps({
+            "schemaVersion": True, "mode": "daily", "fullExperienceEnabled": True,
+            "ownedSettings": {}, "warnings": [],
+        }), encoding="utf-8")
+        with self.assertRaises(modes.ExperienceModeError):
+            modes.get_mode()
+
     def test_invalid_full_experience_state_is_rejected(self):
         self.state_file.write_text(json.dumps({
             "schemaVersion": 1, "mode": "daily", "fullExperienceEnabled": "yes",

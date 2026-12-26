@@ -93,20 +93,22 @@ def capture_windows(app_class):
 
             filename = safe_name(address)
             output = OUTPUT_DIR / f"{filename}.png"
-            temporary = OUTPUT_DIR / f"{filename}.tmp.png"
-            if output.is_symlink() or temporary.is_symlink():
+            capture_temporary = OUTPUT_DIR / f"{filename}.capture.png"
+            thumbnail_temporary = OUTPUT_DIR / f"{filename}.tmp.png"
+            if output.is_symlink() or capture_temporary.is_symlink() or thumbnail_temporary.is_symlink():
                 continue
-            if output.exists():
-                output.chmod(0o600)
             geometry = f"{x},{y} {width}x{height}"
-            screenshot = run(["grim", "-g", geometry, str(output)])
-            if screenshot is None or screenshot.returncode != 0:
-                continue
-            if create_thumbnail(output, temporary):
-                temporary.replace(output)
-                output.chmod(0o600)
-            elif temporary.exists() and not temporary.is_symlink():
-                temporary.unlink()
+            try:
+                screenshot = run(["grim", "-g", geometry, str(capture_temporary)])
+                if screenshot is None or screenshot.returncode != 0:
+                    continue
+                if create_thumbnail(capture_temporary, thumbnail_temporary):
+                    thumbnail_temporary.replace(output)
+                    output.chmod(0o600)
+            finally:
+                for temporary_path in (capture_temporary, thumbnail_temporary):
+                    if temporary_path.exists() and not temporary_path.is_symlink():
+                        temporary_path.unlink()
     finally:
         os.umask(previous_umask)
 

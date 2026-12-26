@@ -44,7 +44,7 @@ PanelWindow {
 
                 Timer {
                     interval: modelData.expireTimeout > 0
-                        ? Math.max(1000, Math.min(15000, Math.round(modelData.expireTimeout * 1000)))
+                        ? Math.max(1000, Math.min(15000, modelData.expireTimeout))
                         : 6500
                     repeat: false
                     running: modelData.expireTimeout !== 0

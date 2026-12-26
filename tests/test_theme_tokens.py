@@ -52,6 +52,16 @@ class ThemeTokenTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
             self.assertEqual(list(path.parent.glob("*.tmp")), [])
 
+    def test_write_rejects_low_contrast_primary_text_and_accent(self):
+        value = tokens.build_tokens()
+        value["text.primary"] = value["background.canvas"]
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
+            tokens.write_tokens(value, Path(directory) / "tokens.json")
+        value = tokens.build_tokens()
+        value["accent.foreground"] = value["accent.primary"]
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
+            tokens.write_tokens(value, Path(directory) / "tokens.json")
+
     def test_incomplete_token_maps_are_rejected(self):
         with self.assertRaises(ValueError):
             tokens.write_tokens({"background.canvas": "#000000"}, Path("/tmp/never-written.json"))

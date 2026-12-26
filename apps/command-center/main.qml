@@ -13,6 +13,7 @@ FloatingWindow {
     property string searchedQuery: "__unsearched__"
     property var results: []
     property string statusText: "Search supported Yujruu actions."
+    property string currentAction: ""
     function projectFile(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace("file://", "")) }
     function search() {
         if (searcher.running || root.searchedQuery === root.query) return
@@ -20,6 +21,7 @@ FloatingWindow {
         searcher.running = true
     }
     function runAction(id) {
+        if (runner.running) { statusText = "Another action is still running."; return }
         let command = []
         if (id === "open-settings") command = ["qs", "-p", root.projectFile("../settings/main.qml")]
         else if (id === "open-wallpaper") command = ["qs", "-p", root.projectFile("../wallpaper/main.qml")]
@@ -36,6 +38,7 @@ FloatingWindow {
         else if (id === "developer-toolsets") command = ["python3", root.projectFile("../../core/dev_toolsets.py")]
         else if (id === "workspace-presets") command = ["python3", root.projectFile("../../core/workspace_presets.py"), "list"]
         else { statusText = "This action is not available."; return }
+        currentAction = id
         runner.command = command
         runner.running = true
         statusText = "Running " + id + "…"
@@ -45,6 +48,7 @@ FloatingWindow {
         command: ["python3", root.projectFile("../../core/command_center.py"), root.query]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.query !== root.searchedQuery) return
                 try { root.results = JSON.parse(text) }
                 catch (error) { root.results = []; root.statusText = "Invalid action catalog response." }
             }
@@ -58,9 +62,14 @@ FloatingWindow {
     Timer { id: searchDebounce; interval: 160; repeat: false; onTriggered: root.search() }
     Process {
         id: runner
-        stdout: StdioCollector { onStreamFinished: { if (text.trim()) root.statusText = text.trim() } }
+        stdout: StdioCollector { id: runOutput; onStreamFinished: { if (text.trim()) root.statusText = text.trim() } }
         stderr: StdioCollector { id: runErrors }
-        onExited: (code) => { if (code !== 0) root.statusText = runErrors.text.trim() || "Action failed." }
+        onExited: (code) => {
+            root.statusText = code === 0
+                ? (runOutput.text.trim() || (root.currentAction + " completed."))
+                : (runErrors.text.trim() || "Action failed.")
+            root.currentAction = ""
+        }
     }
     Column {
         anchors.fill: parent
@@ -71,7 +80,7 @@ FloatingWindow {
             id: searchField
             width: parent.width
             placeholderText: "Search actions…"
-            onTextChanged: { root.query = text; searchDebounce.restart() }
+            onTextChanged: { root.query = text; root.results = []; searchDebounce.restart() }
         }
         ListView {
             width: parent.width
@@ -84,6 +93,13 @@ FloatingWindow {
                 height: 66
                 radius: 10
                 color: "#18181D"
+                focus: true
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.title + ". " + modelData.description
+                Keys.onReturnPressed: root.runAction(modelData.id)
+                Keys.onEnterPressed: root.runAction(modelData.id)
+                Keys.onSpacePressed: root.runAction(modelData.id)
                 Column {
                     anchors.fill: parent
                     anchors.margins: 12

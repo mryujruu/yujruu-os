@@ -3,6 +3,7 @@
 
 import configparser
 import json
+import os
 import re
 import shlex
 import shutil
@@ -10,10 +11,29 @@ import subprocess
 import sys
 from pathlib import Path
 
-APP_DIRS = [
-    Path.home() / ".local/share/applications",
-    Path("/usr/share/applications"),
-]
+def application_dirs(environ=None):
+    env = os.environ if environ is None else environ
+    home_data = Path(env.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))).expanduser()
+    if not home_data.is_absolute():
+        home_data = Path.home() / ".local/share"
+    raw_system_dirs = env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    directories = [home_data / "applications"]
+    for raw in raw_system_dirs.split(os.pathsep):
+        if raw:
+            candidate = Path(raw).expanduser()
+            if candidate.is_absolute():
+                directories.append(candidate / "applications")
+    unique = []
+    seen = set()
+    for directory in directories:
+        key = str(directory)
+        if key not in seen:
+            seen.add(key)
+            unique.append(directory)
+    return unique
+
+
+APP_DIRS = application_dirs()
 
 HIDDEN_VALUES = {"true", "1", "yes"}
 

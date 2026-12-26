@@ -4,6 +4,7 @@
 import colorsys
 import json
 import sys
+import warnings
 
 from collections import Counter
 from datetime import datetime, timezone
@@ -12,13 +13,28 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 
+MAX_IMAGE_PIXELS = 40_000_000
+PALETTE_COMPOSITE_BACKGROUND = (9, 9, 11, 255)
+
+
 def to_hex(rgb):
     return "#{:02x}{:02x}{:02x}".format(*rgb)
 
 
+def _linear_channel(channel):
+    value = channel / 255
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
 def luminance(rgb):
-    r, g, b = [channel / 255 for channel in rgb]
+    r, g, b = [_linear_channel(channel) for channel in rgb]
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(first, second):
+    light = max(luminance(first), luminance(second))
+    dark = min(luminance(first), luminance(second))
+    return (light + 0.05) / (dark + 0.05)
 
 
 def color_distance(first, second):
@@ -26,6 +42,15 @@ def color_distance(first, second):
         (a - b) ** 2
         for a, b in zip(first, second)
     ) ** 0.5
+
+
+def _open_image_safely(image_path):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            return Image.open(image_path)
+    except (Image.DecompressionBombWarning, Image.DecompressionBombError) as error:
+        raise ValueError(f"Wallpaper image exceeds the {MAX_IMAGE_PIXELS:,}-pixel safety limit") from error
 
 
 def extract_palette(image_path):
@@ -36,12 +61,19 @@ def extract_palette(image_path):
             f"Image does not exist: {image_path}"
         )
 
-    with Image.open(image_path) as source:
+    with _open_image_safely(image_path) as source:
         source.seek(0)
-
+        width, height = source.size
+        if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
+            raise ValueError(f"Wallpaper image exceeds the {MAX_IMAGE_PIXELS:,}-pixel safety limit")
+        source.thumbnail((180, 180))
         image = ImageOps.exif_transpose(source)
-        image.thumbnail((180, 180))
-        image = image.convert("RGB")
+        if "A" in image.getbands() or "transparency" in image.info:
+            rgba = image.convert("RGBA")
+            background_layer = Image.new("RGBA", rgba.size, PALETTE_COMPOSITE_BACKGROUND)
+            image = Image.alpha_composite(background_layer, rgba).convert("RGB")
+        else:
+            image = image.convert("RGB")
 
         quantized = image.quantize(
             colors=24,
@@ -145,10 +177,11 @@ def extract_palette(image_path):
         for channel in background
     )
 
-    text_color = (
-        (245, 245, 245)
-        if luminance(background) < 0.45
-        else (28, 28, 28)
+    light_text = (255, 255, 255)
+    dark_text = (0, 0, 0)
+    text_color = max(
+        (light_text, dark_text),
+        key=lambda candidate: contrast_ratio(candidate, background),
     )
 
     muted_candidates = [

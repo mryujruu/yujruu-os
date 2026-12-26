@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import selectors
 import shutil
 import subprocess
 import tempfile
@@ -32,7 +33,7 @@ def _read_history() -> list[dict[str, Any]]:
         data = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ClipboardError(f"Cannot read clipboard history: {error}") from error
     if not isinstance(data, list):
         raise ClipboardError("Clipboard history has an invalid format")
@@ -71,20 +72,67 @@ def _write_history(items: list[dict[str, Any]]) -> None:
         raise
 
 
+def _read_bounded_command(command: list[str], timeout: float = 5.0) -> bytes:
+    try:
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as error:
+        raise ClipboardError(f"Could not read clipboard: {error}") from error
+
+    payload = bytearray()
+    errors = bytearray()
+    selector = selectors.DefaultSelector()
+    deadline = time.monotonic() + timeout
+    try:
+        assert process.stdout is not None and process.stderr is not None
+        os.set_blocking(process.stdout.fileno(), False)
+        os.set_blocking(process.stderr.fileno(), False)
+        selector.register(process.stdout, selectors.EVENT_READ, "stdout")
+        selector.register(process.stderr, selectors.EVENT_READ, "stderr")
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            events = selector.select(remaining)
+            if not events:
+                raise TimeoutError
+            for key, _ in events:
+                chunk = os.read(key.fileobj.fileno(), 4096)
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                elif key.data == "stdout":
+                    if len(payload) + len(chunk) > MAX_ENTRY_BYTES:
+                        raise ClipboardError("Clipboard item exceeds the 64 KiB text limit")
+                    payload.extend(chunk)
+                elif len(errors) < 4096:
+                    errors.extend(chunk[:4096 - len(errors)])
+        remaining = max(0.01, deadline - time.monotonic())
+        return_code = process.wait(timeout=remaining)
+    except (TimeoutError, subprocess.TimeoutExpired) as error:
+        raise ClipboardError("Clipboard read timed out") from error
+    except ClipboardError:
+        raise
+    except OSError as error:
+        raise ClipboardError(f"Could not read clipboard: {error}") from error
+    finally:
+        selector.close()
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        if process.stdout:
+            process.stdout.close()
+        if process.stderr:
+            process.stderr.close()
+
+    if return_code != 0:
+        message = errors.decode("utf-8", "replace").strip()[:300]
+        raise ClipboardError(message or "Clipboard read failed")
+    return bytes(payload)
+
+
 def capture() -> dict[str, Any]:
     if not shutil.which("wl-paste"):
         raise ClipboardError("wl-paste is unavailable; a Wayland session is required")
-    try:
-        result = subprocess.run(["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"], capture_output=True, timeout=5, check=False)
-    except subprocess.TimeoutExpired as error:
-        raise ClipboardError("Clipboard read timed out") from error
-    except OSError as error:
-        raise ClipboardError(f"Could not read clipboard: {error}") from error
-    if result.returncode != 0:
-        raise ClipboardError(result.stderr.decode("utf-8", "replace")[:300] or "Clipboard read failed")
-    payload = result.stdout
-    if len(payload) > MAX_ENTRY_BYTES:
-        raise ClipboardError("Clipboard item exceeds the 64 KiB text limit")
+    payload = _read_bounded_command(["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"])
     try:
         text = payload.decode("utf-8")
     except UnicodeDecodeError as error:

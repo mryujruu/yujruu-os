@@ -36,9 +36,16 @@ Scope {
         }
 
         stderr: StdioCollector {
+            id: scannerErrors
             onStreamFinished: {
                 if (text.trim().length)
                     console.warn("Yujruu window scanner:", text.trim())
+            }
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                root.windows = []
+                root.status = scannerErrors.text.trim() || "Window scanner failed; no current window data is available"
             }
         }
     }

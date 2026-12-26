@@ -160,6 +160,10 @@ def write_tokens(tokens: dict[str, str], path: Path | None = None) -> None:
         raise ValueError("Theme token map is incomplete or contains unknown keys")
     for key, value in tokens.items():
         _hex(value, key)
+    if contrast_ratio(tokens["text.primary"], tokens["background.canvas"]) < 4.5:
+        raise ValueError("Primary text and canvas background do not meet contrast requirements")
+    if contrast_ratio(tokens["accent.foreground"], tokens["accent.primary"]) < 4.5:
+        raise ValueError("Accent foreground and accent background do not meet contrast requirements")
 
     target = path or TOKEN_FILE
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

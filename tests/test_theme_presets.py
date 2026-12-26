@@ -53,6 +53,14 @@ class CustomThemePresetTests(unittest.TestCase):
         self.assertEqual(imported["name"], "Portable")
         self.assertEqual(presets.load_presets(imported_path)[0]["colors"], self.colors)
 
+    def test_export_does_not_replace_dangling_symlink(self):
+        presets.save_preset("Symlink", self.colors, self.path)
+        destination = Path(self.temp.name) / "dangling.json"
+        destination.symlink_to(Path(self.temp.name) / "missing-target")
+        with self.assertRaises(FileExistsError):
+            presets.export_preset("Symlink", destination, self.path)
+        self.assertTrue(destination.is_symlink())
+
     def test_storage_is_private_and_export_never_overwrites(self):
         presets.save_preset("Private", self.colors, self.path)
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)

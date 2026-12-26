@@ -16,6 +16,7 @@ PanelWindow {
     signal layoutApplied(var widgets)
     signal reducedMotionChanged(bool enabled)
     property bool reducedMotion: false
+    property bool refreshPending: false
     visible: false
     color: "transparent"
     focusable: true
@@ -28,7 +29,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    function refresh() { if (!reader.running) reader.running = true }
+    function refresh() {
+        if (reader.running) { root.refreshPending = true; return }
+        root.refreshPending = false
+        reader.running = true
+    }
     function apply(name) {
         if (writer.running) return
         writer.command = ["python3", backendPath, "apply", name]
@@ -102,7 +107,10 @@ PanelWindow {
             }
         }
         stderr: StdioCollector { id: readerErrors }
-        onExited: (code) => { if (code !== 0) root.statusText = readerErrors.text.trim() || "Desktop preferences unavailable" }
+        onExited: (code) => {
+            if (code !== 0) root.statusText = readerErrors.text.trim() || "Desktop preferences unavailable"
+            if (root.refreshPending) Qt.callLater(() => root.refresh())
+        }
     }
     Process {
         id: writer

@@ -37,6 +37,21 @@ PanelWindow {
 
     property string previousWallpaper: ""
     property string pendingPreview: ""
+    property string previewStatus: ""
+
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 30
+        width: Math.min(parent.width - 40, 520)
+        height: 42
+        radius: 10
+        color: "#302027"
+        border.color: "#8D555F"
+        visible: root.previewStatus !== ""
+        z: 100
+        Text { anchors.centerIn: parent; width: parent.width - 24; text: root.previewStatus; color: "#F1D6D8"; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+    }
 
     property bool loading: true
     property bool closing: false
@@ -110,17 +125,24 @@ PanelWindow {
 
         if (exitCode !== 0) {
             console.error("Wallpaper preview failed.")
-
+            previewStatus = "Wallpaper preview failed. The previous wallpaper is unchanged."
+            if (pendingPreview !== "") {
+                const next = pendingPreview
+                pendingPreview = ""
+                if (next !== previewWallpaper.imagePath) {
+                    startPreview(next)
+                    return
+                }
+            }
             if (confirmRequested) {
                 confirmRequested = false
                 closing = false
             }
-
-            pendingPreview = ""
             return
         }
 
         previewActive = true
+        previewStatus = ""
 
         if (pendingPreview !== "") {
             const next = pendingPreview

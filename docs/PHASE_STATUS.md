@@ -1,7 +1,19 @@
+## Current source-audit closeout — 2026-12-26
+
+- Audit branch: `work/source-audit-recovery-manifest-hardening-2026-12-26`.
+- Draft PR #14 targets the Phase 8 integration branch, not `main`; no merge has occurred.
+- Final PR head `0ea8555c` passed all hosted workflows: Python Tests `51981852932`, Python quality `51981852899` (including Lua and QML syntax jobs), and Distribution/ISO `51981852930`.
+- Full suite: 353 tests; local pytest cross-check: 353 passed and 236 subtests passed.
+- Both packages built successfully: Yujruu OS `0.1.0-1` and Calamares `3.4.2-2`. ISO creation was skipped intentionally.
+- The Calamares source provisions Btrfs subvolumes, Snapper root access/timers, and password-authenticated wheel sudoers for the installed target.
+- No ISO has been built. No VM boot/install, Snapper rollback, real-device session, or hardware acceptance has been performed.
+- The project license remains `unknown`; public redistribution is blocked until the owner chooses a license and package signing/provenance is addressed.
+- `main`, the user's local checkout, and the installed system remain untouched.
+
 # Yujruu OS — Phase Completion Status
 
-**Checkpoint:** 2026-12-26  
-**Integration branch:** `work/distribution-iso-installer-phase-8-2026-12-26` (head `e55acd0d`)  
+**Checkpoint:** 2026-12-26
+**Integration branch:** `work/distribution-iso-installer-phase-8-2026-12-26` (head `e55acd0d`)
 **Main branch:** unchanged; no phase PR has been merged.
 
 ## Completion levels
@@ -41,9 +53,41 @@ The Yujruu package currently declares `license=('unknown')`. Public redistributi
 
 ## Work remaining before user-side testing
 
-1. Automated source and package CI is complete for source head `e55acd0d`: all three workflows succeeded, including both package builds; subsequent commits are documentation-only, and ISO build was skipped.
-2. No further automated source-check blocker is currently known. The remaining gates are target-session runtime checks and the owner's license decision.
-3. The full stack from `main` through Phase 3 and Phases 4→5→6→7→8 has been reconciled sequentially with fast-forward-only branch updates; every adjacent comparison reports `behind_by=0`.
-4. Source-side automated verification is complete; the remaining work is the user's real-device/session/hardware acceptance testing.
-5. Keep VM recovery/rollback and installer tests deferred to disposable environments; do not run them on the user's daily-use disk.
-6. Only after source work and user-side testing are complete, revisit ISO creation and installation.
+1. Hosted source and package CI is complete on PR head `0ea8555c`; both packages built successfully. The ISO job was skipped by design.
+2. Build and boot an ISO in a disposable UEFI VM; verify Calamares, Btrfs/Snapper, wheel/sudo access, SDDM, and first login.
+3. After the VM gate, complete the owner's real-device/session/hardware acceptance using `PRE_DEVICE_TEST_CHECKLIST.md`.
+4. Keep update/recovery/rollback tests in disposable VMs; never use the daily-use disk.
+5. Choose the project license and establish package signing/provenance before public redistribution.
+
+
+## Source-audit follow-up checkpoint — 2026-12-26
+
+A separate audit/fix branch was created from the Phase 8 integration head without changing `main` or any phase branch:
+
+- Branch: `work/source-audit-recovery-manifest-hardening-2026-12-26`
+- Base: Phase 8 head `401d1b2e0244ea9cbd97f41bafcdf3ee8ea9e209`
+- Current source fix commit: `c6bc4276159e55c2b07fed53527f0b30a326c241`
+- Draft PR: [#14](https://github.com/mryujruu/yujruu-os/pull/14), targeting the Phase 8 branch, not `main`.
+
+The first confirmed defect was in backup enumeration: a valid JSON value that was not an object could raise an uncaught `AttributeError` and break the Recovery Center backup list. The implementation now rejects non-object manifests and invalid required-field types before accessing them. Regression cases cover malformed JSON, array, null, string, number, missing fields, and negative counters.
+
+Verification on the fix branch:
+- Targeted isolated `test_config_backups.py`: 14 tests passed.
+- Python Tests workflow run `51970562580`: success.
+- Python quality workflow run `51970562555`: success, including Python compilation, Bash/package syntax, Hyprland Lua syntax, and QML parsing.
+- Distribution profile/layout and shell/package syntax steps in run `51970562532`: success.
+- The distribution workflow's package-validation job completed successfully: Yujruu OS package `0.1.0-1` and Calamares package `3.4.2-2` both built. Its ISO job was skipped because `build_iso=false`.
+
+Repository-wide text inventory and static triage covered 170 relevant source/test/config files from the integrated branch. No TODO, FIXME, or NotImplementedError markers were found; no `shell=True`, `os.system`, or `eval/exec` calls were found in the scanned source. This scan is not a substitute for manual semantic review of every module or Quickshell runtime testing.
+
+**Important:** the full source/integration audit is still in progress. Do not treat this checkpoint as the Definition of Done. See [SOURCE_AUDIT.md](SOURCE_AUDIT.md), [INTEGRATION_AUDIT.md](INTEGRATION_AUDIT.md), [PRE_DEVICE_TEST_CHECKLIST.md](PRE_DEVICE_TEST_CHECKLIST.md), and [DEFERRED_VM_TESTS.md](DEFERRED_VM_TESTS.md) for current evidence and remaining gates.
+
+
+## Source-audit closeout update — 2026-12-26
+
+The latest source-audit worktree passes 353 Python tests, Python compilation, Bash/package syntax, 11 distribution-profile tests, the install-layout test, and 3 workflow-security tests. The remaining source-side gate is the hosted CI run on the final audit commit (including QML parsing and Arch package builds). Once that passes, owner device/session smoke testing can begin using [PRE_DEVICE_TEST_CHECKLIST.md](PRE_DEVICE_TEST_CHECKLIST.md). ISO boot, Calamares, Btrfs rollback, and interrupted-update recovery remain disposable-VM/release gates; the owner license decision remains required before public redistribution. See [SOURCE_AUDIT_CLOSEOUT.md](SOURCE_AUDIT_CLOSEOUT.md).
+
+
+## Final source-audit verification — 2026-12-26
+
+On PR head `0ea8555c`, all three hosted workflows passed: Python tests (353), Python quality (including Lua and QML syntax checks), and distribution profile/package validation. The Yujruu OS `0.1.0-1` and Calamares `3.4.2-2` packages built successfully. The ISO job was intentionally skipped; disposable-VM and owner device testing remain.

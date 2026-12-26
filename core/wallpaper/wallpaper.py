@@ -112,7 +112,7 @@ def load_json(path, default):
             path.read_text(encoding="utf-8")
         )
 
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
         return default.copy()
 
 
@@ -227,17 +227,13 @@ def load_preview():
     return preview
 
 
-def clear_preview():
+def clear_preview() -> bool:
     try:
-        PREVIEW_FILE.unlink(
-            missing_ok=True
-        )
-
+        PREVIEW_FILE.unlink(missing_ok=True)
+        return True
     except OSError as error:
-        print(
-            f"Preview cleanup warning: {error}",
-            file=sys.stderr,
-        )
+        print(f"Preview cleanup failed: {error}", file=sys.stderr)
+        return False
 
 
 # --------------------------------------------------
@@ -570,6 +566,28 @@ def run_awww(image_path):
     return image
 
 
+def _clear_wallpaper_to_theme_background():
+    try:
+        from ..theme import tokens as theme_tokens
+    except ImportError:
+        from theme import tokens as theme_tokens
+
+    palette = theme_tokens.refresh_from_appearance()
+    background = palette.get("background.canvas", "#09090B")
+    if not isinstance(background, str) or len(background) != 7 or not background.startswith("#"):
+        background = "#09090B"
+
+    result = subprocess.run(
+        ["awww", "clear", background[1:]],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or "awww failed to clear the wallpaper")
+
+
 def apply_wallpaper(path, update_colors=True):
     try:
         image = run_awww(path)
@@ -769,8 +787,9 @@ def commit_preview():
 
     try:
         save_state(state)
-
-        clear_preview()
+        if not clear_preview():
+            print("Wallpaper was applied, but its preview rollback record could not be cleared.", file=sys.stderr)
+            return False
 
         print(
             f"Wallpaper confirmed: {image.name}"
@@ -823,15 +842,19 @@ def cancel_preview():
                     f"Previous wallpaper no longer exists: {previous_wallpaper}"
                 )
 
-        # Restore the exact previous appearance configuration.
+        # Restore the exact previous appearance configuration first, so a
+        # wallpaper-less initial state clears to the correct theme background.
         appearance.write_config(
             previous_appearance
         )
 
+        if not previous_wallpaper:
+            _clear_wallpaper_to_theme_background()
+
         # Restore the previous wallpaper state.
         save_state(previous_state)
-
-        clear_preview()
+        if not clear_preview():
+            raise OSError("Could not clear the wallpaper preview rollback record")
 
         print(
             "Wallpaper preview cancelled."
@@ -936,8 +959,8 @@ def main():
         # Clear the preview only after successful application.
         applied = apply_wallpaper(args.path)
 
-        if applied:
-            clear_preview()
+        if applied and not clear_preview():
+            applied = False
 
         sys.exit(
             0 if applied else 1

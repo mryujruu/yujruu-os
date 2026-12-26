@@ -209,6 +209,22 @@ class DesktopIntegrationTests(unittest.TestCase):
                 desktop.set_wifi_enabled("yes")
             run.assert_not_called()
 
+    def test_cli_dispatches_audio_device_inventory_and_selection(self):
+        cases = [
+            (["desktop.py", "audio-devices"], "audio_devices", ()),
+            (["desktop.py", "audio-device-set", "output", "52"], "set_audio_device", ("output", 52)),
+            (["desktop.py", "brightness-set", "45"], "set_brightness", (45,)),
+        ]
+        for argv, function_name, expected_args in cases:
+            with self.subTest(command=argv[1]):
+                with (
+                    mock.patch("sys.argv", argv),
+                    mock.patch.object(desktop, function_name, return_value={"available": True}) as operation,
+                    mock.patch("builtins.print"),
+                ):
+                    self.assertEqual(desktop.main(), 0)
+                operation.assert_called_once_with(*expected_args)
+
     def test_command_timeout_is_reported(self):
         with (
             mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/nmcli"),

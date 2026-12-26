@@ -30,11 +30,20 @@ QtObject {
     }
 
     property int recordSequence: 0
+    property bool historyLoaded: false
+    property var pendingHistoryEntries: []
     property string serverStatus: "Checking notification service ownership…"
     property string serverOwner: ""
     property bool serverOwnedByShell: false
     property string historyStatus: "Loading local notification history…"
     signal notificationReceived(var entry)
+
+    function flushPendingHistory() {
+        if (!root.historyLoaded || root.pendingHistoryEntries.length === 0) return
+        const queued = root.pendingHistoryEntries
+        root.pendingHistoryEntries = []
+        historyStore.history = queued.concat(Array.isArray(historyStore.history) ? historyStore.history : []).slice(0, 100)
+    }
 
     function refreshServerStatus() {
         if (!ownerReader.running)
@@ -58,6 +67,7 @@ QtObject {
     }
 
     function setAppPreference(key, setting, value) {
+        if (!root.historyLoaded) { root.historyStatus = "Notification history is still loading"; return false }
         if (typeof key !== "string" || !key.startsWith("app:")
                 || !["enabled", "showPopups", "saveHistory"].includes(setting)
                 || typeof value !== "boolean")
@@ -123,9 +133,12 @@ QtObject {
         }
 
         if (!notification.transient && preference.saveHistory && notification.lastGeneration !== true) {
-            const existingHistory = Array.isArray(historyStore.history) ? historyStore.history : []
-            const nextHistory = [entry].concat(existingHistory)
-            historyStore.history = nextHistory.slice(0, 100)
+            if (root.historyLoaded) {
+                const existingHistory = Array.isArray(historyStore.history) ? historyStore.history : []
+                historyStore.history = [entry].concat(existingHistory).slice(0, 100)
+            } else {
+                root.pendingHistoryEntries = [entry].concat(root.pendingHistoryEntries).slice(0, 100)
+            }
         }
 
         if (!historyStore.dnd && preference.showPopups) {
@@ -161,20 +174,24 @@ QtObject {
     }
 
     function removeHistory(recordId) {
+        if (!root.historyLoaded) { root.historyStatus = "Notification history is still loading"; return }
         historyStore.history = (Array.isArray(historyStore.history) ? historyStore.history : [])
             .filter(item => item && item.recordId !== recordId)
     }
 
     function markAllRead() {
+        if (!root.historyLoaded) { root.historyStatus = "Notification history is still loading"; return }
         historyStore.history = (Array.isArray(historyStore.history) ? historyStore.history : [])
             .map(item => Object.assign({}, item, { read: true }))
     }
 
     function clearHistory() {
+        if (!root.historyLoaded) { root.historyStatus = "Notification history is still loading"; return }
         historyStore.history = []
     }
 
     function toggleDnd() {
+        if (!root.historyLoaded) { root.historyStatus = "Notification history is still loading"; return }
         historyStore.dnd = !historyStore.dnd
         if (historyStore.dnd)
             dismissAllActive()
@@ -244,7 +261,7 @@ QtObject {
             property bool dnd: false
             property var appPreferences: ({})
         }
-        onAdapterUpdated: writeAdapter()
+        onAdapterUpdated: { if (root.historyLoaded) writeAdapter() }
         onLoaded: {
             root.historyStatus = "Local notification history loaded"
             if (!Array.isArray(historyStore.history))
@@ -258,6 +275,8 @@ QtObject {
             if (!historyStore.appPreferences || typeof historyStore.appPreferences !== "object"
                     || Array.isArray(historyStore.appPreferences))
                 historyStore.appPreferences = ({})
+            root.historyLoaded = true
+            root.flushPendingHistory()
         }
         onSaved: root.historyStatus = "Local notification history saved"
         onSaveFailed: error => {
@@ -267,6 +286,9 @@ QtObject {
         onLoadFailed: error => {
             root.historyStatus = "Could not load notification history: " + String(error)
             console.warn(root.historyStatus)
+            root.historyLoaded = true
+            historyStore.history = []
+            root.flushPendingHistory()
         }
     }
 }

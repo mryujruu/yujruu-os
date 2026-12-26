@@ -19,7 +19,7 @@ def load_database():
         with DATABASE_PATH.open(encoding="utf-8") as file:
             database = json.load(file)
 
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"Cannot load services database: {error}") from error
 
     if not isinstance(database, dict):

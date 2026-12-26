@@ -1,4 +1,6 @@
+import json
 import os
+import subprocess
 import stat
 import tempfile
 import unittest
@@ -53,6 +55,43 @@ class DockCapturePathTests(unittest.TestCase):
             with Image.open(thumbnail) as result:
                 self.assertEqual(result.size, (240, 240))
                 self.assertEqual(result.mode, "RGBA")
+
+    def test_failed_capture_preserves_previous_preview_and_cleans_temporary_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output_dir = Path(directory) / "previews"
+            output_dir.mkdir()
+            existing = output_dir / "0x1.png"
+            Image.new("RGBA", (240, 240), (1, 2, 3, 255)).save(existing)
+            client = [{"mapped": True, "class": "firefox", "address": "0x1", "at": [0, 0], "size": [800, 600]}]
+            def fake_run(command):
+                if command[0] == "hyprctl":
+                    return subprocess.CompletedProcess(command, 0, stdout=json.dumps(client), stderr="")
+                Path(command[-1]).write_bytes(b"partial capture")
+                return subprocess.CompletedProcess(command, 1, stdout="", stderr="capture failed")
+            with mock.patch.object(window_capture, "OUTPUT_DIR", output_dir), mock.patch.object(window_capture, "run", side_effect=fake_run):
+                window_capture.capture_windows("firefox")
+            with Image.open(existing) as image:
+                self.assertEqual(image.size, (240, 240))
+                self.assertEqual(image.getpixel((0, 0)), (1, 2, 3, 255))
+            self.assertFalse((output_dir / "0x1.capture.png").exists())
+            self.assertFalse((output_dir / "0x1.tmp.png").exists())
+
+    def test_successful_capture_replaces_preview_with_thumbnail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output_dir = Path(directory) / "previews"
+            output_dir.mkdir()
+            client = [{"mapped": True, "class": "firefox", "address": "0x2", "at": [0, 0], "size": [800, 600]}]
+            def fake_run(command):
+                if command[0] == "hyprctl":
+                    return subprocess.CompletedProcess(command, 0, stdout=json.dumps(client), stderr="")
+                Image.new("RGBA", (640, 360), (4, 5, 6, 255)).save(command[-1])
+                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+            with mock.patch.object(window_capture, "OUTPUT_DIR", output_dir), mock.patch.object(window_capture, "run", side_effect=fake_run):
+                window_capture.capture_windows("firefox")
+            with Image.open(output_dir / "0x2.png") as image:
+                self.assertEqual(image.size, (240, 240))
+            self.assertFalse((output_dir / "0x2.capture.png").exists())
+            self.assertFalse((output_dir / "0x2.tmp.png").exists())
 
     def test_sanitizes_window_addresses_for_filenames(self):
         self.assertEqual(window_capture.safe_name("0x12:ab/cd"), "0x12_ab_cd")

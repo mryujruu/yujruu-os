@@ -105,14 +105,24 @@ PanelWindow {
     // HELPERS
     // --------------------------------------------------
 
+    function accessibleLabel(item) {
+        if (!item) return "Dock action"
+        if (typeof item.text === "string" && /[A-Za-z]/.test(item.text)) return item.text.trim()
+        const children = item.children || []
+        for (let i = 0; i < children.length; i++) {
+            const label = root.accessibleLabel(children[i])
+            if (label !== "Dock action") return label
+        }
+        return "Dock action"
+    }
+
     function safeAddress(address) {
         return String(address).replace(/[^a-zA-Z0-9_-]/g, "_")
     }
 
     function previewImage(address) {
-        return "file://" + encodeURI(previewDirectory) + "/"
-        + safeAddress(address)
-        + ".png?rev=" + previewImageRevision
+        const directoryUrl = encodeURI(previewDirectory).replace(/#/g, "%23").replace(/\?/g, "%3F")
+        return "file://" + directoryUrl + "/" + safeAddress(address) + ".png?rev=" + previewImageRevision
     }
 
     function getAppIcon(appClass) {
@@ -591,6 +601,13 @@ PanelWindow {
 
                         MouseArea {
                             anchors.fill: parent
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.accessibleLabel(parent)
+                            Keys.onReturnPressed: if (enabled) clicked(null)
+                            Keys.onEnterPressed: if (enabled) clicked(null)
+                            Keys.onSpacePressed: if (enabled) clicked(null)
                             hoverEnabled: true
 
                             onEntered: {
@@ -714,7 +731,14 @@ PanelWindow {
                     }
 
                     MouseArea {
-                        anchors.fill: parent
+                            anchors.fill: parent
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.accessibleLabel(parent)
+                            Keys.onReturnPressed: if (enabled) clicked(null)
+                            Keys.onEnterPressed: if (enabled) clicked(null)
+                            Keys.onSpacePressed: if (enabled) clicked(null)
 
                         onClicked: {
                             root.previewVisible = false
@@ -947,7 +971,14 @@ PanelWindow {
                             }
 
                             MouseArea {
-                                anchors.fill: parent
+                            anchors.fill: parent
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.accessibleLabel(parent)
+                            Keys.onReturnPressed: if (enabled) clicked(null)
+                            Keys.onEnterPressed: if (enabled) clicked(null)
+                            Keys.onSpacePressed: if (enabled) clicked(null)
 
                                 hoverEnabled: true
 
@@ -1111,7 +1142,14 @@ PanelWindow {
                     }
 
                     MouseArea {
-                        anchors.fill: parent
+                            anchors.fill: parent
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.accessibleLabel(parent)
+                            Keys.onReturnPressed: if (enabled) clicked(null)
+                            Keys.onEnterPressed: if (enabled) clicked(null)
+                            Keys.onSpacePressed: if (enabled) clicked(null)
 
                         onClicked: {
                             root.selectedAction = modelData.action
@@ -1151,7 +1189,14 @@ PanelWindow {
                     }
 
                     MouseArea {
-                        anchors.fill: parent
+                            anchors.fill: parent
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.accessibleLabel(parent)
+                            Keys.onReturnPressed: if (enabled) clicked(null)
+                            Keys.onEnterPressed: if (enabled) clicked(null)
+                            Keys.onSpacePressed: if (enabled) clicked(null)
 
                         onClicked: {
                             root.selectedAction = ""
@@ -1184,7 +1229,14 @@ PanelWindow {
                     }
 
                     MouseArea {
-                        anchors.fill: parent
+                            anchors.fill: parent
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.accessibleLabel(parent)
+                            Keys.onReturnPressed: if (enabled) clicked(null)
+                            Keys.onEnterPressed: if (enabled) clicked(null)
+                            Keys.onSpacePressed: if (enabled) clicked(null)
 
                         enabled: root.selectedAction !== ""
 

@@ -96,6 +96,13 @@ PanelWindow {
                 Rectangle {
                     width: 36; height: 36; radius: 10; color: "#211D26"
                     Text { anchors.centerIn: parent; text: "×"; color: "#DDD5E0"; font.pixelSize: 18 }
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Close workspace overview"
+                    Keys.onReturnPressed: root.visible = false
+                    Keys.onEnterPressed: root.visible = false
+                    Keys.onSpacePressed: root.visible = false
                     MouseArea { anchors.fill: parent; onClicked: root.visible = false }
                 }
             }
@@ -172,7 +179,7 @@ PanelWindow {
                                             required property var modelData
                                             id: workspaceCard
                                             width: 250
-                                            height: 150
+                                            height: Math.max(150, 70 + modelData.toplevels.values.length * 32)
                                             radius: 12
                                             color: modelData.focused ? "#29232D" : "#201D24"
                                             border.color: modelData.focused ? "#806A83" : "#37313D"
@@ -192,7 +199,7 @@ PanelWindow {
                                                     }
                                                     Item { width: Math.max(0, parent.width - 135); height: 1 }
                                                     Text {
-                                                        text: modelData.toplevels.length + " windows"
+                                                        text: modelData.toplevels.values.length + " windows"
                                                         color: root.themeTokens["text.secondary"] || "#A1A1AA"
                                                         font.pixelSize: 8
                                                     }

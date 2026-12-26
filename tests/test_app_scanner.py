@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,26 @@ class ApplicationScannerTests(unittest.TestCase):
             "Categories=Utility;\n"
             f"{extra}"
         )
+
+    def test_application_directories_follow_xdg_data_home_and_dirs(self):
+        dirs = app_scanner.application_dirs({
+            "XDG_DATA_HOME": str(self.root / "custom-data"),
+            "XDG_DATA_DIRS": os.pathsep.join([str(self.root / "local"), "relative", str(self.root / "system")]),
+        })
+        self.assertEqual(dirs, [
+            self.root / "custom-data" / "applications",
+            self.root / "local" / "applications",
+            self.root / "system" / "applications",
+        ])
+
+    def test_empty_xdg_data_dirs_uses_standard_system_directories(self):
+        dirs = app_scanner.application_dirs({"XDG_DATA_HOME": str(self.root / "data"), "XDG_DATA_DIRS": ""})
+        self.assertEqual(dirs[1:], [Path("/usr/local/share/applications"), Path("/usr/share/applications")])
+
+    def test_relative_xdg_data_home_uses_default_user_data_directory(self):
+        with mock.patch.object(app_scanner.Path, "home", return_value=self.root):
+            dirs = app_scanner.application_dirs({"XDG_DATA_HOME": "relative", "XDG_DATA_DIRS": "/usr/share"})
+        self.assertEqual(dirs[0], self.root / ".local/share/applications")
 
     def test_user_desktop_entry_takes_precedence_over_system_entry(self):
         (self.user_apps / "example.desktop").write_text(self.desktop("User Example"), encoding="utf-8")

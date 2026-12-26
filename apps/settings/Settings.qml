@@ -29,6 +29,9 @@ FloatingWindow {
     property bool powerProfileAvailable: false
     property string powerProfileMessage: "Checking power-profile support…"
     property string serviceResultMessage: ""
+    property string appearanceMessage: ""
+    property bool appearanceSavePending: false
+    property bool blurApplyPending: false
     property string servicesMessage: ""
     property var notificationService: null
 
@@ -353,7 +356,7 @@ FloatingWindow {
         id: appearanceWriter
 
         command: [
-            "python",
+            "python3",
             root.projectFile("../../core/appearance.py"),
             "update",
             JSON.stringify({
@@ -365,6 +368,15 @@ FloatingWindow {
                 chromatic: Object.assign({}, root.chromaticPalette, { enabled: root.chromaticEnabled })
             })
         ]
+        stderr: StdioCollector { id: appearanceWriterErrors }
+        onExited: (exitCode) => {
+            if (root.appearanceSavePending) {
+                root.appearanceSavePending = false
+                Qt.callLater(() => { if (!appearanceWriter.running) appearanceWriter.running = true })
+                return
+            }
+            root.appearanceMessage = exitCode === 0 ? "Appearance saved" : (appearanceWriterErrors.text.trim() || "Could not save appearance settings")
+        }
     }
 
     onThemePresetChanged: {
@@ -407,6 +419,15 @@ FloatingWindow {
             Math.round(root.blurAmount) +
             " } } })"
         ]
+        stderr: StdioCollector { id: blurApplierErrors }
+        onExited: (exitCode) => {
+            if (root.blurApplyPending) {
+                root.blurApplyPending = false
+                Qt.callLater(() => { if (!blurApplier.running) blurApplier.running = true })
+                return
+            }
+            root.appearanceMessage = exitCode === 0 ? "Blur applied" : (blurApplierErrors.text.trim() || "Could not apply blur settings")
+        }
     }
 
     Timer {
@@ -415,8 +436,10 @@ FloatingWindow {
         repeat: false
 
         onTriggered: {
-            if (!root.loadingAppearance)
-                blurApplier.startDetached()
+            if (!root.loadingAppearance) {
+                if (blurApplier.running) root.blurApplyPending = true
+                else blurApplier.running = true
+            }
         }
     }
 
@@ -426,8 +449,10 @@ FloatingWindow {
         repeat: false
 
         onTriggered: {
-            if (!root.loadingAppearance)
-                appearanceWriter.startDetached()
+            if (!root.loadingAppearance) {
+                if (appearanceWriter.running) root.appearanceSavePending = true
+                else appearanceWriter.running = true
+            }
         }
     }
 
@@ -515,6 +540,17 @@ FloatingWindow {
                 : (integrationActionErrors.text.trim() || integrationActionOutput.text.trim() || "The requested change failed")
             root.refreshIntegrations()
         }
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 28
+        z: 1000
+        visible: root.appearanceMessage !== ""
+        color: "#18181D"
+        Text { anchors.centerIn: parent; text: root.appearanceMessage; color: "#D8CADB"; font.pixelSize: 10 }
     }
 
     Component.onCompleted: {
@@ -712,6 +748,13 @@ FloatingWindow {
                             width: parent.width
                             height: 46
                             radius: 10
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: modelData
+                            Keys.onReturnPressed: { root.currentPage = index; if (index === 1 || index === 4) root.refreshIntegrations(); if (index === 6) experienceModePanel.refresh() }
+                            Keys.onEnterPressed: { root.currentPage = index; if (index === 1 || index === 4) root.refreshIntegrations(); if (index === 6) experienceModePanel.refresh() }
+                            Keys.onSpacePressed: { root.currentPage = index; if (index === 1 || index === 4) root.refreshIntegrations(); if (index === 6) experienceModePanel.refresh() }
 
                             color: root.currentPage === index
                             ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.14)

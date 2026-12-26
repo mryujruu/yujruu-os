@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 import time
@@ -20,15 +21,25 @@ class PerformanceError(RuntimeError):
     pass
 
 
+def _finite_metric(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def _metric_values(stats: dict[str, Any]) -> dict[str, float]:
     values: dict[str, float] = {}
-    cpu = stats.get("cpu")
-    if isinstance(cpu, (int, float)) and not isinstance(cpu, bool):
-        values["cpu"] = float(cpu)
-    for name in ("memory", "storage"):
-        section = stats.get(name)
-        if isinstance(section, dict) and isinstance(section.get("usagePercent"), (int, float)):
-            values[name] = float(section["usagePercent"])
+    for name in METRICS:
+        raw = stats.get(name)
+        if name in ("memory", "storage") and isinstance(raw, dict):
+            raw = raw.get("usagePercent")
+        number = _finite_metric(raw)
+        if number is not None:
+            values[name] = number
     return values
 
 
@@ -44,7 +55,7 @@ def capture_baseline(stats: dict[str, Any] | None = None) -> dict[str, Any]:
     fd, temporary = tempfile.mkstemp(prefix=".baseline-", suffix=".tmp", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(payload, stream, indent=2)
+            json.dump(payload, stream, indent=2, allow_nan=False)
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
@@ -64,16 +75,19 @@ def compare(stats: dict[str, Any] | None = None) -> dict[str, Any]:
         baseline = json.loads(BASELINE_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {"available": False, "reason": "No baseline has been captured"}
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise PerformanceError(f"Cannot read performance baseline: {error}") from error
-    if not isinstance(baseline, dict) or baseline.get("schemaVersion") != 1 or not isinstance(baseline.get("metrics"), dict):
+    if not isinstance(baseline, dict) or type(baseline.get("schemaVersion")) is not int or baseline.get("schemaVersion") != 1 or not isinstance(baseline.get("metrics"), dict):
         raise PerformanceError("Performance baseline has an invalid schema")
+    baseline_values = {name: _finite_metric(value) for name, value in baseline["metrics"].items()}
+    if any(name not in METRICS or value is None for name, value in baseline_values.items()):
+        raise PerformanceError("Performance baseline contains invalid metric values")
     current = get_stats() if stats is None else stats
     values = _metric_values(current)
     differences = {
-        name: round(values[name] - float(previous), 1)
-        for name, previous in baseline["metrics"].items()
-        if name in values and isinstance(previous, (int, float))
+        name: round(values[name] - previous, 1)
+        for name, previous in baseline_values.items()
+        if name in values
     }
     return {"available": True, "capturedAt": baseline.get("capturedAt"), "baseline": baseline["metrics"], "current": values, "differencePercentagePoints": differences}
 

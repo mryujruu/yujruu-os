@@ -16,7 +16,7 @@ PanelWindow {
     focusable: true
     exclusiveZone: 0
     implicitWidth: 350
-    implicitHeight: 310
+    implicitHeight: Math.min(380, targetScreen ? Math.max(260, targetScreen.height - 24) : 380)
     anchors { top: true; right: true }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
@@ -111,6 +111,13 @@ PanelWindow {
                     text: "×"
                     color: root.themeTokens["text.secondary"] || "#A1A1AA"
                     font.pixelSize: 17
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Close smart layouts"
+                    Keys.onReturnPressed: root.visible = false
+                    Keys.onEnterPressed: root.visible = false
+                    Keys.onSpacePressed: root.visible = false
                     MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.visible = false }
                 }
             }
@@ -128,6 +135,13 @@ PanelWindow {
                     radius: 11
                     color: root.currentLayout === modelData.name ? "#29232D" : "#1B1A20"
                     border.color: root.currentLayout === modelData.name ? "#806A83" : "#302C36"
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.title + ". " + modelData.detail
+                    Keys.onReturnPressed: root.applyLayout(modelData.name)
+                    Keys.onEnterPressed: root.applyLayout(modelData.name)
+                    Keys.onSpacePressed: root.applyLayout(modelData.name)
                     Column {
                         anchors.left: parent.left
                         anchors.leftMargin: 12
@@ -154,6 +168,13 @@ PanelWindow {
                 radius: 9
                 color: "#24212A"
                 opacity: root.previousLayout.length ? 1 : 0.4
+                focus: true
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: root.previousLayout.length ? "Restore previous layout " + root.previousLayout : "No previous layout saved"
+                Keys.onReturnPressed: if (root.previousLayout.length) root.applyLayout(root.previousLayout)
+                Keys.onEnterPressed: if (root.previousLayout.length) root.applyLayout(root.previousLayout)
+                Keys.onSpacePressed: if (root.previousLayout.length) root.applyLayout(root.previousLayout)
                 Text { anchors.centerIn: parent; text: root.previousLayout.length ? "RESTORE PREVIOUS · " + root.previousLayout : "No previous layout saved"; color: "#DDD5E0"; font.pixelSize: 8; font.bold: true }
                 MouseArea { anchors.fill: parent; enabled: root.previousLayout.length > 0; onClicked: root.applyLayout(root.previousLayout) }
             }

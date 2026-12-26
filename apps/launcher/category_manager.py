@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import fcntl
+import stat
 import os
 import sys
 import tempfile
 from pathlib import Path
+from contextlib import contextmanager
 from typing import Any
 
 def config_path(environ: dict[str, str] | None = None) -> Path:
@@ -25,7 +28,7 @@ def read_assignments() -> dict[str, str]:
         value: Any = json.loads(CONFIG.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    except (json.JSONDecodeError, OSError) as error:
+    except (json.JSONDecodeError, UnicodeError, OSError) as error:
         raise ValueError(f"Could not read category assignments: {error}") from error
 
     if not isinstance(value, dict):
@@ -54,7 +57,34 @@ def allowed_categories() -> set[str]:
     return names
 
 
+@contextmanager
+def _assignments_lock():
+    CONFIG.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(CONFIG.parent, 0o700)
+    lock_path = CONFIG.with_name(CONFIG.name + ".lock")
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(lock_path, flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            raise ValueError("Category assignment lock is not a private regular file owned by this user")
+        os.fchmod(fd, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
 def write_assignments(assignments: dict[str, str]) -> None:
+    if not isinstance(assignments, dict):
+        raise ValueError("Category assignments must be an object")
+    allowed = allowed_categories()
+    for app_id, category in assignments.items():
+        if not isinstance(app_id, str) or not app_id.strip() or not isinstance(category, str) or category not in allowed:
+            raise ValueError("Category assignments contain an invalid application or category")
     CONFIG.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(CONFIG.parent, 0o700)
     fd, temporary_path = tempfile.mkstemp(
@@ -97,11 +127,12 @@ def main() -> int:
         return 2
 
     try:
-        if category not in allowed_categories():
-            raise ValueError(f"Unknown launcher category: {category}")
-        assignments = read_assignments()
-        assignments[app_id] = category
-        write_assignments(assignments)
+        with _assignments_lock():
+            if category not in allowed_categories():
+                raise ValueError(f"Unknown launcher category: {category}")
+            assignments = read_assignments()
+            assignments[app_id] = category
+            write_assignments(assignments)
     except (ValueError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 1
