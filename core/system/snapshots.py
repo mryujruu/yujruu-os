@@ -6,6 +6,7 @@ No rollback, deletion, mount, or package installation command is exposed.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -29,11 +30,7 @@ def _run(command: list[str], timeout: int = 20) -> tuple[int, str, str]:
 
 
 def capabilities() -> dict[str, Any]:
-    return {
-        "btrfs": shutil.which("btrfs") is not None,
-        "snapper": shutil.which("snapper") is not None,
-        "isRoot": hasattr(__import__("os"), "geteuid") and __import__("os").geteuid() == 0,
-    }
+    return {"btrfs": shutil.which("btrfs") is not None, "snapper": shutil.which("snapper") is not None, "isRoot": os.geteuid() == 0}
 
 
 def filesystem_info(path: str | Path = "/") -> dict[str, Any]:
@@ -48,9 +45,13 @@ def filesystem_info(path: str | Path = "/") -> dict[str, Any]:
     return {"available": True, "filesystem": fields[0], "source": fields[1], "mountpoint": fields[2], "supportsBtrfsSnapshots": fields[0] == "btrfs"}
 
 
-def list_snapshots(config: str = "root") -> dict[str, Any]:
-    if not config.isascii() or not config.replace("-", "").replace("_", "").isalnum() or len(config) > 32:
+def _validate_config(config: str) -> None:
+    if not isinstance(config, str) or not config.isascii() or not config.replace("-", "").replace("_", "").isalnum() or len(config) > 32:
         raise SnapshotError("Invalid Snapper configuration name")
+
+
+def list_snapshots(config: str = "root") -> dict[str, Any]:
+    _validate_config(config)
     if not shutil.which("snapper"):
         return {"available": False, "status": "unavailable", "reason": "Snapper is not installed"}
     code, stdout, stderr = _run(["snapper", "-c", config, "list", "--columns", "number,date,description"])
@@ -61,7 +62,7 @@ def list_snapshots(config: str = "root") -> dict[str, Any]:
 
 
 def create_snapshot(description: str, config: str = "root", snapshot_type: str = "single") -> dict[str, Any]:
-    if not hasattr(__import__("os"), "geteuid") or __import__("os").geteuid() != 0:
+    if os.geteuid() != 0:
         raise SnapshotError("Snapshot creation requires an explicitly root-run helper")
     if snapshot_type not in {"single", "pre", "post"}:
         raise SnapshotError("Snapshot type must be single, pre, or post")
@@ -69,8 +70,7 @@ def create_snapshot(description: str, config: str = "root", snapshot_type: str =
         raise SnapshotError("Description must contain 1 to 120 characters")
     if any(ord(char) < 32 for char in description):
         raise SnapshotError("Description contains control characters")
-    if not config.isascii() or not config.replace("-", "").replace("_", "").isalnum() or len(config) > 32:
-        raise SnapshotError("Invalid Snapper configuration name")
+    _validate_config(config)
     if not shutil.which("snapper"):
         raise SnapshotError("Snapper is not installed")
     command = ["snapper", "-c", config, "create", "--type", snapshot_type, "--description", description, "--print-number"]
