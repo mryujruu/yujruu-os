@@ -25,6 +25,13 @@ FloatingWindow {
     property var integrationSnapshot: ({})
     property bool integrationsLoading: false
     property string integrationMessage: ""
+    property bool powerProfileAvailable: false
+    property string powerProfileMessage: "Checking power-profile support…"
+    property string serviceResultMessage: ""
+    property string servicesMessage: ""
+    property var notificationService: null
+
+    signal openNotificationCenterRequested()
 
     property string homeDirectory: String(Quickshell.env("HOME") || "")
     property string requestedConfigHome: String(Quickshell.env("XDG_CONFIG_HOME") || "")
@@ -137,7 +144,8 @@ FloatingWindow {
     }
 
     function refreshProfile() {
-        profileReader.running = true
+        if (!profileReader.running)
+            profileReader.running = true
     }
 
     function refreshIntegrations() {
@@ -155,11 +163,12 @@ FloatingWindow {
     }
 
     function selectProfile(profile) {
-        if (root.currentProfile === profile)
+        if (root.currentProfile === profile || !root.powerProfileAvailable || profileSetter.running)
             return
 
-            root.pendingProfile = profile
-            profileSetter.running = true
+        root.pendingProfile = profile
+        root.powerProfileMessage = "Applying " + profile.replace("-", " ") + "…"
+        profileSetter.running = true
     }
 
     // SINGLE INSTANCE IPC
@@ -219,29 +228,29 @@ FloatingWindow {
             if (typeof data.isLight === "boolean")
                 root.isLight = data.isLight
 
-                if (typeof data.themePreset === "string")
-                    root.themePreset = data.themePreset
+            if (typeof data.themePreset === "string")
+                root.themePreset = data.themePreset
 
-                if (typeof data.accentColor === "string")
-                    root.accentColor = data.accentColor
+            if (typeof data.accentColor === "string")
+                root.accentColor = data.accentColor
 
-                    if (typeof data.transparency === "number")
-                        root.transparency = data.transparency
+            if (typeof data.transparency === "number" && Number.isFinite(data.transparency))
+                root.transparency = Math.max(0.3, Math.min(1.0, data.transparency))
 
-                        if (typeof data.blurAmount === "number")
-                            root.blurAmount = data.blurAmount
+            if (typeof data.blurAmount === "number" && Number.isFinite(data.blurAmount))
+                root.blurAmount = Math.max(0, Math.min(40, data.blurAmount))
 
-                            if (data.chromatic && typeof data.chromatic === "object") {
-                                root.chromaticPalette = data.chromatic
-                                root.chromaticEnabled = data.chromatic.enabled === true
-                            } else {
-                                root.chromaticPalette = ({})
-                                root.chromaticEnabled = false
-                            }
+            if (data.chromatic && typeof data.chromatic === "object" && !Array.isArray(data.chromatic)) {
+                root.chromaticPalette = data.chromatic
+                root.chromaticEnabled = data.chromatic.enabled === true
+            } else {
+                root.chromaticPalette = ({})
+                root.chromaticEnabled = false
+            }
 
-                            root.loadingAppearance = false
-                            root.refreshPaletteDraft()
-                            blurApplyTimer.restart()
+            root.loadingAppearance = false
+            root.refreshPaletteDraft()
+            blurApplyTimer.restart()
 
         } catch (error) {
             root.loadingAppearance = false
@@ -423,17 +432,30 @@ FloatingWindow {
     // READ CURRENT POWER PROFILE
     Process {
         id: profileReader
-        command: ["powerprofilesctl", "get"]
-
+        command: ["python3", root.projectFile("../../core/integrations/desktop.py"), "power-profile-get"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const profile = text.trim()
-
-                if (profile === "balanced" ||
-                    profile === "performance" ||
-                    profile === "power-saver") {
-                    root.currentProfile = profile
+                try {
+                    const result = JSON.parse(text)
+                    root.powerProfileAvailable = result.available === true
+                    if (root.powerProfileAvailable) {
+                        root.currentProfile = result.current
+                        root.powerProfileMessage = "Power profile support is available"
+                    } else {
+                        root.powerProfileMessage = result.reason || "Power profiles are unavailable"
                     }
+                } catch (error) {
+                    root.powerProfileAvailable = false
+                    root.powerProfileMessage = "Could not read power-profile status"
+                    console.error("Power profile response:", error)
+                }
+            }
+        }
+        stderr: StdioCollector { id: profileReaderErrors }
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                root.powerProfileAvailable = false
+                root.powerProfileMessage = profileReaderErrors.text.trim() || "Could not query power-profile support"
             }
         }
     }
@@ -441,16 +463,19 @@ FloatingWindow {
     // CHANGE POWER PROFILE
     Process {
         id: profileSetter
-
         command: [
-            "powerprofilesctl",
-            "set",
+            "python3",
+            root.projectFile("../../core/integrations/desktop.py"),
+            "power-profile-set",
             root.pendingProfile
         ]
-
-        onExited: {
-            root.refreshProfile()
+        stderr: StdioCollector { id: profileSetterErrors }
+        onExited: (exitCode) => {
+            root.powerProfileMessage = exitCode === 0
+                ? "Active power profile: " + root.pendingProfile.replace("-", " ")
+                : (profileSetterErrors.text.trim() || "The power-profile change failed")
             root.pendingProfile = ""
+            root.refreshProfile()
         }
     }
 
@@ -488,6 +513,7 @@ FloatingWindow {
     Component.onCompleted: {
         root.refreshProfile()
         root.refreshServices()
+        root.refreshIntegrations()
     }
 
     // BACKGROUND SERVICES READER
@@ -655,7 +681,7 @@ FloatingWindow {
                     }
 
                     Repeater {
-                        model: ["Appearance", "Display", "System", "About", "Connectivity"]
+                        model: ["Appearance", "Display", "System", "About", "Connectivity", "Notifications"]
 
                         delegate: Rectangle {
                             required property string modelData
@@ -695,7 +721,11 @@ FloatingWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: { root.currentPage = index; if (index === 4) root.refreshIntegrations() }
+                                onClicked: {
+                                    root.currentPage = index
+                                    if (index === 1 || index === 4)
+                                        root.refreshIntegrations()
+                                }
                             }
 
                             Behavior on color {
@@ -1273,23 +1303,104 @@ FloatingWindow {
                             }
                         }
 
-                        // DISPLAY PAGE
+                        // DISPLAY PAGE — READ-ONLY CAPABILITY-AWARE INVENTORY
                         Column {
                             visible: root.currentPage === 1
                             width: parent.width
-                            spacing: 10
+                            spacing: 14
 
-                            Text {
-                                text: "Display"
-                                color: root.mainTextColor
-                                font.pixelSize: 28
-                                font.bold: true
+                            Row {
+                                width: parent.width
+                                Text {
+                                    text: "Display"
+                                    color: root.mainTextColor
+                                    font.pixelSize: 28
+                                    font.bold: true
+                                }
+                                Item { width: Math.max(0, parent.width - 250); height: 1 }
+                                Rectangle {
+                                    width: 112
+                                    height: 36
+                                    radius: 9
+                                    color: root.accentColor
+                                    Text { anchors.centerIn: parent; text: root.integrationsLoading ? "Refreshing…" : "Refresh"; color: "#17171c"; font.pixelSize: 10; font.bold: true }
+                                    MouseArea { anchors.fill: parent; enabled: !root.integrationsLoading; onClicked: root.refreshIntegrations() }
+                                }
                             }
 
                             Text {
-                                text: "Display settings are coming soon."
+                                width: parent.width
+                                text: "Connected displays reported by Hyprland. This page is informational; it does not change monitor modes or layout."
                                 color: root.secondaryTextColor
-                                font.pixelSize: 14
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: {
+                                    const display = root.integrationSnapshot.integrations
+                                        ? root.integrationSnapshot.integrations.hyprland : null
+                                    if (root.integrationsLoading && !display)
+                                        return "Checking Hyprland display support…"
+                                    if (!display || display.available !== true)
+                                        return display && (display.reason || display.error)
+                                            ? (display.reason || display.error)
+                                            : "Hyprland display information is unavailable."
+                                    return display.monitors.length + " display(s) detected"
+                                }
+                                color: root.secondaryTextColor
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Repeater {
+                                model: {
+                                    const display = root.integrationSnapshot.integrations
+                                        ? root.integrationSnapshot.integrations.hyprland : null
+                                    return display && display.available === true && Array.isArray(display.monitors)
+                                        ? display.monitors : []
+                                }
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    width: parent.width
+                                    height: 104
+                                    radius: 12
+                                    color: root.cardSurfaceColor
+                                    border.color: root.themeTokens["border.default"] || "#303038"
+                                    Column {
+                                        anchors.fill: parent
+                                        anchors.margins: 14
+                                        spacing: 6
+                                        Text {
+                                            text: modelData.name || "Unknown display"
+                                            color: root.mainTextColor
+                                            font.pixelSize: 14
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            text: String(modelData.description || "Display information unavailable")
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            text: String(modelData.width || "—") + " × " + String(modelData.height || "—")
+                                                + "  ·  " + (Number.isFinite(Number(modelData.refreshRate))
+                                                    ? Number(modelData.refreshRate).toFixed(2) + " Hz" : "refresh rate unavailable")
+                                                + "  ·  Scale " + (Number.isFinite(Number(modelData.scale))
+                                                    ? Number(modelData.scale).toFixed(2) : "—")
+                                            color: root.accent
+                                            font.pixelSize: 10
+                                        }
+                                        Text {
+                                            text: "Position " + String(modelData.x ?? "—") + ", " + String(modelData.y ?? "—")
+                                                + (modelData.focused ? "  ·  Focused" : "")
+                                            color: root.secondaryTextColor
+                                            font.pixelSize: 9
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -1345,13 +1456,22 @@ FloatingWindow {
 
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: "Active profile: " +
-                                        root.currentProfile.replace("-", " ")
+                                        text: root.powerProfileAvailable
+                                            ? "Active profile: " + root.currentProfile.replace("-", " ")
+                                            : "Power profiles unavailable"
                                         color: root.mainTextColor
                                         font.pixelSize: 14
                                         font.bold: true
                                     }
                                 }
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: root.powerProfileMessage
+                                color: root.powerProfileAvailable ? root.secondaryTextColor : (root.themeTokens["status.warning"] || "#B8873B")
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
                             }
 
                             Repeater {
@@ -1382,6 +1502,8 @@ FloatingWindow {
                                     width: contentColumn.width
                                     height: 100
                                     radius: 14
+                                    enabled: root.powerProfileAvailable && !profileSetter.running
+                                    opacity: root.powerProfileAvailable ? 1 : 0.45
 
                                     color: root.currentProfile === modelData.profile
                                     ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.12)
@@ -1446,12 +1568,11 @@ FloatingWindow {
 
                                     MouseArea {
                                         anchors.fill: parent
+                                        enabled: root.powerProfileAvailable && !profileSetter.running
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
 
-                                        onClicked: {
-                                            root.selectProfile(modelData.profile)
-                                        }
+                                        onClicked: root.selectProfile(modelData.profile)
                                     }
 
                                     Behavior on color {
@@ -1742,7 +1863,7 @@ FloatingWindow {
                         Column {
                             visible: root.currentPage === 3
                             width: parent.width
-                            spacing: 10
+                            spacing: 12
 
                             Text {
                                 text: "About Yujruu OS"
@@ -1752,10 +1873,141 @@ FloatingWindow {
                             }
 
                             Text {
-                                text: "Yujruu OS"
-                                color: root.accent
-                                font.pixelSize: 18
+                                text: "An independent, Arch-based operating-system project with a Linux-native desktop built around Hyprland, Wayland, and Quickshell."
+                                width: parent.width
+                                color: root.secondaryTextColor
+                                font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 126
+                                radius: 12
+                                color: root.cardSurfaceColor
+                                border.color: root.themeTokens["border.default"] || "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 16
+                                    spacing: 8
+                                    Text { text: "CURRENT SESSION"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.3 }
+                                    Text { text: "Desktop: " + String(Quickshell.env("XDG_CURRENT_DESKTOP") || "Not reported"); color: root.mainTextColor; font.pixelSize: 11 }
+                                    Text { text: "Session type: " + String(Quickshell.env("XDG_SESSION_TYPE") || "Not reported"); color: root.mainTextColor; font.pixelSize: 11 }
+                                    Text { text: "Wayland display: " + String(Quickshell.env("WAYLAND_DISPLAY") || "Not reported"); color: root.mainTextColor; font.pixelSize: 11 }
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 126
+                                radius: 12
+                                color: root.cardSurfaceColor
+                                border.color: root.themeTokens["border.default"] || "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 16
+                                    spacing: 8
+                                    Text { text: "DETECTED INTEGRATIONS"; color: root.accent; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.3 }
+                                    Text {
+                                        text: {
+                                            const caps = root.integrationSnapshot.capabilities || ({})
+                                            return "NetworkManager: " + (caps.networkManager ? "Available" : "Unavailable")
+                                                + "  ·  PipeWire: " + (caps.pipeWire ? "Available" : "Unavailable")
+                                        }
+                                        color: root.mainTextColor; font.pixelSize: 10
+                                    }
+                                    Text {
+                                        text: {
+                                            const caps = root.integrationSnapshot.capabilities || ({})
+                                            return "BlueZ: " + (caps.bluez ? "Available" : "Unavailable")
+                                                + "  ·  Hyprland: " + (caps.hyprland ? "Available" : "Unavailable")
+                                                + "  ·  Power profiles: " + (caps.powerProfiles ? "Available" : "Unavailable")
+                                        }
+                                        color: root.mainTextColor; font.pixelSize: 10
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    Text { text: root.integrationMessage; color: root.secondaryTextColor; font.pixelSize: 9 }
+                                }
+                            }
+                        }
+
+                        // NOTIFICATIONS SETTINGS PAGE
+                        Column {
+                            visible: root.currentPage === 5
+                            width: parent.width
+                            spacing: 14
+
+                            Text {
+                                text: "Notifications"
+                                color: root.mainTextColor
+                                font.pixelSize: 28
                                 font.bold: true
+                            }
+                            Text {
+                                width: parent.width
+                                text: "Manage notification delivery and local history. Per-application controls are available in Notification Center."
+                                color: root.secondaryTextColor
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+                            Rectangle {
+                                width: parent.width
+                                height: 76
+                                radius: 12
+                                color: root.cardSurfaceColor
+                                border.color: root.themeTokens["border.default"] || "#303038"
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: 16
+                                    spacing: 10
+                                    Column {
+                                        width: parent.width - 130
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 4
+                                        Text { text: "Do Not Disturb"; color: root.mainTextColor; font.pixelSize: 13; font.bold: true }
+                                        Text { text: root.notificationService ? (root.notificationService.dnd ? "Notifications are saved according to app preferences, but popups are suppressed." : "Popups are allowed according to app preferences.") : "Notification service is not connected."; color: root.secondaryTextColor; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                                    }
+                                    Rectangle {
+                                        width: 112; height: 36; radius: 9
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: root.notificationService && root.notificationService.dnd ? root.accent : "#29232D"
+                                        Text { anchors.centerIn: parent; text: root.notificationService && root.notificationService.dnd ? "DND ON" : "DND OFF"; color: root.notificationService && root.notificationService.dnd ? "#17141A" : "#E8E4EA"; font.pixelSize: 9; font.bold: true }
+                                        MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.toggleDnd() }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: parent.width
+                                height: 100
+                                radius: 12
+                                color: root.cardSurfaceColor
+                                border.color: root.themeTokens["border.default"] || "#303038"
+                                Column {
+                                    anchors.fill: parent
+                                    anchors.margins: 16
+                                    spacing: 8
+                                    Text { text: root.notificationService ? root.notificationService.history.length + " / 100 notifications stored" : "Notification history unavailable"; color: root.mainTextColor; font.pixelSize: 12; font.bold: true }
+                                    Row {
+                                        spacing: 8
+                                        Rectangle {
+                                            width: 120; height: 32; radius: 8; color: root.themeTokens["accent.subtle"] || "#29232D"
+                                            Text { anchors.centerIn: parent; text: "MARK ALL READ"; color: root.mainTextColor; font.pixelSize: 8; font.bold: true }
+                                            MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.markAllRead() }
+                                        }
+                                        Rectangle {
+                                            width: 120; height: 32; radius: 8; color: "#3A2529"
+                                            Text { anchors.centerIn: parent; text: "CLEAR HISTORY"; color: "#E5B8B8"; font.pixelSize: 8; font.bold: true }
+                                            MouseArea { anchors.fill: parent; enabled: !!root.notificationService; onClicked: root.notificationService.clearHistory() }
+                                        }
+                                    }
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                text: "Notification bodies are handled as plain text. Rich markup and application action buttons are not advertised by the current notification server."
+                                color: root.secondaryTextColor
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
                             }
                         }
 
