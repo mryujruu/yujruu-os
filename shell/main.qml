@@ -36,6 +36,10 @@ ShellRoot {
         smartLayoutPanel.visible = true
         smartLayoutPanel.refresh()
     }
+    function openSessionDrawer() {
+        sessionDrawer.visible = true
+        sessionDrawer.refresh()
+    }
 
     function handleEdgeAction(action) {
         if (action === "launcher") openLauncher()
@@ -109,6 +113,11 @@ ShellRoot {
 
     Components.SmartLayoutPanel {
         id: smartLayoutPanel
+        themeTokens: themeService.tokens
+    }
+
+    Components.SessionDrawer {
+        id: sessionDrawer
         themeTokens: themeService.tokens
     }
 
@@ -235,6 +244,15 @@ ShellRoot {
                             border.color: "#514455"
                             Text { anchors.centerIn: parent; text: "☷"; color: "#E5DCE9"; font.pixelSize: 17 }
                             MouseArea { anchors.fill: parent; onClicked: root.openQuickSettings() }
+                        }
+
+                        Rectangle {
+                            width: 36; height: 36; radius: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "#211D26"
+                            border.color: themeService.tokens["border.default"] || "#302C36"
+                            Text { anchors.centerIn: parent; text: "⏻"; color: themeService.tokens["text.primary"] || "#F4F4F5"; font.pixelSize: 17 }
+                            MouseArea { anchors.fill: parent; onClicked: root.openSessionDrawer() }
                         }
                     }
                 }
