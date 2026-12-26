@@ -26,6 +26,7 @@ def _default_state() -> dict[str, Any]:
     return {
         "schemaVersion": SCHEMA_VERSION,
         "mode": "daily",
+        "fullExperienceEnabled": True,
         "updatedAt": None,
         "ownedSettings": {},
         "warnings": [],
@@ -43,10 +44,12 @@ def _load_state() -> dict[str, Any]:
         not isinstance(data, dict)
         or data.get("schemaVersion") != SCHEMA_VERSION
         or data.get("mode") not in VALID_MODES
+        or type(data.get("fullExperienceEnabled", True)) is not bool
         or not isinstance(data.get("ownedSettings"), dict)
         or not isinstance(data.get("warnings"), list)
     ):
         raise ExperienceModeError("Experience-mode state has an unsupported or invalid schema")
+    data.setdefault("fullExperienceEnabled", True)
     return data
 
 
@@ -84,10 +87,21 @@ def get_mode() -> dict[str, Any]:
     state = _load_state()
     return {
         "mode": state["mode"],
+        "fullExperienceEnabled": state["fullExperienceEnabled"],
         "updatedAt": state["updatedAt"],
         "ownedSettings": state["ownedSettings"],
         "warnings": list(state["warnings"]),
     }
+
+
+def set_full_experience(enabled: bool) -> dict[str, Any]:
+    if type(enabled) is not bool:
+        raise ValueError("Full Experience Switch state must be a boolean")
+    state = _load_state()
+    state["fullExperienceEnabled"] = enabled
+    state["updatedAt"] = time.time()
+    _save_state(state)
+    return get_mode()
 
 
 def _enter_gaming(state: dict[str, Any]) -> dict[str, Any]:
