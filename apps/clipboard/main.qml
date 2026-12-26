@@ -12,18 +12,20 @@ FloatingWindow {
     property var entries: []
     property string statusText: "Clipboard history is opt-in. Nothing is captured automatically."
     property string pendingAction: "list"
+    property string projectRoot: root.projectFile("../..")
     function projectFile(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace("file://", "")) }
     function run(args) {
         if (!worker.running) {
             pendingAction = args[0]
-            worker.command = ["python3", root.projectFile("../../core/clipboard.py")].concat(args)
+            worker.command = ["python3", "-m", "core.clipboard"].concat(args)
             worker.running = true
         }
     }
     function refresh() { run(["list"]) }
     Process {
         id: worker
-        command: ["python3", root.projectFile("../../core/clipboard.py"), "list"]
+        command: ["python3", "-m", "core.clipboard", "list"]
+        workingDirectory: root.projectRoot
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
