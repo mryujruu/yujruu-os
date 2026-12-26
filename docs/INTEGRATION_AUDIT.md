@@ -21,7 +21,7 @@ This is a source-level integration review backed by unit/regression tests. It do
 | Clipboard/screenshots | Helpers use bounded private history and explicit `wl-copy`/`wl-paste` and compositor capture paths. | Real Wayland clipboard and capture not tested. |
 | Recovery | Manifest validation → stage → hash-bound conflict review → explicit confirmation → pre-restore backup/rollback. | Real user-data restore remains VM-deferred. |
 | Update | Fixed no-argument privileged helper → root coordinator → Btrfs/Snapper preflight → interactive pacman transaction → journal/snapshot state. Concurrent updates are locked. | Must be exercised only in a disposable Btrfs VM. |
-| Package/install | Wheel → install-layout → shell/core assets, SDDM session, user service, helper, sudoers; developer-only source-edit scripts are excluded. | Package installation and session startup await hosted CI and VM. |
+| Package/install | Wheel → install-layout → shell/core assets, SDDM session, user service, helper, sudoers; developer-only source-edit scripts are excluded. | Package build passed in hosted CI; installation and session startup still await a disposable VM. |
 | ISO/Calamares | ArchISO profile → package artifacts → Calamares partition/mount/fstab/packages/users → target Snapper setup → bootloader/services. | ISO boot and target install have not been run. |
 
 ## Installer-specific contracts
@@ -42,8 +42,12 @@ This is a source-level integration review backed by unit/regression tests. It do
 
 ## Remaining runtime verification
 
-1. Hosted CI on the final PR head, including package validation.
-2. Disposable UEFI VM boot and Calamares installation.
-3. Verify Snapper root config, wheel ACL access, timers, sudo password prompt, and that live-only settings do not leak into the target.
-4. Live Quickshell/Hyprland service startup, panel lifecycle, keyboard/focus/accessibility, multiple monitors, and actual hardware adapters.
-5. Recovery and interrupted-update tests only in disposable Btrfs VMs.
+1. Disposable UEFI VM boot and Calamares installation.
+2. Verify Snapper root config, wheel ACL access, timers, sudo password prompt, and that live-only settings do not leak into the target.
+3. Live Quickshell/Hyprland service startup, panel lifecycle, keyboard/focus/accessibility, multiple monitors, and actual hardware adapters.
+4. Recovery and interrupted-update tests only in disposable Btrfs VMs.
+
+
+## Hosted source/package verification
+
+On PR head `0ea8555c`, Python Tests (`51981852932`), Python quality (`51981852899`), and Distribution/ISO (`51981852930`) all completed successfully. The Yujruu OS `0.1.0-1` and Calamares `3.4.2-2` packages built; ISO creation was intentionally skipped.

@@ -38,24 +38,22 @@ The source-level audit of the shipped runtime, UI/backend integration, package/i
 
 ## Local verification evidence
 
-Latest local run on the audit worktree:
+Final local and hosted verification on PR head `0ea8555c`:
 
-- Python `unittest discover`: **353 tests passed; 236 pytest subtests passed**.
-- Installer profile subset: **5 tests passed, 10 subtests passed**.
-- Python compilation (`compileall`): passed.
-- Calamares `.conf` files and branding YAML: parsed successfully with PyYAML.
-- Bash syntax, Yujruu and Calamares PKGBUILD syntax, Hyprland Lua syntax: passed.
-- QML parser/linter over all repository `.qml` files: no syntax/duplicate-declaration errors.
+- Python `unittest discover`: **353 tests passed**; pytest cross-check: **353 passed, 236 subtests passed**.
+- Calamares profile tests: **4 passed**; distribution profile: **11 passed**; install layout: **1 passed**; workflow security: **3 passed**.
+- Python compilation, Bash syntax, Yujruu/Calamares PKGBUILD syntax, and Calamares YAML parsing: passed.
+- Python quality workflow `51981852899`: passed, including Hyprland Lua syntax and the separate QML syntax/duplicate-declaration job.
+- Distribution workflow `51981852930`: profile validation and unprivileged Arch package validation passed; built `yujruu-os 0.1.0-1` and `calamares 3.4.2-2`. ISO build was skipped intentionally.
 - `git diff --check`: passed.
 
-The last hosted CI run before the final installer and lock corrections exposed an update-lock test isolation issue. That issue has been corrected locally; hosted workflows must be rerun on the final pushed commit before calling the branch CI-verified.
+QML CI is syntax/duplicate-declaration validation only; it does not load Quickshell's runtime modules or replace a real Quickshell launch.
 
 ## Remaining acceptance gates
 
-1. **Hosted CI on the final PR head:** Python tests, quality/QML parsing, and unprivileged Arch package validation must all pass.
-2. **Disposable UEFI VM:** build and boot an ISO, complete Calamares installation, verify Btrfs subvolumes, Snapper access/timers, sudoers, SDDM, and first login.
-3. **Owner device/session testing:** only after the ISO/VM gate, use `PRE_DEVICE_TEST_CHECKLIST.md` for non-destructive shell and hardware acceptance.
-4. **Release decision:** `packaging/PKGBUILD` still declares `license=('unknown')`; the project owner must choose and add a license before public redistribution. Package signing/provenance also remains a release gate.
+1. **Disposable UEFI VM:** build and boot an ISO, complete Calamares installation, verify Btrfs subvolumes, Snapper access/timers, sudoers, SDDM, and first login.
+2. **Owner device/session testing:** only after the ISO/VM gate, use `PRE_DEVICE_TEST_CHECKLIST.md` for non-destructive shell and hardware acceptance.
+3. **Release decision:** `packaging/PKGBUILD` still declares `license=('unknown')`; the project owner must choose and add a license before public redistribution. Package signing/provenance also remains a release gate.
 
 ## Safety boundary
 

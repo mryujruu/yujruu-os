@@ -8,7 +8,7 @@
 
 ## Result
 
-The source-side audit and hardening pass is complete for the reviewed Phase 1–8 runtime, UI/backend, package/install, and ArchISO/Calamares paths. The full local regression suite and static checks pass. The final hosted CI run on the latest pushed commit remains required before declaring the branch CI-verified.
+The source-side audit and hardening pass is complete for the reviewed Phase 1–8 runtime, UI/backend, package/install, and ArchISO/Calamares paths. The final pushed PR head `0ea8555c` passed all three hosted workflows: Python tests, Python quality (including Lua and QML jobs), and distribution profile/package validation. Both packages built successfully; the ISO job was intentionally skipped.
 
 This is **not** runtime acceptance. Quickshell/Hyprland, real hardware, ISO boot, Calamares installation, and privileged Btrfs recovery have not been exercised in a running target environment.
 
@@ -28,24 +28,27 @@ This is **not** runtime acceptance. Quickshell/Hyprland, real hardware, ISO boot
 
 ## Local verification evidence
 
-Latest local run:
+Local verification:
 
-- Python `unittest discover`: **353 tests passed; 236 pytest subtests passed**.
-- Installer profile subset: **5 tests passed, 10 subtests passed**.
-- Python compilation: passed.
-- Calamares `.conf` and branding YAML: parsed successfully with PyYAML.
-- Bash syntax and Yujruu/Calamares PKGBUILD syntax: passed. Hyprland Lua syntax and QML parsing remain hosted-CI checks.
-- QML parsing and Hyprland Lua syntax remain hosted-CI checks on the final pushed commit.
+- Python `unittest discover`: **353 tests passed**.
+- Pytest cross-check: **353 passed; 236 subtests passed**.
+- Calamares profile tests: **4 passed**; distribution profile: **11 passed**; install layout: **1 passed**; workflow security: **3 passed**.
+- Python compilation, Bash syntax, and Yujruu/Calamares PKGBUILD syntax: passed.
+- Calamares `.conf` files and branding YAML: parsed successfully with PyYAML.
 - `git diff --check`: passed.
 
-The hosted CI run that exposed an update-lock test isolation issue has been corrected locally. Python tests, quality/QML parsing, and unprivileged Arch package validation must be rerun on the final pushed commit.
+Hosted verification on PR head `0ea8555c`:
+
+- Python Tests run `51981852932`: **success**, 353 tests.
+- Python quality run `51981852899`: **success**; Python/Lua checks and the separate QML parsing job both passed. QML validation is syntax/duplicate-declaration checking, not full Quickshell semantic type validation.
+- Distribution run `51981852930`: **success**; profile validation and unprivileged package validation passed. Built `yujruu-os 0.1.0-1` and `calamares 3.4.2-2`.
+- ISO build: **skipped intentionally**; no ISO artifact was produced.
 
 ## Remaining acceptance gates
 
-1. Hosted CI on the final PR head must pass.
-2. Build and boot an ISO in a disposable UEFI VM; complete Calamares installation and verify Btrfs/Snapper, wheel access, sudoers, SDDM, and first login.
-3. Complete owner device/session testing using `PRE_DEVICE_TEST_CHECKLIST.md` after the VM gate.
-4. Resolve the project license (`license=('unknown')` remains in `packaging/PKGBUILD`) and establish signed package provenance before public redistribution.
+1. Build and boot an ISO in a disposable UEFI VM; complete Calamares installation and verify Btrfs/Snapper, wheel access, sudoers, SDDM, and first login.
+2. Complete owner device/session testing using `PRE_DEVICE_TEST_CHECKLIST.md` after the VM gate.
+3. Resolve the project license (`license=('unknown')` remains in `packaging/PKGBUILD`) and establish signed package provenance before public redistribution.
 
 ## Safety boundary preserved
 

@@ -1,10 +1,10 @@
 # Yujruu OS — Pre-Device Test Checklist
 
-**Do not install or repartition a real machine yet.** The audit branch has local source/test evidence, but the final hosted CI, ISO build, and disposable-VM installation gate must pass first. This checklist is for the later owner acceptance stage.
+**Do not install or repartition a real machine yet.** The audit branch has passing hosted source and package CI. The ISO build and disposable-VM installation gate must still pass before real-device acceptance. This checklist is for the later owner acceptance stage.
 
 ## Preconditions
 
-- [ ] Final audit PR head has passing Python tests, Python quality/QML parsing, and Arch package validation.
+- [x] Final audit PR head `0ea8555c` has passing Python tests, Python quality/QML parsing, and Arch package validation.
 - [ ] A reviewed ISO artifact exists with a recorded SHA-256 and source commit.
 - [ ] The same ISO has booted and installed successfully in a disposable UEFI VM.
 - [ ] A known-good boot path and current system backup are available.
