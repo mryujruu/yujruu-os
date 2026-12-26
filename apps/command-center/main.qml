@@ -10,10 +10,15 @@ FloatingWindow {
     implicitHeight: 600
     color: "#09090B"
     property string query: ""
+    property string searchedQuery: ""
     property var results: []
     property string statusText: "Search supported Yujruu actions."
     function projectFile(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace("file://", "")) }
-    function search() { if (!searcher.running) searcher.running = true }
+    function search() {
+        if (searcher.running || root.searchedQuery === root.query) return
+        root.searchedQuery = root.query
+        searcher.running = true
+    }
     function runAction(id) {
         let command = []
         if (id === "open-settings") command = ["qs", "-p", root.projectFile("../settings/main.qml")]
@@ -47,8 +52,7 @@ FloatingWindow {
         stderr: StdioCollector { id: searchErrors }
         onExited: (code) => {
             if (code !== 0) root.statusText = searchErrors.text.trim() || "Search failed."
-            if (searchField.text !== root.query) root.query = searchField.text
-            searchDebounce.restart()
+            if (root.query !== root.searchedQuery) searchDebounce.restart()
         }
     }
     Timer { id: searchDebounce; interval: 160; repeat: false; onTriggered: root.search() }
