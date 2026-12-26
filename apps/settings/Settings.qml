@@ -139,6 +139,7 @@ FloatingWindow {
     function refreshServices() {
         if (!servicesReader.running) {
             servicesLoading = true
+            servicesMessage = "Refreshing service inventory…"
             servicesReader.running = true
         }
     }
@@ -526,28 +527,43 @@ FloatingWindow {
         id: servicesReader
 
         command: [
-            "python",
+            "python3",
             root.projectFile("../../core/services_monitor.py")
         ]
 
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.backgroundServices = JSON.parse(text)
+                    const result = JSON.parse(text)
+                    if (!Array.isArray(result))
+                        throw new Error("Service inventory response is not an array")
+                    root.backgroundServices = result.filter(service =>
+                        service && typeof service === "object"
+                        && typeof service.name === "string"
+                        && typeof service.description === "string"
+                        && typeof service.category === "string"
+                        && typeof service.status === "string"
+                    )
+                    root.servicesMessage = root.backgroundServices.length
+                        ? "" : "No service units were returned"
                 } catch (error) {
                     console.error("Services JSON error:", error)
                     root.backgroundServices = []
+                    root.servicesMessage = "Could not read the service inventory"
                 }
-
                 root.servicesLoading = false
             }
         }
 
+        stderr: StdioCollector { id: servicesReaderErrors }
         onExited: (exitCode) => {
             if (exitCode !== 0) {
-                console.error("Services monitor failed:", exitCode)
-                root.servicesLoading = false
+                root.backgroundServices = []
+                root.servicesMessage = servicesReaderErrors.text.trim() || "Service inventory is unavailable"
+            } else if (servicesReaderErrors.text.trim()) {
+                root.servicesMessage = servicesReaderErrors.text.trim()
             }
+            root.servicesLoading = false
         }
     }
 
@@ -609,7 +625,7 @@ FloatingWindow {
         onAccepted: {
             serviceController.command = [
                 "pkexec",
-                "/usr/bin/python",
+                "/usr/bin/python3",
                 root.projectFile("../../core/service_control.py"),
                 root.pendingAction,
                 root.pendingService
@@ -1662,6 +1678,15 @@ FloatingWindow {
                                 visible: root.servicesLoading
                                 text: "Loading services..."
                                 color: root.secondaryTextColor
+                            }
+
+                            Text {
+                                visible: !root.servicesLoading && root.servicesMessage.length > 0
+                                width: parent.width
+                                text: root.servicesMessage
+                                color: root.themeTokens["status.warning"] || "#B8873B"
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
                             }
 
                             Row {
