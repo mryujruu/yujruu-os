@@ -730,11 +730,15 @@ Implementation checklist and deferred verification matrix: [Phase 4 Acceptance](
 
 ## Phase 5 — System Reliability and Recovery
 
-- Complete diagnostics and privacy-safe export.
-- Implement safe update coordination.
-- Complete backup and restore workflows.
-- Verify Btrfs/Snapper snapshot creation and restoration.
-- Validate recovery behavior after interrupted or failed operations.
+- [x] Read-only diagnostics for kernel, failed units, network, audio, and Bluetooth.
+- [x] Redact common secret fields and home-directory paths.
+- [x] Export sanitized diagnostics atomically with private permissions.
+- [x] Create user-home configuration archives with hashes, limits, and symlink exclusion.
+- [~] Validate restore archives and stage extracted files without overwriting live configuration; reviewed apply/rollback workflow remains.
+- [~] Read-only package update and Snapper status checks exist; privileged update coordination and snapshot transactions remain.
+- [ ] Verify Btrfs/Snapper snapshot creation, restoration, and interrupted-operation recovery on a disposable VM.
+
+See [Phase 5 Acceptance](PHASE_5_ACCEPTANCE.md) for the exact implementation and runtime gates.
 
 ## Phase 6 — Core Architecture and Experience Modes
 
