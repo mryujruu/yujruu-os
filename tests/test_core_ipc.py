@@ -50,7 +50,7 @@ class CoreIPCTests(unittest.TestCase):
     def test_dbus_interface_exposes_only_documented_core_methods(self):
         interface = CoreControl(EventBus())
         methods = {method.name for method in interface.introspect().methods}
-        self.assertTrue({"Ping", "GetCapabilities", "GetExperienceMode", "SetExperienceMode"} <= methods)
+        self.assertTrue({"Ping", "GetCapabilities", "GetExperienceMode", "SetExperienceMode", "SetFullExperienceEnabled"} <= methods)
 
 
 if __name__ == "__main__":
