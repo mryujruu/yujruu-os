@@ -29,6 +29,7 @@ xdg-desktop-portal-hyprland
 pipewire
 pipewire-pulse
 wireplumber
+power-profiles-daemon
 networkmanager
 bluez
 bluez-utils
