@@ -90,5 +90,31 @@ class RecoveryWorkflowTests(unittest.TestCase):
             recovery.inspect_conflicts(staged["stagingDirectory"], outside)
 
 
+    def test_restore_destination_rejects_parent_traversal(self):
+        _, backup = self.make_backup()
+        staged = recovery.stage_backup(backup["archive"])
+        outside = self.root / "outside"
+        outside.mkdir()
+        traversal = self.home / ".." / "outside"
+        with self.assertRaisesRegex(recovery.RecoveryError, "unsafe path components"):
+            recovery.inspect_conflicts(staged["stagingDirectory"], traversal)
+
+    def test_restore_review_rejects_missing_parent_directories(self):
+        _, backup = self.make_backup()
+        staged = recovery.stage_backup(backup["archive"])
+        destination = self.home / "missing-parent" / "restored"
+        with self.assertRaisesRegex(recovery.RecoveryError, "parent directory must already exist"):
+            recovery.inspect_conflicts(staged["stagingDirectory"], destination)
+
+    def test_restore_allows_a_direct_subdirectory_of_home(self):
+        _, backup = self.make_backup()
+        staged = recovery.stage_backup(backup["archive"])
+        destination = self.home / "restored"
+        confirmation = f"RESTORE {Path(staged['stagingDirectory']).name} TO restored"
+        result = recovery.apply_reviewed_restore(staged["stagingDirectory"], destination, confirmation)
+        self.assertEqual(result["status"], "restored")
+        self.assertEqual((destination / "settings.json").read_text(encoding="utf-8"), '{"theme":"deep-dark"}')
+
+
 if __name__ == "__main__":
     unittest.main()

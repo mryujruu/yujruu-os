@@ -103,6 +103,20 @@ def get_exec_binary(command):
     return ""
 
 
+def is_hidden_desktop_override(path):
+    """A user Hidden/NoDisplay entry must suppress the same system desktop ID."""
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.optionxform = str
+    try:
+        parser.read(path, encoding="utf-8")
+        if not parser.has_section("Desktop Entry"):
+            return False
+        entry = parser["Desktop Entry"]
+        return is_true(entry.get("Hidden", "false")) or is_true(entry.get("NoDisplay", "false"))
+    except (OSError, configparser.Error, UnicodeError):
+        return False
+
+
 def read_desktop_file(path):
     parser = configparser.ConfigParser(
         interpolation=None,
@@ -263,21 +277,25 @@ def choose_primary_terminal(apps):
 
 def discover_apps():
     apps = {}
+    hidden_user_overrides = set()
 
-    # User desktop entries take precedence over system entries.
-    for directory in APP_DIRS:
+    # User desktop entries take precedence, including explicit Hidden/NoDisplay
+    # tombstones that suppress the matching system desktop entry.
+    for directory_index, directory in enumerate(APP_DIRS):
         if not directory.is_dir():
             continue
 
         for path in sorted(directory.glob("*.desktop")):
-            app = read_desktop_file(path)
-
-            if app is None or should_hide_app(app):
+            app_id = path.stem.casefold()
+            if app_id in apps or app_id in hidden_user_overrides:
                 continue
 
-            app_id = app["id"].casefold()
+            if directory_index == 0 and is_hidden_desktop_override(path):
+                hidden_user_overrides.add(app_id)
+                continue
 
-            if app_id in apps:
+            app = read_desktop_file(path)
+            if app is None or should_hide_app(app):
                 continue
 
             apps[app_id] = app

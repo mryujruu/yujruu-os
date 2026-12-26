@@ -40,5 +40,20 @@ class ScreenshotTests(unittest.TestCase):
             screenshot.capture("window")
 
 
+    def test_default_destination_is_dedicated_screenshots_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            def run(command, **kwargs):
+                Path(command[-1]).write_bytes(b"\x89PNG\r\n\x1a\ncontent")
+                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+            with (
+                mock.patch.object(screenshot.Path, "home", return_value=home),
+                mock.patch.object(screenshot.shutil, "which", return_value="/usr/bin/grim"),
+                mock.patch.object(screenshot.subprocess, "run", side_effect=run),
+            ):
+                result = screenshot.capture()
+            self.assertEqual(Path(result["path"]).parent, home / "screenshots")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,7 +33,6 @@ PanelWindow {
     readonly property string scannerPath: decodeURIComponent(Qt.resolvedUrl("../../core/launcher/app_scanner.py").toString().replace("file://", ""))
     readonly property string categoryManagerPath: decodeURIComponent(Qt.resolvedUrl("category_manager.py").toString().replace("file://", ""))
     readonly property string planetsPath: decodeURIComponent(Qt.resolvedUrl("planets.json").toString().replace("file://", ""))
-    readonly property string categoryOverridesPath: decodeURIComponent(Qt.resolvedUrl("app_categories.json").toString().replace("file://", ""))
 
     readonly property color backgroundColor: "#09090B"
     readonly property color sidebarColor: "#101014"
@@ -124,7 +123,7 @@ PanelWindow {
 
     function assignCategory(app, categoryName) {
         if (!app || !categoryName || categoryWriter.running) return
-        categoryWriter.command = ["python3", categoryManagerPath, app.id, categoryName]
+        categoryWriter.command = ["python3", categoryManagerPath, "set", app.id, categoryName]
         categoryWriter.running = true
         statusText = "Saving category…"
     }
@@ -192,7 +191,7 @@ PanelWindow {
 
     Process {
         id: categoryReader
-        command: ["cat", root.categoryOverridesPath]
+        command: ["python3", root.categoryManagerPath, "list"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {

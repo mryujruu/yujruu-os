@@ -174,11 +174,19 @@ class WallpaperLibraryTests(unittest.TestCase):
             "resolution": "1920x1080",
         }]}).encode()
         response.__enter__.return_value = response
-        with mock.patch.object(library.urllib.request, "urlopen", return_value=response) as open_url:
+        with mock.patch.object(library, "_open_trusted", return_value=response) as open_url:
             results = library.search_wallhaven("mountains")
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["purity"], "sfw")
         self.assertIn("purity=100", open_url.call_args.args[0].full_url)
+
+    def test_wallhaven_redirect_handler_rejects_untrusted_hosts_before_following(self):
+        handler = library._TrustedRedirectHandler({"w.wallhaven.cc"})
+        request = library.urllib.request.Request("https://w.wallhaven.cc/full/image.jpg")
+        with self.assertRaisesRegex(ValueError, "untrusted redirect"):
+            handler.redirect_request(
+                request, None, 302, "Found", {}, "https://127.0.0.1/private"
+            )
 
     def test_wallhaven_rejects_untrusted_image_hosts(self):
         with self.assertRaises(ValueError):

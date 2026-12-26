@@ -74,6 +74,22 @@ def last_transaction(state_dir: Path = UPDATE_STATE_DIR) -> dict[str, Any]:
         return {"available": False, "status": "none"}
     except (OSError, json.JSONDecodeError):
         return {"available": True, "status": "journal-corrupt"}
+    valid_statuses = {
+        "running",
+        "completed",
+        "failed",
+        "interrupted-timeout",
+        "interrupted-by-user",
+        "failed-to-start",
+    }
+    if (
+        not isinstance(data, dict)
+        or type(data.get("schemaVersion")) is not int
+        or data.get("schemaVersion") != 1
+        or not isinstance(data.get("status"), str)
+        or data.get("status") not in valid_statuses
+    ):
+        return {"available": True, "status": "journal-corrupt"}
     if data.get("status") == "running":
         data["status"] = "interrupted-or-power-loss"
         data["recoveryRequired"] = True

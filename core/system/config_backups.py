@@ -127,9 +127,23 @@ def list_backups() -> list[dict[str, Any]]:
     items = []
     for manifest_path in sorted(BACKUP_DIR.glob("*.tar.gz.json")):
         try:
+            if manifest_path.is_symlink():
+                continue
             data = json.loads(manifest_path.read_text(encoding="utf-8"))
-            archive = BACKUP_DIR / data["archive"]
-            if archive.is_file() and data.get("schemaVersion") == 1:
+            archive_name = data.get("archive")
+            if (
+                not isinstance(archive_name, str)
+                or Path(archive_name).name != archive_name
+                or archive_name in {"", ".", ".."}
+            ):
+                continue
+            archive = BACKUP_DIR / archive_name
+            if (
+                archive.is_file()
+                and not archive.is_symlink()
+                and archive.resolve(strict=True).parent == BACKUP_DIR.resolve()
+                and data.get("schemaVersion") == 1
+            ):
                 items.append({
                     "name": data["name"],
                     "createdAt": data["createdAt"],
@@ -208,7 +222,7 @@ def apply_staged_restore(staging_directory: str | Path, destination_directory: s
     if not destination.is_absolute():
         destination = HOME / destination
     parent = destination.parent.resolve(strict=True)
-    if parent == HOME or HOME not in parent.parents:
+    if parent != HOME and HOME not in parent.parents:
         raise BackupError("Restore destination must be a directory inside the current user's home")
     destination = parent / destination.name
     if destination.is_symlink() or (destination.exists() and not destination.is_dir()):

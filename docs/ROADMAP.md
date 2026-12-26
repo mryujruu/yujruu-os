@@ -1,3 +1,5 @@
+> **Phase status note (2026-12-26):** This roadmap contains long-range wishlist items and historical checkboxes. For current implementation and verification state, use [PHASE_STATUS.md](PHASE_STATUS.md) and the individual phase acceptance documents. An unchecked wishlist item does not automatically mean a numbered phase is incomplete, and source/CI status does not imply runtime verification.
+
 
 # Yujruu OS — Project Roadmap
 
@@ -773,10 +775,11 @@ See [Phase 6 Acceptance](PHASE_6_ACCEPTANCE.md) and [IPC ADR 0001](decisions/000
 
 ## Phase 8 — Distribution and ISO
 
-- Complete Archiso configuration and package manifests.
-- Integrate Calamares, GRUB, and SDDM.
-- Test clean installation, upgrades, hardware compatibility, and rollback.
-- Publish installation, recovery, and release documentation.
+- [x] Add initial x86_64 UEFI/GRUB Archiso profile and reviewed package manifests.
+- [x] Add live SDDM/Hyprland session, package layout installer, Python CLI wrappers, and Arch PKGBUILD template.
+- [x] Add Calamares manual GPT partitioning, Btrfs preference, target package operations, GRUB, SDDM, and systemd service configuration.
+- [x] Add an ISO build script that requires the matching Yujruu package artifact and retains build work directories for inspection.
+- [~] Build the ISO, boot it in a clean UEFI VM, complete a disposable-disk installation, verify first boot/upgrade/rollback, and test representative hardware before release.
 
 ---
 
