@@ -65,7 +65,7 @@ Verification on the fix branch:
 - Python Tests workflow run `51970562580`: success.
 - Python quality workflow run `51970562555`: success, including Python compilation, Bash/package syntax, Hyprland Lua syntax, and QML parsing.
 - Distribution profile/layout and shell/package syntax steps in run `51970562532`: success.
-- The distribution workflow's package-validation job was still running at this checkpoint; its ISO job was skipped because `build_iso=false`.
+- The distribution workflow's package-validation job completed successfully: Yujruu OS package `0.1.0-1` and Calamares package `3.4.2-2` both built. Its ISO job was skipped because `build_iso=false`.
 
 Repository-wide text inventory and static triage covered 170 relevant source/test/config files from the integrated branch. No TODO, FIXME, or NotImplementedError markers were found; no `shell=True`, `os.system`, or `eval/exec` calls were found in the scanned source. This scan is not a substitute for manual semantic review of every module or Quickshell runtime testing.
 

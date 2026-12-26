@@ -42,7 +42,7 @@ Regression coverage was added for malformed JSON, arrays, null, strings, numbers
 - Targeted isolated `test_config_backups.py`: **14 tests passed** against the committed fix-branch files.
 - GitHub Actions Python Tests run `51970562580`: success.
 - GitHub Actions Python quality run `51970562555`: success; Python compilation, Bash/package syntax, Hyprland Lua syntax, and QML parsing completed successfully.
-- Distribution workflow run `51970562532`: profile validation, staged install-layout tests, and shell/package syntax steps succeeded. At the recorded checkpoint its Yujruu/Calamares package-validation job was still in progress.
+- Distribution workflow run `51970562532`: profile validation, staged install-layout tests, shell/package syntax, and package validation succeeded. Yujruu OS package `0.1.0-1` and Calamares package `3.4.2-2` both built successfully.
 - The ISO job was skipped by explicitly dispatching with `build_iso=false`.
 
 ## Source review status
