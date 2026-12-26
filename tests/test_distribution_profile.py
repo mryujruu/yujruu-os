@@ -57,6 +57,13 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("qs -p /usr/share/yujruu-os/shell/main.qml", hypr)
         self.assertIn("systemctl --user enable --now yujruu-core.service", hypr)
         self.assertIn("exec-once = awww-daemon", hypr)
+        installed_session = ROOT / "packaging" / "sessions" / "yujruu.desktop"
+        installed_sddm = ROOT / "packaging" / "sddm" / "10-yujruu.conf"
+        installer = (ROOT / "scripts" / "install-layout.sh").read_text(encoding="utf-8")
+        self.assertIn("Exec=Hyprland", installed_session.read_text(encoding="utf-8"))
+        self.assertIn("DisplayServer=x11", installed_sddm.read_text(encoding="utf-8"))
+        self.assertIn("/usr/share/wayland-sessions/yujruu.desktop", installer)
+        self.assertIn("/etc/sddm.conf.d/10-yujruu.conf", installer)
 
     def test_live_only_sudo_rule_is_private_and_scoped_to_live_user(self):
         sudoers = read("iso/profile/airootfs/etc/sudoers.d/10-yujruu-live")
