@@ -79,12 +79,14 @@ _SECRET_PATTERNS = (
     re.compile(r"(?i)((?:wifi|wireless).{0,40}?(?:password|psk)\s*[:=]\s*)[^\s,;]+"),
     re.compile(r"(?i)((?:password|passwd|psk|token|secret|authorization)\s*[:=]\s*)[^\s,;]+"),
 )
+_MAC_PATTERN = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b")
 
 
 def redact_diagnostics(value: str, home: str | None = None) -> str:
     result = value
     for pattern in _SECRET_PATTERNS:
         result = pattern.sub(lambda match: match.group(1) + "[REDACTED]", result)
+    result = _MAC_PATTERN.sub("[REDACTED]", result)
     home_path = str(Path.home()) if home is None else home
     if home_path:
         result = result.replace(home_path, "~")
