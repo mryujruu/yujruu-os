@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yujruu Clipboard Manager
+Comment=Manage manually saved text clipboard history
+Exec=qs -p /usr/share/yujruu-os/apps/clipboard/main.qml
+TryExec=qs
+Icon=edit-paste
+Terminal=false
+Categories=Utility;
