@@ -10,16 +10,18 @@ FloatingWindow {
     implicitHeight: 360
     color: "#09090B"
     property string statusText: "Choose a capture mode."
+    property string projectRoot: root.projectFile("../..")
     function projectFile(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace("file://", "")) }
     function capture(mode, copy) {
         if (!worker.running) {
-            worker.command = ["python3", root.projectFile("../../core/screenshot.py"), mode].concat(copy ? ["--copy"] : [])
+            worker.command = ["python3", "-m", "core.screenshot", mode].concat(copy ? ["--copy"] : [])
             worker.running = true
             statusText = "Capturing…"
         }
     }
     Process {
         id: worker
+        workingDirectory: root.projectRoot
         command: []
         stdout: StdioCollector {
             onStreamFinished: {
