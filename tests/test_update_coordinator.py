@@ -63,6 +63,28 @@ class UpdateCoordinatorTests(unittest.TestCase):
             self.assertEqual(result["transaction"]["status"], "interrupted-timeout")
             self.assertEqual(snapshot.call_count, 2)
 
+    def test_running_journal_is_reported_as_interrupted_after_restart(self):
+        import json
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "updates"
+            directory.mkdir()
+            (directory / "last-transaction.json").write_text(json.dumps({"status": "running", "preSnapshot": 9}), encoding="utf-8")
+            result = update_coordinator.last_transaction(Path(temporary))
+        self.assertEqual(result["transaction"]["status"], "interrupted-or-power-loss")
+        self.assertTrue(result["transaction"]["recoveryRequired"])
+
+    def test_keyboard_interrupt_is_recorded(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                mock.patch.object(update_coordinator.os, "geteuid", return_value=0),
+                mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {}}),
+                mock.patch.object(update_coordinator, "create_snapshot", side_effect=[{"number": 1}, {"number": 2}]),
+                mock.patch.object(update_coordinator.subprocess, "run", side_effect=KeyboardInterrupt),
+                mock.patch.object(update_coordinator, "STATE_DIR", Path(temporary)),
+            ):
+                result = update_coordinator.run_update(confirmed=True)
+        self.assertEqual(result["transaction"]["status"], "interrupted-by-user")
+
     def test_pre_snapshot_failure_prevents_package_manager(self):
         with (
             mock.patch.object(update_coordinator.os, "geteuid", return_value=0),
