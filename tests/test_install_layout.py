@@ -38,6 +38,10 @@ class InstallLayoutTests(unittest.TestCase):
 
             service = destination / "usr" / "lib" / "systemd" / "user" / "yujruu-core.service"
             self.assertTrue(service.is_file())
+            service_config = service.read_text(encoding="utf-8")
+            self.assertIn("StateDirectory=yujruu-os", service_config)
+            self.assertIn("StateDirectoryMode=0700", service_config)
+            self.assertNotIn("ReadWritePaths=", service_config)
 
             session = destination / "usr" / "share" / "wayland-sessions" / "yujruu.desktop"
             sddm = destination / "etc" / "sddm.conf.d" / "10-yujruu.conf"
