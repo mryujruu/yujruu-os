@@ -2,12 +2,15 @@
 #!/usr/bin/env python3
 
 import json
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 
 DATABASE_PATH = Path(__file__).resolve().parent / "services-database.json"
+WARNINGS = []
 
 IGNORED_PREFIXES = (
     "systemd-",
@@ -18,6 +21,9 @@ IGNORED_PREFIXES = (
 
 
 def run(command, timeout=10):
+    if not command or not shutil.which(command[0]):
+        raise RuntimeError(f"Required command is unavailable: {command[0] if command else 'unknown'}")
+
     try:
         result = subprocess.run(
             command,
@@ -26,14 +32,16 @@ def run(command, timeout=10):
             timeout=timeout,
             check=False
         )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"{command[0]} timed out") from error
+    except OSError as error:
+        raise RuntimeError(f"Cannot execute {command[0]}: {error}") from error
 
-        if result.returncode != 0:
-            return ""
+    if result.returncode != 0:
+        message = result.stderr.strip() or result.stdout.strip() or f"{command[0]} failed"
+        raise RuntimeError(message)
 
-        return result.stdout.strip()
-
-    except (subprocess.TimeoutExpired, OSError):
-        return ""
+    return result.stdout.strip()
 
 
 def load_database():
@@ -115,12 +123,16 @@ def get_services(database):
 
 
 def get_stats(service):
-    output = run([
-        "systemctl",
-        "show",
-        service,
-        "--property=Description,MemoryCurrent,TasksCurrent,CPUUsageNSec,ActiveState,SubState"
-    ])
+    try:
+        output = run([
+            "systemctl",
+            "show",
+            service,
+            "--property=Description,MemoryCurrent,TasksCurrent,CPUUsageNSec,ActiveState,SubState"
+        ])
+    except RuntimeError as error:
+        WARNINGS.append(f"{service}: {error}")
+        return {"_error": str(error)}
 
     stats = {}
 
@@ -159,6 +171,7 @@ def safe_int(value):
 
 
 def collect():
+    WARNINGS.clear()
     database = load_database()
     services = get_services(database)
 
@@ -187,8 +200,10 @@ def collect():
         memory = safe_int(after.get("MemoryCurrent"))
         tasks = safe_int(after.get("TasksCurrent"))
 
-        memory = memory if memory is not None else 0
-        tasks = tasks if tasks is not None else 0
+        metrics_error = after.get("_error")
+        if metrics_error:
+            memory = None
+            tasks = None
 
         cpu_before = safe_int(before.get("CPUUsageNSec"))
         cpu_after = safe_int(after.get("CPUUsageNSec"))
@@ -217,13 +232,21 @@ def collect():
             "protected": info["protected"],
             "description": description,
             "memoryBytes": memory,
-            "memoryMB": round(memory / 1048576, 1),
+            "memoryMB": round(memory / 1048576, 1) if memory is not None else None,
             "tasks": tasks,
+            "metricsError": metrics_error,
             "cpuPercent": round(cpu, 2) if cpu is not None else None
         })
+
+    if WARNINGS:
+        print("Some service details could not be read: " + "; ".join(WARNINGS), file=sys.stderr)
 
     print(json.dumps(results, indent=2))
 
 
 if __name__ == "__main__":
-    collect()
+    try:
+        collect()
+    except RuntimeError as error:
+        print(f"Service inventory unavailable: {error}", file=sys.stderr)
+        raise SystemExit(1)

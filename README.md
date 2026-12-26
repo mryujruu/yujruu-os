@@ -38,6 +38,7 @@ See:
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design direction](docs/DESIGN.md)
 - [Project roadmap](docs/ROADMAP.md)
+- [Feature audit and integration plan](docs/FEATURE_AUDIT.md)
 - [Dependency inventory](docs/DEPENDENCIES.md)
 - [Release readiness checklist](docs/RELEASE_CHECKLIST.md)
 

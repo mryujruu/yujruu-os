@@ -3,7 +3,9 @@
 
 import json
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -21,7 +23,8 @@ except ImportError:
 
 
 DEFAULTS = {
-    "accentColor": "#91a9ff",
+    "accentColor": "#AC8FAB",
+    "themePreset": "deep-dark",
     "isLight": False,
     "transparency": 0.95,
     "blurAmount": 20,
@@ -51,6 +54,10 @@ def validate(settings):
         except ValueError:
             raise ValueError("Accent color must be hexadecimal.")
 
+    if "themePreset" in settings:
+        if not isinstance(settings["themePreset"], str) or settings["themePreset"] not in {"deep-dark", "midnight", "paper", "chromatic"}:
+            raise ValueError("Unknown theme preset.")
+
     if "isLight" in settings:
         if not isinstance(settings["isLight"], bool):
             raise ValueError("isLight must be true or false.")
@@ -77,24 +84,75 @@ def validate(settings):
 # File Operations
 # --------------------------------------------------
 
+def _write_theme_tokens(settings):
+    if "themePreset" not in settings:
+        return
+
+    try:
+        try:
+            from .theme.tokens import build_tokens, write_tokens
+        except ImportError:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from theme.tokens import build_tokens, write_tokens
+
+        chromatic = settings.get("chromatic")
+        accent = settings.get("accentColor")
+        preset = settings.get("themePreset", "deep-dark")
+        chromatic_active = isinstance(chromatic, dict) and chromatic.get("enabled") is True
+        if preset == "chromatic" and chromatic_active and chromatic.get("accent"):
+            accent = chromatic.get("accent")
+        elif preset == "chromatic" and not chromatic_active:
+            # A disabled Chromatic preset must not keep applying stale wallpaper colors.
+            preset = "deep-dark"
+        write_tokens(build_tokens(
+            preset=preset,
+            accent=accent,
+            is_light=settings.get("isLight", False),
+            chromatic=chromatic if chromatic_active else None,
+        ))
+    except Exception as error:
+        print(f"Theme token refresh warning: {error}", file=sys.stderr)
+
+
 def write_config(settings):
+    if not isinstance(settings, dict):
+        raise ValueError("Settings must be a JSON object.")
+
+    validate(settings)
     ensure_user_directories()
 
-    temp_file = APPEARANCE_CONFIG.with_name(
-        APPEARANCE_CONFIG.name + ".tmp"
+    config_dir = APPEARANCE_CONFIG.parent
+    file_descriptor, temporary_path = tempfile.mkstemp(
+        prefix=f".{APPEARANCE_CONFIG.name}.",
+        suffix=".tmp",
+        dir=config_dir,
+        text=True,
     )
 
     try:
-        temp_file.write_text(
-            json.dumps(settings, indent=4),
-            encoding="utf-8",
-        )
+        with os.fdopen(file_descriptor, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump(settings, stream, indent=4)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
 
-        temp_file.replace(APPEARANCE_CONFIG)
+        os.replace(temporary_path, APPEARANCE_CONFIG)
+
+        directory_fd = os.open(
+            config_dir,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
+        )
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+
+        _write_theme_tokens(settings)
 
     finally:
-        if temp_file.exists():
-            temp_file.unlink()
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 
 def read_config(path):
@@ -121,14 +179,18 @@ def load():
     # Prefer the new XDG configuration.
     if APPEARANCE_CONFIG.exists():
         try:
-            return read_config(APPEARANCE_CONFIG)
+            settings = read_config(APPEARANCE_CONFIG)
+            _write_theme_tokens(settings)
+            return settings
 
         except (OSError, ValueError, json.JSONDecodeError) as error:
             print(
                 f"Appearance config warning: {error}",
                 file=sys.stderr,
             )
-            return DEFAULTS.copy()
+            settings = DEFAULTS.copy()
+            _write_theme_tokens(settings)
+            return settings
 
     # Migrate the existing project configuration.
     if LEGACY_APPEARANCE_CONFIG.exists():
