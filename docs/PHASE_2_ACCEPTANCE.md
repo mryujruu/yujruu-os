@@ -2,7 +2,7 @@
 
 **Implementation branch:** `work/wallpaper-chromatic-phase-2-2026-12-25`
 
-**Current gate:** implementation and source review first; all tests are intentionally deferred. No result in this document implies that a test has run or passed.
+**Current verification checkpoint:** the Python suite was run in the isolated Phase 2 worktree and reported **110 passed, 116 subtests passed** (Python 3.14.10, pytest 9.2.0, Pillow 13.0.0). This does not cover the deferred CLI, QML, Quickshell/Hyprland runtime, online-source, visual/accessibility, or performance checks. See [Testing Checkpoint](TESTING_CHECKPOINT.md).
 
 ## Scope and implementation checklist
 
@@ -42,7 +42,7 @@ The following checks are deliberately not run yet. Run them only after implement
 
 | Area | Required verification |
 |---|---|
-| Python unit suite | Wallpaper state, rollback, library CRUD, playlist ordering, favorites, missing-file cleanup, schedule validation, quiet-hour boundaries, transition validation, cache pruning, theme tokens, custom preset lifecycle, and source metadata |
+| Python unit suite | **Executed:** 110 passed, 116 subtests passed in the isolated Phase 2 worktree. Re-run after subsequent branch changes. Additional CLI, QML, runtime, and end-to-end coverage remains deferred. |
 | Python CLI | Every wallpaper library command and custom-theme command; invalid arguments must fail with useful messages and non-zero exit status |
 | QML syntax/imports | All changed QML files, including QtQuick.Dialogs, FileDialog, Grid/Repeater delegates, Process output handlers, and shared token bindings |
 | Wallpaper runtime | Browse, preview, apply, cancel, failed preview, failed commit, missing previous wallpaper, and rollback retry behavior |
