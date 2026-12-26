@@ -2,7 +2,7 @@
 
 **Implementation branch:** `work/settings-notifications-phase-3-2026-12-26`  
 **Base:** `work/wallpaper-chromatic-phase-2-2026-12-25` at `2f65f4d`  
-**Current gate:** source audit and implementation first. Do not claim runtime verification from source presence or unit tests alone.
+**Current gate:** source implementation and automated CI are complete for this branch. Python CI passed with 125 tests and 119 subtests; the repository QML parse workflow passed without duplicate declarations or syntax errors. Non-fatal QML lint warnings remain, and target Quickshell/Hyprland runtime verification is still required. Do not claim live desktop verification from static checks alone.
 
 ## Scope
 
