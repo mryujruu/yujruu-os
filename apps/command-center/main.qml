@@ -45,8 +45,13 @@ FloatingWindow {
             }
         }
         stderr: StdioCollector { id: searchErrors }
-        onExited: (code) => { if (code !== 0) root.statusText = searchErrors.text.trim() || "Search failed." }
+        onExited: (code) => {
+            if (code !== 0) root.statusText = searchErrors.text.trim() || "Search failed."
+            if (searchField.text !== root.query) root.query = searchField.text
+            searchDebounce.restart()
+        }
     }
+    Timer { id: searchDebounce; interval: 160; repeat: false; onTriggered: root.search() }
     Process {
         id: runner
         stdout: StdioCollector { onStreamFinished: { if (text.trim()) root.statusText = text.trim() } }
@@ -62,7 +67,7 @@ FloatingWindow {
             id: searchField
             width: parent.width
             placeholderText: "Search actions…"
-            onTextChanged: { root.query = text; root.search() }
+            onTextChanged: { root.query = text; searchDebounce.restart() }
         }
         ListView {
             width: parent.width
