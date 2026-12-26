@@ -14,6 +14,8 @@ PanelWindow {
     property var widgetState: ({clock: true, workspace: true, media: true})
     property string statusText: "Loading desktop layouts…"
     signal layoutApplied(var widgets)
+    signal reducedMotionChanged(bool enabled)
+    property bool reducedMotion: false
     visible: false
     color: "transparent"
     focusable: true
@@ -48,6 +50,12 @@ PanelWindow {
         writer.running = true
         statusText = "Updating " + name + " widget…"
     }
+    function setReducedMotion(enabled) {
+        if (writer.running) return
+        writer.command = ["python3", backendPath, "motion", enabled ? "on" : "off"]
+        writer.running = true
+        statusText = "Updating motion preference…"
+    }
     function deleteSelected() {
         const item = layouts.find(entry => entry.name === selectedLayout)
         if (!item || !item.custom || writer.running) return
@@ -74,6 +82,8 @@ PanelWindow {
                     root.layouts = data.layouts || []
                     root.activeLayout = data.active || "default"
                     root.widgetState = data.widgets || ({})
+                    root.reducedMotion = data.reducedMotion === true
+                    root.reducedMotionChanged(root.reducedMotion)
                     root.selectedLayout = root.activeLayout
                     root.layoutApplied(root.widgetState)
                     root.statusText = "Desktop preferences loaded"
@@ -89,6 +99,7 @@ PanelWindow {
             onStreamFinished: {
                 try {
                     const result = JSON.parse(text)
+                    if (result.reducedMotion !== undefined) { root.reducedMotion = result.reducedMotion; root.reducedMotionChanged(root.reducedMotion) }
                     if (result.widgets) {
                         root.widgetState = result.widgets
                         root.activeLayout = result.active || root.activeLayout
@@ -163,6 +174,20 @@ PanelWindow {
                 }
                 color: root.themeTokens["text.secondary"] || "#A1A1AA"
                 font.pixelSize: 9
+            }
+            Rectangle {
+                width: parent.width
+                height: 36
+                radius: 9
+                color: root.themeTokens["surface.card"] || "#1B1A20"
+                border.color: root.themeTokens["border.default"] || "#302C36"
+                Row {
+                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "Reduced motion"; color: root.themeTokens["text.primary"] || "#F4F4F5"; font.pixelSize: 9 }
+                    Item { width: Math.max(0, parent.width - 170); height: 1 }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: root.reducedMotion ? "ON" : "OFF"; color: root.themeTokens["accent.primary"] || "#AC8FAB"; font.pixelSize: 8; font.bold: true }
+                }
+                MouseArea { anchors.fill: parent; enabled: !writer.running; onClicked: root.setReducedMotion(!root.reducedMotion) }
             }
             Row {
                 width: parent.width
