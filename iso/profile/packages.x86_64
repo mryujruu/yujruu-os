@@ -2,6 +2,7 @@
 # target system also includes dracut.
 base
 base-devel
+shadow
 linux-zen
 linux-zen-headers
 linux-firmware
