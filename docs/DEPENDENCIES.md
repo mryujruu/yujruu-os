@@ -22,6 +22,7 @@ not Python packages and must be handled by the distribution's package layer:
 - Hyprland compositor and its IPC/runtime interfaces.
 - systemd/systemctl for service inspection and the guarded optional-service
   controller.
+- `power-profiles-daemon` (`powerprofilesctl`) for the Balanced/Performance/Power Saver adapter and Hybrid Gaming Mode; included in the target package set and enabled by the installer when available ([Arch Extra package](https://archlinux.org/packages/extra/x86_64/power-profiles-daemon/)).
 - `awww` for wallpaper application and transitions.
 - `xorg-server` and `xorg-xauth` for the explicitly configured X11 SDDM greeter.
 - `lscpu` and `lsblk` (util-linux) plus `lspci` (pciutils) for optional Hardware Center inventory.
