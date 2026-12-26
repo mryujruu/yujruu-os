@@ -10,6 +10,10 @@ Item {
     property color surfaceColor: root.themeTokens["surface.card"] || "#17171d"
     property color textColor: root.themeTokens["text.primary"] || "#f3eff5"
     property color mutedColor: root.themeTokens["text.secondary"] || "#aaa3b0"
+    property var notificationService: null
+    property bool notificationVisible: false
+    property string notificationAppName: ""
+    property string notificationSummary: ""
 
     readonly property var activePlayer: {
         const players = Mpris.players.values;
@@ -39,6 +43,24 @@ Item {
         onTriggered: {
             if (root.activePlayer)
                 root.activePlayer.positionChanged();
+        }
+    }
+
+    Timer {
+        id: notificationTimer
+        interval: 4800
+        repeat: false
+        onTriggered: root.notificationVisible = false
+    }
+
+    Connections {
+        target: root.notificationService
+        enabled: root.notificationService !== null
+        function onNotificationReceived(entry) {
+            root.notificationAppName = entry.appName || "Notification"
+            root.notificationSummary = entry.summary || "New notification"
+            root.notificationVisible = true
+            notificationTimer.restart()
         }
     }
 
@@ -79,7 +101,7 @@ Item {
                 id: compactRow
                 anchors.fill: parent
                 spacing: 10
-                visible: !root.expanded
+                visible: !root.expanded && !root.notificationVisible
 
                 Rectangle {
                     width: 38
@@ -139,6 +161,48 @@ Item {
                     font.pixelSize: 17
                     width: 18
                     horizontalAlignment: Text.AlignHCenter
+                }
+            }
+
+            Row {
+                anchors.fill: parent
+                spacing: 9
+                visible: !root.expanded && root.notificationVisible
+
+                Rectangle {
+                    width: 30
+                    height: 30
+                    radius: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: root.themeTokens["surface.elevated"] || "#29242f"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "•"
+                        color: root.accentColor
+                        font.pixelSize: 19
+                    }
+                }
+
+                Column {
+                    width: parent.width - 48
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    Text {
+                        width: parent.width
+                        text: root.notificationAppName
+                        color: root.accentColor
+                        font.pixelSize: 8
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.notificationSummary
+                        color: root.textColor
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
                 }
             }
 
