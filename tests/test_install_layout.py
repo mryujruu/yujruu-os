@@ -1,0 +1,44 @@
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class InstallLayoutTests(unittest.TestCase):
+    def test_generated_wrappers_expand_pythonpath_at_runtime(self):
+        with tempfile.TemporaryDirectory(prefix="yujruu-layout-test-") as temp:
+            destination = Path(temp) / "stage"
+            environment = os.environ.copy()
+            environment["DESTDIR"] = str(destination)
+            environment["PYTHONPATH"] = "/must-not-be-baked-into-wrapper"
+
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts" / "install-layout.sh")],
+                cwd=ROOT,
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            wrapper = destination / "usr" / "bin" / "yujruu-core-daemon"
+            self.assertTrue(wrapper.is_file())
+            generated = wrapper.read_text(encoding="utf-8")
+            self.assertIn(
+                'export PYTHONPATH="/usr/share/yujruu-os${PYTHONPATH:+:$PYTHONPATH}"',
+                generated,
+            )
+            self.assertNotIn("/must-not-be-baked-into-wrapper", generated)
+            self.assertIn('exec python3 -m "core.daemon" "$@"', generated)
+
+            service = destination / "usr" / "lib" / "systemd" / "user" / "yujruu-core.service"
+            self.assertTrue(service.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
