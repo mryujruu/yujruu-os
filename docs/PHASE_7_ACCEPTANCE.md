@@ -1,7 +1,7 @@
 # Phase 7 — Applications, Performance, and Security Acceptance
 
 **Base:** Phase 6 Core Architecture and Experience Modes.
-**Status:** Source implementation is present for the listed first-release scope; automated CI and target-session verification remain separate gates.
+**Status:** Source implementation and automated CI are complete for the listed first-release scope. Python Tests passed **245 tests and 155 subtests**; Python quality, Bash syntax, QML parsing, and the Phase 8 boundary workflow passed. Target-session verification remains separate.
 
 ## Implemented
 
@@ -29,7 +29,7 @@
 
 ## Automated verification
 
-Run the Python tests, Python compilation/unit checks, Bash syntax checks, and all-QML parser on the final Phase 7 head. Record exact workflow IDs and outcomes only after they complete successfully.
+Verified at Phase 7 head `408e5187b707e5bfd7c1acd366920d3eeb5ea047`: Python Tests run `51926377734` passed 245 tests and 155 subtests; Python quality run `51926377793` passed; the Phase 8 boundary workflow `51926377850` passed and intentionally skips ISO construction on Phase 7.
 
 ## Target-session test gate
 
