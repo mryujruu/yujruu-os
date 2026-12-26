@@ -32,8 +32,8 @@ Phase 4 scope follows the current branch roadmap:
 - [ ] Audit existing NetworkManager, BlueZ, PipeWire, and DND actions before extending them.
 - [ ] Add audio-device selection and microphone controls only through supported PipeWire APIs.
 - [ ] Add brightness/Night Light only when a supported backend is detected; otherwise show an actionable unavailable state.
-- [ ] Add power-profile control by reusing the Phase 3 adapter, not a second implementation.
-- [ ] Keep every action explicit, capability-aware, and error-reporting.
+- [x] Add power-profile control by reusing the Phase 3 adapter, not a second implementation.
+- [x] Keep every action explicit, capability-aware, and error-reporting for existing Wi-Fi, Bluetooth, audio, DND, and power-profile actions.
 - [ ] Verify refresh after both success and failure.
 
 ### Session Drawer
@@ -65,7 +65,7 @@ Phase 4 scope follows the current branch roadmap:
 - [ ] Roll back partial application failures.
 - [ ] Preserve unrelated user settings and component state.
 
-### Dynamic Island implementation notes\n\n- The Island now emits a Quick Settings request from its expanded media controls.\n- Expanded state auto-collapses after 12 seconds; the timer is stopped when the Island collapses.\n- Notification summaries retain their existing bounded 4.8-second display timer.\n\n### Session Drawer implementation notes\n\n- Backend: `core/integrations/session_actions.py`; only fixed `loginctl`/`systemctl` actions are accepted.\n- UI: `shell/components/SessionDrawer.qml`, connected to the Shell top bar.\n- Automated tests: `tests/test_session_actions.py`; execution result is pending CI.\n- Runtime execution is intentionally not performed during source-only implementation.\n\n### Shared quality requirements
+### Quick Settings implementation notes\n\n- Power-profile choices reuse `core/integrations/desktop.py` and its Phase 3 capability snapshot/set/verify path.\n- Controls disable when the backend is unavailable or the selected profile is already active; the unavailable reason is displayed.\n- Existing network, Bluetooth, audio, and DND controls remain on their existing adapters.\n\n### Dynamic Island implementation notes\n\n- The Island now emits a Quick Settings request from its expanded media controls.\n- Expanded state auto-collapses after 12 seconds; the timer is stopped when the Island collapses.\n- Notification summaries retain their existing bounded 4.8-second display timer.\n\n### Session Drawer implementation notes\n\n- Backend: `core/integrations/session_actions.py`; only fixed `loginctl`/`systemctl` actions are accepted.\n- UI: `shell/components/SessionDrawer.qml`, connected to the Shell top bar.\n- Automated tests: `tests/test_session_actions.py`; execution result is pending CI.\n- Runtime execution is intentionally not performed during source-only implementation.\n\n### Shared quality requirements
 - [ ] Shared semantic theme tokens across all new/updated surfaces.
 - [ ] Keyboard navigation, visible focus, sensible tab order, and accessible labels.
 - [ ] Reduced-motion preference respected by all transitions.
