@@ -43,6 +43,8 @@ PanelWindow {
         function close() { root.visible = false }
     }
 
+    Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; enabled: root.visible; onActivated: root.visible = false }
+
     Rectangle {
         anchors.fill: parent
         radius: 20
