@@ -12,6 +12,12 @@ on:
       - "docs/**"
       - "*.md"
   workflow_dispatch:
+    inputs:
+      build_iso:
+        description: "Explicitly opt in to building the ISO (deferred until final release preparation)"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -56,7 +62,7 @@ jobs:
 
   build-iso:
     needs: profile-validation
-    if: needs.profile-validation.outputs.profile_exists == 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.build_iso == true && needs.profile-validation.outputs.profile_exists == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
