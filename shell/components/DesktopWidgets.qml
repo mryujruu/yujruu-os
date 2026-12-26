@@ -27,8 +27,8 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    property string clockText: Qt.formatDateTime(new Date(), "hh:mm")
-    property string dateText: Qt.formatDateTime(new Date(), "dddd, d MMMM")
+    property string clockText: ""
+    property string dateText: ""
     readonly property var activePlayer: {
         const players = Mpris.players.values
         for (let i = 0; i < players.length; i++)
@@ -41,16 +41,6 @@ PanelWindow {
         function toggle() { root.visible = !root.visible }
         function open() { root.visible = true }
         function close() { root.visible = false }
-    }
-
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.visible
-        onTriggered: {
-            root.clockText = Qt.formatDateTime(new Date(), "hh:mm")
-            root.dateText = Qt.formatDateTime(new Date(), "dddd, d MMMM")
-        }
     }
 
     Rectangle {
