@@ -104,6 +104,10 @@ def main() -> int:
     create.add_argument("--config", default="root")
     create.add_argument("--type", choices=("single", "pre", "post"), default="single")
     create.add_argument("--pre-number", type=int)
+    rollback = commands.add_parser("rollback")
+    rollback.add_argument("number", type=int)
+    rollback.add_argument("--config", default="root")
+    rollback.add_argument("--confirm")
     args = parser.parse_args()
     try:
         if args.action == "capabilities":
@@ -112,8 +116,10 @@ def main() -> int:
             result = filesystem_info(args.path)
         elif args.action == "list":
             result = list_snapshots(args.config)
-        else:
+        elif args.action == "create":
             result = create_snapshot(args.description, args.config, args.type, args.pre_number)
+        else:
+            result = rollback_snapshot(args.number, args.confirm or "", args.config)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except SnapshotError as error:
@@ -122,3 +128,40 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def rollback_snapshot(number: int, confirmation: str, config: str = "root") -> dict[str, Any]:
+    """Request a Snapper rollback after two explicit safety gates; never reboot."""
+    if os.geteuid() != 0:
+        raise SnapshotError("Snapshot rollback requires an explicitly root-run authorized helper")
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        raise SnapshotError("Snapshot number must be a positive integer")
+    expected = f"ROLLBACK ROOT SNAPSHOT {number}"
+    if confirmation != expected:
+        raise SnapshotError(f"Type the exact confirmation phrase: {expected}")
+    _validate_config(config)
+    filesystem = filesystem_info("/")
+    if not filesystem.get("available") or not filesystem.get("supportsBtrfsSnapshots"):
+        raise SnapshotError("Root filesystem is not confirmed as Btrfs; rollback refused")
+    if not shutil.which("snapper"):
+        raise SnapshotError("Snapper is not installed")
+    code, stdout, stderr = _run(["snapper", "-c", config, "list", "--columns", "number"], timeout=20)
+    if code != 0:
+        raise SnapshotError(stderr or stdout or "Could not verify snapshot inventory")
+    known = set()
+    for line in stdout.splitlines()[2:]:
+        fields = line.split()
+        if fields and fields[0].isdigit():
+            known.add(int(fields[0]))
+    if number not in known:
+        raise SnapshotError("Requested snapshot does not exist in the selected Snapper configuration")
+    code, stdout, stderr = _run(["snapper", "-c", config, "rollback", str(number)], timeout=120)
+    if code != 0:
+        raise SnapshotError(stderr or stdout or "Snapper rollback request failed")
+    return {
+        "requested": True,
+        "snapshot": number,
+        "config": config,
+        "message": "Snapper prepared the rollback. Review its output and reboot manually when the system is ready.",
+        "output": stdout,
+    }
