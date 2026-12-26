@@ -201,6 +201,7 @@ Item {
                         color: root.textColor
                         font.pixelSize: 10
                         font.weight: Font.DemiBold
+                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                     }
                 }
