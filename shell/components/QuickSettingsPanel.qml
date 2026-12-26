@@ -195,11 +195,11 @@ PanelWindow {
                             height: 26
                             font.pixelSize: 8
                             model: root.systemState.integrations && root.systemState.integrations.audioDevices
-                                ? root.systemState.integrations.audioDevices.sinks : []
+                                ? (root.systemState.integrations.audioDevices.sinks || []) : []
                             textRole: "name"
                             enabled: root.systemState.integrations && root.systemState.integrations.audioDevices
                                 && root.systemState.integrations.audioDevices.available
-                                && root.systemState.integrations.audioDevices.sinks.length > 0
+                                && (root.systemState.integrations.audioDevices.sinks || []).length > 0
                             currentIndex: {
                                 const devices = root.systemState.integrations && root.systemState.integrations.audioDevices
                                     ? root.systemState.integrations.audioDevices.sinks : []
@@ -256,11 +256,11 @@ PanelWindow {
                             height: 26
                             font.pixelSize: 8
                             model: root.systemState.integrations && root.systemState.integrations.audioDevices
-                                ? root.systemState.integrations.audioDevices.sources : []
+                                ? (root.systemState.integrations.audioDevices.sources || []) : []
                             textRole: "name"
                             enabled: root.systemState.integrations && root.systemState.integrations.audioDevices
                                 && root.systemState.integrations.audioDevices.available
-                                && root.systemState.integrations.audioDevices.sources.length > 0
+                                && (root.systemState.integrations.audioDevices.sources || []).length > 0
                             currentIndex: {
                                 const devices = root.systemState.integrations && root.systemState.integrations.audioDevices
                                     ? root.systemState.integrations.audioDevices.sources : []
