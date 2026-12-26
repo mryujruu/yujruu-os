@@ -87,16 +87,16 @@ def audio_devices() -> dict[str, Any]:
     devices: dict[str, list[dict[str, Any]]] = {"sinks": [], "sources": []}
     section: str | None = None
     for line in output.splitlines():
-        header = re.search(r"\\b(Sinks|Sources):\\s*$", line.strip())
+        header = re.search(r"\b(Sinks|Sources):\s*$", line.strip())
         if header:
             section = "sinks" if header.group(1) == "Sinks" else "sources"
             continue
-        if re.search(r"\\b(?:Filters|Streams|Devices):\\s*$", line.strip()):
+        if re.search(r"\b(?:Filters|Streams|Devices):\s*$", line.strip()):
             section = None
             continue
         if section is None:
             continue
-        match = re.match(r"^\\s*[│├└─]*\\s*(\\*)?\\s*(\\d+)\\.\\s+(.+?)\\s*$", line)
+        match = re.match(r"^\s*[│├└─]*\s*(\*)?\s*(\d+)\.\s+(.+?)\s*$", line)
         if not match:
             continue
         identifier = int(match.group(2))
