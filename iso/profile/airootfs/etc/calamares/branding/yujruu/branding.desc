@@ -1,0 +1,14 @@
+componentName: yujruu
+welcomeStyle: sidebar
+welcomeExpandingLogo: false
+strings:
+  productName: Yujruu OS
+  shortProductName: Yujruu
+  version: 0.1.0
+  shortVersion: 0.1
+  versionedName: Yujruu OS 0.1.0
+  shortVersionedName: Yujruu 0.1
+  bootloaderEntryName: Yujruu OS
+  productUrl: https://github.com/mryujruu/yujruu-os
+  supportUrl: https://github.com/mryujruu/yujruu-os/issues
+  knownIssuesUrl: https://github.com/mryujruu/yujruu-os/issues
