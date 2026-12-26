@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Type = Package
+Target = shadow
+
+[Action]
+Description = Creating the Yujruu live session user...
+When = PostTransaction
+Depends = shadow
+Exec = /usr/bin/bash /usr/local/libexec/yujruu-create-live-user
