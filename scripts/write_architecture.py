@@ -1,7 +1,7 @@
 
 from pathlib import Path
 
-PROJECT_DIR = Path.home() / "Projects" / "yujruu-os"
+PROJECT_DIR = Path(__file__).resolve().parents[1]
 OUTPUT_FILE = PROJECT_DIR / "docs" / "ARCHITECTURE.md"
 
 CONTENT = r"""# Yujruu OS — System Architecture

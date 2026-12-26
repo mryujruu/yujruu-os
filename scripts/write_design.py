@@ -2,7 +2,7 @@
 from pathlib import Path
 import os
 
-PROJECT_ROOT = Path.home() / "Projects" / "yujruu-os"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FILE = PROJECT_ROOT / "docs" / "DESIGN.md"
 
 CONTENT = r"""# Yujruu OS — Design Specification
@@ -21,9 +21,9 @@ Its design combines three priorities:
 The interface should feel like a coherent Linux desktop environment,
 not a collection of unrelated applications or a copy of another OS.
 
-The design direction takes inspiration from modern Linux desktop
-environments, particularly the visual fluidity of Caelestia Shell,
-while maintaining an independent Yujruu identity.
+The design direction is independently developed for Yujruu OS.
+It draws on general Linux desktop usability principles while maintaining
+its own visual language, interaction model, and implementation.
 
 ## 2. Core Design Principles
 
@@ -425,7 +425,7 @@ Possible overview information:
 - Memory usage.
 - GPU information when available.
 - Storage summary.
-- Current feature mode.
+- Current environment profile.
 - Basic system health.
 - Important system notifications.
 
@@ -462,33 +462,37 @@ of being presented as an error.
 
 ## 10. Full Experience Switch
 
-The desktop remains one coherent experience. Feature modes modify only
-the settings they own and must not create separate desktop environments.
+Yujruu OS keeps one coherent desktop experience. Feature modes modify only
+the settings they own and must not create separate desktop environments,
+sessions, or competing system profiles.
 
 ### Daily Use
 
-The normal desktop state and default behavior.
+The normal desktop state and default behavior. It remains available at all
+times and is the baseline to which reversible feature changes return.
 
 ### Hybrid Gaming Mode
 
-A reversible optimization layer over the current session. It may use
-supported power profiles, GameMode, optional overlays, and per-game
-settings when those integrations are available.
+A reversible optimization layer over the current session. It may use supported
+power profiles, GameMode, optional overlays, and per-game settings when those
+integrations are available. It must record previous values, restore only
+settings it owns, and roll back partial transitions when an operation fails.
 
 ### Development Tooling
 
-Optional developer tools, language toolchains, and workspace presets.
-These do not create a separate operating-system profile.
+Optional developer tools, language toolchains, and workspace presets. These
+are explicit feature bundles and do not create a separate operating-system
+profile or desktop session. Installing or removing toolchains must preserve
+project data and require clear user confirmation.
 
 ### Lightweight Optimizations
 
-Individual user-controlled adjustments to visual effects and optional
-features. They are not a separate environment profile.
+Individual user-controlled adjustments to animations, blur, and optional
+effects. They are not a separate environment profile and must be reversible.
 
-Mode transitions must be predictable and reversible where practical.
-The system records previous values, restores only settings it changed,
-and reports both transition and rollback errors. It must never silently
-uninstall applications, delete user files, or stop protected services.
+Mode transitions must be predictable, report failures clearly, and never
+silently uninstall applications, delete user files, stop protected services,
+or overwrite unrelated user changes.
 
 ## 11. Widgets
 
@@ -651,7 +655,7 @@ The design responsibilities are divided between project subsystems.
 | Hardware Center | Hardware information and diagnostics |
 | Notification System | Notifications and history |
 | System Monitor | Resource information |
-| Environment Profiles | Workflow-related system configurations |
+| Full Experience Switch | Unified, reversible feature-mode behavior |
 
 A subsystem should not independently redefine shared visual rules.
 
