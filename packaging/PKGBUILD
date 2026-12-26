@@ -20,6 +20,7 @@ depends=(
   'gtk3'
   'pipewire'
   'wireplumber'
+  'power-profiles-daemon'
   'networkmanager'
   'sddm'
   'xorg-server'
