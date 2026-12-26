@@ -61,7 +61,17 @@ Total targeted Phase 3 checks in the temporary harness: **15 passed**.
 
 These targeted harness runs do not replace a full checkout test run; the full Phase 3 branch suite has not yet been executed. The GitHub Actions workflow file exists, but no workflow run or status check has been returned for the recorded commits.
 
-The new Settings and Notification QML changes have only received source-level review and delimiter-balance checks; they have not been loaded by Quickshell.
+## Phase 3 branch CI checkpoint
+
+At commit `7a53a07ec65b797d5397684ab5cc8bed80c23402`:
+
+- **Python Tests** workflow run `51915591336`: passed.
+- **Python quality checks** workflow run `51915591339`: Python compile, Bash syntax, unit tests, and QML parse job all passed.
+- The full Python suite reported **125 passed, 119 subtests passed in 0.32s** on Python 3.14.11.
+- The QML parser found no duplicate declarations or syntax errors. It did emit non-fatal unqualified-access warnings in Settings and a `FloatingWindow` unresolved-type warning because Quickshell itself is not installed in the generic Ubuntu lint runner.
+- An earlier CI attempt exposed a stale mock assertion and a duplicate generated `tokensChanged` signal in ThemeService. Both were corrected before the passing run.
+
+The new Settings and Notification QML changes have passed the repository's static QML parse workflow, but they have **not** been loaded by Quickshell in the target Hyprland session. Live D-Bus ownership, popup behavior, multi-monitor placement, and real system-control behavior remain unverified.
 
 ## Safety of the worktrees
 
