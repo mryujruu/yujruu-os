@@ -7,15 +7,15 @@
 - Archiso x86_64 profile with a UEFI GRUB boot mode, SquashFS root image, package list, and profile-specific pacman configuration.
 - GRUB live-ISO menu entry using the Archiso template variables and Linux Zen kernel/initramfs paths.
 - A minimal Archiso initramfs drop-in using the upstream baseline hook sequence (`base`, `udev`, `modconf`, `archiso`, `block`, `filesystems`); PXE/NBD/NFS boot support is intentionally not advertised.
-- SDDM live-session configuration and a Yujruu Hyprland Wayland session entry.
+- SDDM live-session configuration and a Yujruu Hyprland Wayland session entry using the current `start-hyprland` wrapper.
 - A one-shot Archiso Pacman hook creates the `live` account (UID/GID 1000, wheel group) when `shadow` is installed, then removes its hook and helper so it cannot replay on later package transactions. The live home receives the Hyprland skeleton and its ownership is fixed by `profiledef.sh`.
-- Minimal live Hyprland configuration that starts the installed Yujruu Shell path, the awww wallpaper daemon, and the user Core service.
+- A current Hyprland Lua configuration staged into `/etc/skel/.config/hypr/hyprland.lua`; it starts the installed Yujruu Shell path, awww wallpaper daemon, PolicyKit agent, and user Core service. The legacy `hyprland.conf` file is not used by current Hyprland.
 - Runtime dependencies for the existing code paths, including awww, GTK desktop-entry launching, Qt5Compat GraphicalEffects, and the X11 SDDM greeter.
-- Calamares settings, branding, manual GPT partitioning defaults, Btrfs filesystem preference, GRUB bootloader configuration, SDDM selection, and pacman target package operations.
+- Calamares settings, branding, manual GPT partitioning defaults, Btrfs filesystem preference, GRUB bootloader configuration, SDDM selection, and pacman target package operations. The Yujruu package is installed before the users module so the new account receives the Hyprland Lua skeleton.
 - A local-install slot for the versioned Yujruu OS package artifact. The ISO build refuses to proceed if that package artifact is missing.
 - A separate Calamares package input indexed into a temporary local pacman repository for Archiso. The ISO build refuses to proceed if that artifact is missing.
 - Python wheel packaging metadata and an Arch PKGBUILD template.
-- A layout installer that places the Python package, QML applications, shell, wallpapers, desktop entries, user systemd unit, Yujruu Wayland session entry, target SDDM X11 greeter configuration, and fixed update helper into their expected locations.
+- A layout installer that places the Python package, QML applications, shell, wallpapers, desktop entries, user systemd unit, Hyprland Lua skeleton, Yujruu Wayland session entry, target SDDM X11 greeter configuration, and fixed update helper into their expected locations.
 - Recovery Center and Update Center desktop applications; the Update Center launches only a fixed no-argument root helper through PolicyKit and retains pacman's interactive transaction prompt.
 - An ISO build script that uses a copied profile, unique temporary work directories, a separate output directory, and no automatic work-directory deletion.
 
@@ -37,7 +37,7 @@
 
 - Validate shell syntax for the ISO and package scripts.
 - Validate profiledef required values, package manifest entries, absence of duplicates, and the Archiso initramfs hook configuration.
-- Validate Calamares module sequence, manual partitioning, GRUB, and SDDM configuration.
+- Validate Calamares module sequence (package installation before user creation), manual partitioning, GRUB, and SDDM configuration.
 - Validate package-layout destinations, required desktop entries, installed session/SDDM configuration, the live-account creation hook and helper permissions, and the fixed update helper.
 - Do not claim a bootable ISO until an actual Archiso build succeeds.
 
