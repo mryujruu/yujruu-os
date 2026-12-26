@@ -494,18 +494,23 @@ FloatingWindow {
                 root.integrationsLoading = false
             }
         }
+        stderr: StdioCollector { id: integrationReaderErrors }
         onExited: (exitCode) => {
             if (exitCode !== 0) {
                 root.integrationsLoading = false
-                root.integrationMessage = "One or more integrations could not be queried"
+                root.integrationMessage = integrationReaderErrors.text.trim() || "One or more integrations could not be queried"
             }
         }
     }
 
     Process {
         id: integrationAction
+        stdout: StdioCollector { id: integrationActionOutput }
+        stderr: StdioCollector { id: integrationActionErrors }
         onExited: (exitCode) => {
-            root.integrationMessage = exitCode === 0 ? "Change applied" : "The requested change failed"
+            root.integrationMessage = exitCode === 0
+                ? "Change applied"
+                : (integrationActionErrors.text.trim() || integrationActionOutput.text.trim() || "The requested change failed")
             root.refreshIntegrations()
         }
     }
