@@ -19,7 +19,7 @@ class DistributionProfileTests(unittest.TestCase):
         packages = read("iso/profile/packages.x86_64").splitlines()
         package_names = [line.strip() for line in packages if line.strip() and not line.lstrip().startswith("#")]
         self.assertEqual(len(package_names), len(set(package_names)))
-        for required in ("mkinitcpio", "mkinitcpio-archiso", "linux-zen", "grub", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "polkit-gnome", "calamares"):
+        for required in ("mkinitcpio", "mkinitcpio-archiso", "shadow", "linux-zen", "grub", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "polkit-gnome", "calamares"):
             self.assertIn(required, package_names)
 
     def test_live_grub_config_uses_archiso_label_as_root(self):
@@ -53,6 +53,15 @@ class DistributionProfileTests(unittest.TestCase):
         hypr = read("iso/profile/airootfs/etc/skel/.config/hypr/hyprland.conf")
         self.assertIn("User=live", sddm)
         self.assertIn("Session=yujruu.desktop", sddm)
+        live_hook = read("iso/profile/airootfs/etc/pacman.d/hooks/20-yujruu-live-user.hook")
+        live_creator = read("iso/profile/airootfs/usr/local/libexec/yujruu-create-live-user")
+        profile = read("iso/profile/profiledef.sh")
+        self.assertIn("Target = shadow", live_hook)
+        self.assertIn("Depends = shadow", live_hook)
+        self.assertIn("Exec = /usr/bin/bash /usr/local/libexec/yujruu-create-live-user", live_hook)
+        self.assertIn("useradd --create-home --uid 1000 --user-group --groups wheel", live_creator)
+        self.assertIn("20-yujruu-live-user.hook", live_creator)
+        self.assertIn('["/usr/local/libexec/yujruu-create-live-user"]="0:0:755"', profile)
         self.assertIn("Exec=Hyprland", session)
         self.assertIn("qs -p /usr/share/yujruu-os/shell/main.qml", hypr)
         self.assertIn("systemctl --user enable --now yujruu-core.service", hypr)
