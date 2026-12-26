@@ -1,0 +1,97 @@
+# Phase 4 — Advanced Desktop Experience Acceptance Plan
+
+**Implementation branch:** `work/advanced-desktop-experience-phase-4-2026-12-26`  
+**Base:** Phase 3 source/CI-complete checkpoint; target-session verification for Phases 1–3 remains separate and open.  
+**Gate:** source audit and implementation first. Do not claim runtime verification from static checks alone.
+
+## Goals
+
+Complete the existing Linux-native desktop surfaces without introducing duplicate services, parallel monitoring engines, unnecessary resident processes, or dependencies on Caelestia.
+
+Phase 4 scope follows the current branch roadmap:
+
+- Dynamic Island completion.
+- Quick Settings completion.
+- Session Drawer.
+- Workspace Overview and Smart Window Layouts.
+- Optional Desktop Widgets.
+- Desktop Layout Presets.
+- Keyboard accessibility, focus visibility, reduced motion, and multi-monitor polish.
+
+## Implementation checklist
+
+### Dynamic Island
+- [ ] Preserve existing MPRIS discovery, metadata, and playback controls.
+- [ ] Present notification summaries without breaking media controls.
+- [ ] Add optional quick controls only when backed by existing shared services.
+- [ ] Define deterministic auto-collapse/auto-dismiss behavior and avoid orphan timers.
+- [ ] Consume shared semantic theme tokens.
+- [ ] Support keyboard focus and screen-aware placement.
+
+### Quick Settings
+- [ ] Audit existing NetworkManager, BlueZ, PipeWire, and DND actions before extending them.
+- [ ] Add audio-device selection and microphone controls only through supported PipeWire APIs.
+- [ ] Add brightness/Night Light only when a supported backend is detected; otherwise show an actionable unavailable state.
+- [ ] Add power-profile control by reusing the Phase 3 adapter, not a second implementation.
+- [ ] Keep every action explicit, capability-aware, and error-reporting.
+- [ ] Verify refresh after both success and failure.
+
+### Session Drawer
+- [ ] Add a dedicated session surface with lock, logout, suspend, reboot, and shutdown actions only when the corresponding system command is available.
+- [ ] Require confirmation for disruptive power actions.
+- [ ] Use argument arrays, bounded timeouts, and clear errors.
+- [ ] Never run privileged commands directly from QML or silently change session state.
+- [ ] Keep session actions separate from power profiles and Gaming Mode.
+
+### Workspace Overview and Smart Layouts
+- [ ] Reuse the shared WindowService and Hyprland IPC integration.
+- [ ] Preserve per-monitor workspace ownership and focus behavior.
+- [ ] Add keyboard navigation and explicit focus indicators.
+- [ ] Validate unsupported layouts and unavailable Hyprland states.
+- [ ] Keep layout changes allowlisted and reversible.
+
+### Desktop Widgets
+- [ ] Keep widgets optional and user-controlled.
+- [ ] Reuse shared clock, notification, and system-monitor sources.
+- [ ] Avoid independent high-frequency polling.
+- [ ] Persist visibility and placement safely.
+- [ ] Provide empty/unavailable states without blocking the shell.
+
+### Desktop Layout Presets
+- [ ] Define a versioned layout schema.
+- [ ] Provide Default, Minimal, Productivity, and Gaming layouts.
+- [ ] Preview before applying.
+- [ ] Save and restore custom layouts.
+- [ ] Roll back partial application failures.
+- [ ] Preserve unrelated user settings and component state.
+
+### Shared quality requirements
+- [ ] Shared semantic theme tokens across all new/updated surfaces.
+- [ ] Keyboard navigation, visible focus, sensible tab order, and accessible labels.
+- [ ] Reduced-motion preference respected by all transitions.
+- [ ] Multi-monitor placement and per-screen behavior.
+- [ ] No unnecessary polling or leaked timers/processes.
+- [ ] No automatic destructive or privileged system changes.
+
+## Deferred verification matrix
+
+| Area | Required verification |
+|---|---|
+| QML/static | Syntax, imports, duplicate IDs/properties, bindings, signal handlers |
+| Dynamic Island | MPRIS continues while notifications appear/disappear; auto-collapse; timer cleanup |
+| Quick Settings | Capability absent/present, action success/failure, refresh, rapid repeated actions |
+| Session Drawer | Every action availability state, cancellation, command failure, confirmation, lock path |
+| Workspace Overview | Zero/one/multiple monitors, workspace changes, window close/focus, stale IPC |
+| Smart Layouts | Allowed layouts, unsupported layout, apply/restore, failure recovery |
+| Widgets | Enable/disable, persistence, missing data source, refresh cost |
+| Layout Presets | Preview/cancel/apply, custom save/load, malformed config, partial rollback |
+| Accessibility | Keyboard-only navigation, focus order, contrast, reduced motion, screen-reader labels where supported |
+| Performance | CPU/RAM baseline, idle behavior, timer/process cleanup, multi-monitor scaling |
+| Runtime | Supported Quickshell + Hyprland session, reload/restart, real compositor IPC |
+
+## Completion rules
+
+- **Implementation-complete:** all source checklist items are implemented, source review has no known defect, and automated CI passes.
+- **Fully verified:** the deferred verification matrix passes on the supported Quickshell/Hyprland target.
+- Phase 4 must not merge to `main` without explicit approval.
+- Do not mark Phases 1–3 runtime gates complete as a side effect of Phase 4 work.
