@@ -34,6 +34,19 @@ class DistributionProfileTests(unittest.TestCase):
         services = read("iso/profile/airootfs/etc/calamares/modules/services-systemd.conf")
         self.assertIn('name: "power-profiles-daemon.service"', services)
 
+    def test_package_validation_resolves_all_declared_runtime_packages(self):
+        package = read("packaging/PKGBUILD")
+        workflow = read(".github/workflows/archiso-build.yml")
+        resolver = workflow.split("pacman -Sp", 1)[1].split("useradd --create-home builder", 1)[0]
+        for section, optional in (("depends", False), ("optdepends", True)):
+            match = re.search(rf"(?m)^{section}=\\((.*?)\\)", package, re.DOTALL)
+            self.assertIsNotNone(match, f"PKGBUILD is missing its {section} array")
+            names = re.findall(r"'([^']+)'", match.group(1))
+            for item in names:
+                name = item.split(":", 1)[0] if optional else item
+                with self.subTest(section=section, package=name):
+                    self.assertRegex(resolver, rf"(?<![A-Za-z0-9@._+-]){re.escape(name)}(?![A-Za-z0-9@._+-])")
+
     def test_live_grub_config_uses_archiso_label_as_root(self):
         grub = read("iso/profile/grub/grub.cfg")
         self.assertIn("--set=root --label %ARCHISO_LABEL%", grub)
