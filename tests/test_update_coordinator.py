@@ -1,0 +1,79 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from core.system import update_coordinator
+
+
+class UpdateCoordinatorTests(unittest.TestCase):
+    def test_preflight_rejects_missing_pacman(self):
+        with mock.patch.object(update_coordinator.shutil, "which", return_value=None):
+            result = update_coordinator.preflight()
+        self.assertFalse(result["ready"])
+        self.assertIn("pacman", result["reason"])
+
+    def test_preflight_requires_btrfs(self):
+        with (
+            mock.patch.object(update_coordinator.shutil, "which", return_value="/usr/bin/tool"),
+            mock.patch.object(update_coordinator, "filesystem_info", return_value={"available": True, "supportsBtrfsSnapshots": False}),
+        ):
+            result = update_coordinator.preflight()
+        self.assertFalse(result["ready"])
+        self.assertIn("Btrfs", result["reason"])
+
+    def test_run_update_requires_root_and_confirmation(self):
+        with mock.patch.object(update_coordinator.os, "geteuid", return_value=1000), self.assertRaises(update_coordinator.UpdateError):
+            update_coordinator.run_update(confirmed=True)
+        with mock.patch.object(update_coordinator.os, "geteuid", return_value=0), self.assertRaises(update_coordinator.UpdateError):
+            update_coordinator.run_update(confirmed=False)
+
+    def test_update_creates_pre_and_post_snapshots_and_journal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            with (
+                mock.patch.object(update_coordinator.os, "geteuid", return_value=0),
+                mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {"filesystem": "btrfs"}}),
+                mock.patch.object(update_coordinator, "create_snapshot", side_effect=[
+                    {"number": 11}, {"number": 12},
+                ]) as snapshot,
+                mock.patch.object(update_coordinator.subprocess, "run", return_value=subprocess.CompletedProcess(["pacman"], 0)),
+                mock.patch.object(update_coordinator, "STATE_DIR", state),
+            ):
+                result = update_coordinator.run_update(confirmed=True)
+            self.assertEqual(snapshot.call_count, 2)
+            self.assertEqual(result["transaction"]["status"], "completed")
+            self.assertEqual(result["transaction"]["preSnapshot"], 11)
+            self.assertEqual(result["transaction"]["postSnapshot"], 12)
+            journal = Path(result["journal"])
+            self.assertTrue(journal.is_file())
+            self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
+
+    def test_update_timeout_is_recorded_and_post_snapshot_attempted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                mock.patch.object(update_coordinator.os, "geteuid", return_value=0),
+                mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {}}),
+                mock.patch.object(update_coordinator, "create_snapshot", side_effect=[{"number": 1}, {"number": 2}]) as snapshot,
+                mock.patch.object(update_coordinator.subprocess, "run", side_effect=subprocess.TimeoutExpired(["pacman"], 3600)),
+                mock.patch.object(update_coordinator, "STATE_DIR", Path(temporary)),
+            ):
+                result = update_coordinator.run_update(confirmed=True)
+            self.assertEqual(result["transaction"]["status"], "interrupted-timeout")
+            self.assertEqual(snapshot.call_count, 2)
+
+    def test_pre_snapshot_failure_prevents_package_manager(self):
+        with (
+            mock.patch.object(update_coordinator.os, "geteuid", return_value=0),
+            mock.patch.object(update_coordinator, "preflight", return_value={"ready": True, "filesystem": {}}),
+            mock.patch.object(update_coordinator, "create_snapshot", side_effect=update_coordinator.SnapshotError("snapper failed")),
+            mock.patch.object(update_coordinator.subprocess, "run") as package_manager,
+            self.assertRaises(update_coordinator.UpdateError),
+        ):
+            update_coordinator.run_update(confirmed=True)
+        package_manager.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
