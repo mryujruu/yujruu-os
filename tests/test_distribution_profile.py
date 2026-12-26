@@ -22,6 +22,14 @@ class DistributionProfileTests(unittest.TestCase):
         for required in ("mkinitcpio", "mkinitcpio-archiso", "shadow", "linux-zen", "grub", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "polkit-gnome", "power-profiles-daemon", "calamares"):
             self.assertIn(required, package_names)
 
+    def test_target_and_package_manifests_include_power_profile_support(self):
+        target = read("packages/target.x86_64").splitlines()
+        self.assertIn("power-profiles-daemon", target)
+        package = read("packaging/PKGBUILD")
+        self.assertIn("'power-profiles-daemon'", package)
+        services = read("iso/profile/airootfs/etc/calamares/modules/services-systemd.conf")
+        self.assertIn('name: "power-profiles-daemon.service"', services)
+
     def test_live_grub_config_uses_archiso_label_as_root(self):
         grub = read("iso/profile/grub/grub.cfg")
         self.assertIn("--set=root --label %ARCHISO_LABEL%", grub)
