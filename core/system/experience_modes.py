@@ -57,7 +57,7 @@ def _save_state(data: dict[str, Any]) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(data, stream, ensure_ascii=False, indent=2)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(temporary, 0o600)
@@ -115,7 +115,17 @@ def _enter_gaming(state: dict[str, Any]) -> dict[str, Any]:
                 "previous": previous,
                 "applied": "performance",
             }
-    _save_state(next_state)
+    try:
+        _save_state(next_state)
+    except Exception:
+        if "powerProfile" in next_state["ownedSettings"]:
+            try:
+                observed = desktop.power_profile_snapshot()
+                if observed.get("available") and observed.get("current") == "performance":
+                    desktop.set_power_profile(next_state["ownedSettings"]["powerProfile"]["previous"])
+            except Exception:
+                pass
+        raise
     return get_mode()
 
 
@@ -137,7 +147,15 @@ def _leave_gaming(state: dict[str, Any]) -> dict[str, Any]:
     next_state = _default_state()
     next_state["updatedAt"] = time.time()
     next_state["warnings"] = warnings
-    _save_state(next_state)
+    try:
+        _save_state(next_state)
+    except Exception:
+        if isinstance(power_owned, dict) and current.get("available") and current.get("current") == power_owned.get("previous"):
+            try:
+                desktop.set_power_profile(power_owned.get("applied"))
+            except Exception:
+                pass
+        raise
     return get_mode()
 
 
