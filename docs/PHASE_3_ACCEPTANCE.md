@@ -10,33 +10,35 @@ Phase 3 follows the updated repository roadmap: Settings and Notifications. Wall
 
 ### Settings
 
-- [ ] Fix and test appearance configuration loading for partial/legacy JSON, including absent or invalid optional fields.
-- [ ] Complete the Display page with capability-aware monitor inventory and useful unavailable/error states. Keep this phase read-only; no risky display-mode changes without a preview/rollback design.
-- [ ] Make power-profile controls capability-aware, validate supported profiles, and show action failures instead of silently refreshing.
-- [ ] Preserve protected-service restrictions and surface permission-denied/cancelled service actions clearly.
-- [ ] Make Connectivity controls report backend availability, per-device limitations, and actionable failures.
-- [ ] Add a Notifications settings page for global DND and history controls; per-app preferences must be available in Notification Center.
-- [ ] Replace placeholder About content with truthful runtime/session and capability information.
-- [ ] Ensure all Settings pages use shared semantic theme tokens and remain keyboard navigable.
+- [x] Fix appearance configuration loading for partial/legacy JSON, including absent or invalid optional fields.
+- [~] Runtime tests for full, partial, missing, malformed, and legacy appearance JSON remain deferred.
+- [x] Complete the read-only Display page with capability-aware Hyprland monitor inventory and unavailable/error states. Display-mode changes remain out of scope until a preview/rollback design exists.
+- [x] Make power-profile controls capability-aware, validate supported profiles, verify applied state, and show action failures.
+- [x] Preserve the existing protected-service allowlist and surface service-control errors, including pkexec denial/cancellation output.
+- [x] Make Connectivity controls report backend availability, per-device audio failures, Bluetooth/network limitations, and actionable command errors.
+- [x] Add a Notifications settings page for global DND and history controls; per-app preferences are available in Notification Center.
+- [x] Replace placeholder About content with runtime/session environment and detected integration capabilities.
+- [x] Ensure the Settings surfaces consume shared semantic theme tokens.
+- [~] Keyboard navigation, focus, and accessibility polish remain a runtime/Phase 4 verification gate.
 
 ### Notification service and center
 
-- [ ] Keep a bounded local notification history and persisted DND state.
-- [ ] Add per-application preferences: allow/disable, popup visibility, and history retention.
-- [ ] Respect DND and per-app preferences consistently.
-- [ ] Track and dismiss active notifications without leaking tracked notifications when the popup queue is capped.
-- [ ] Add visible desktop popup presentation with timeout and manual dismissal.
-- [ ] Integrate a concise notification summary into Dynamic Island without breaking MPRIS controls.
-- [ ] Keep notification content plain text and do not advertise unsupported actions or markup.
-- [ ] Surface notification service/ownership limitations without stopping or replacing another notification daemon automatically.
-- [ ] Preserve existing history when upgrading older notification-store files.
+- [x] Keep a bounded local notification history and persisted DND state, with legacy-store normalization and load/save error feedback.
+- [x] Add per-application preferences: allow/disable, popup visibility, and history retention.
+- [x] Respect DND and per-app preferences consistently; disabling DND suppresses popups while preserving history according to app preference.
+- [x] Track and dismiss active notifications, including untracking entries dropped by the bounded popup queue.
+- [x] Add visible desktop popup presentation with expiry-hint handling and manual dismissal.
+- [x] Integrate a concise notification summary into Dynamic Island while retaining the existing MPRIS media controls.
+- [x] Render notification content as plain text and do not advertise unsupported actions or markup.
+- [x] Inspect session D-Bus notification ownership and report conflicts without stopping or replacing another notification daemon.
+- [x] Preserve existing history when upgrading older notification-store files and normalize missing preferences/DND fields.
 
 ### Reliability and permissions
 
-- [ ] Every system command uses argument arrays, bounded timeouts, explicit capability checks, and useful stderr feedback.
-- [ ] Unsupported hardware/services are shown as unavailable, not as failed controls that appear usable.
-- [ ] Privileged service actions remain allowlisted and protected services cannot be controlled from the UI.
-- [ ] No service, network, audio, Bluetooth, display, or power changes are made automatically at startup.
+- [x] New Phase 3 integration commands use argument arrays, bounded timeouts, capability checks, and useful stderr feedback; the existing Settings command paths were reviewed for explicit result feedback.
+- [x] Unsupported hardware/services are shown as unavailable with reasons rather than as active controls.
+- [x] Privileged service actions remain allowlisted; protected services cannot be controlled from the UI.
+- [x] No service, network, audio, Bluetooth, display, or power changes are made automatically at startup; startup probes are read-only.
 
 ## Deferred verification matrix
 
