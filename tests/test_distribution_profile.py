@@ -19,7 +19,7 @@ class DistributionProfileTests(unittest.TestCase):
         packages = read("iso/profile/packages.x86_64").splitlines()
         package_names = [line.strip() for line in packages if line.strip() and not line.lstrip().startswith("#")]
         self.assertEqual(len(package_names), len(set(package_names)))
-        for required in ("mkinitcpio", "mkinitcpio-archiso", "shadow", "linux-zen", "grub", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "polkit-gnome", "power-profiles-daemon", "calamares"):
+        for required in ("mkinitcpio", "mkinitcpio-archiso", "shadow", "linux-zen", "amd-ucode", "intel-ucode", "grub", "dosfstools", "pipewire-alsa", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "polkit-gnome", "power-profiles-daemon", "calamares"):
             self.assertIn(required, package_names)
 
     def test_target_and_package_manifests_include_power_profile_support(self):
@@ -55,6 +55,7 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("archisobasedir=%INSTALL_DIR%", grub)
         initramfs = read("iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf")
         self.assertIn("archiso", initramfs)
+        self.assertIn("microcode", initramfs)
         self.assertIn("block", initramfs)
         self.assertIn("filesystems", initramfs)
         self.assertNotIn("archiso_pxe_", initramfs)
@@ -92,6 +93,8 @@ class DistributionProfileTests(unittest.TestCase):
             for line in read("packages/target.x86_64").splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         }
+        for required in ("amd-ucode", "intel-ucode", "dosfstools", "pipewire-alsa"):
+            self.assertIn(required, target)
         calamares = read("iso/profile/airootfs/etc/calamares/modules/packages.conf")
         installed = set(re.findall(r"^\s*-\s+([a-z0-9][a-z0-9@._+-]*)$", calamares, re.MULTILINE))
         recipe = read("packaging/PKGBUILD")

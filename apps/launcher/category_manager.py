@@ -20,12 +20,18 @@ def config_path(environ: dict[str, str] | None = None) -> Path:
 
 
 CONFIG = config_path()
+# Read-only compatibility source for assignments shipped beside the older launcher.
+# New writes always target the user's XDG config path above.
+LEGACY_CONFIG = Path(__file__).resolve().with_name("app_categories.json")
 PLANETS = Path(__file__).resolve().with_name("planets.json")
 
 
 def read_assignments() -> dict[str, str]:
+    # Preserve assignments from older packaged launcher layouts when the user
+    # has not created an XDG-owned copy yet. The fallback is read-only.
+    source = CONFIG if CONFIG.exists() else LEGACY_CONFIG
     try:
-        value: Any = json.loads(CONFIG.read_text(encoding="utf-8"))
+        value: Any = json.loads(source.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     except (json.JSONDecodeError, UnicodeError, OSError) as error:
