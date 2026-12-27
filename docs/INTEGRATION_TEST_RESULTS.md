@@ -5,14 +5,15 @@ Branch: `work/unified-shell-integration-2026-12-27`
 
 ## Backup verification
 
-GitHub Actions run [52067438432](https://github.com/mryujruu/yujruu-os/actions/runs/52067438432) completed successfully. The artifact contains 42 branch refs, 0 tags, 23 PR refs, and 15 PR metadata records. Mirror, bundle, and remote ref manifests matched. The downloaded ZIP digest matched GitHub's artifact SHA-256; the mirror archive passed tar listing and the bundle independently passed `git bundle verify`.
+GitHub Actions run [52067438432](https://github.com/mryujruu/yujruu-os/actions/runs/52067438432) completed successfully. The artifact contains 42 branch refs, 0 tags, 23 PR refs, and 15 PR metadata records. Mirror, bundle, and remote ref manifests matched. The downloaded ZIP digest matched GitHub's artifact SHA-256; the mirror archive passed tar listing and the bundle independently passed `git bundle verify`. All 20 original source refs were independently compared with their preservation refs and were identical.
 
-## Integration source CI
+## Latest integration source checks
 
-The integration source head `6b795c3a3eae4b15ec46b5ed1a7e60f281fe4e07` has:
-- Python Tests run [52066903390](https://github.com/mryujruu/yujruu-os/actions/runs/52066903390): passed.
-- Python quality run [52066902768](https://github.com/mryujruu/yujruu-os/actions/runs/52066902768): passed.
-- QML parser step: passed for all QML files (syntax-level only).
+The source changes through commit `f5c000fbf44066066f341b489b158b6ee09df06f` were checked by:
+
+- [Python Tests run 52068141661](https://github.com/mryujruu/yujruu-os/actions/runs/52068141661): passed — 356 passed, 1 skipped, 230 subtests passed.
+- [Python quality run 52068141650](https://github.com/mryujruu/yujruu-os/actions/runs/52068141650): passed — Python compilation, Bash/PKGBUILD syntax, Hyprland Lua syntax, unit tests, and all-QML syntax parsing.
+- [Distribution run 52068141709](https://github.com/mryujruu/yujruu-os/actions/runs/52068141709): profile validation passed, including distribution manifest tests, install-layout tests, and shell/package script syntax. The separate package-build job was still running at the time of this report. The ISO build job was skipped.
 
 ## Inherited base evidence
 
@@ -42,4 +43,4 @@ Inherited checks apply to their recorded source commit and do not replace tests 
 
 ## Result interpretation
 
-CI establishes source-level test and parser success only. QML syntax checks do not establish runtime compatibility. Device, session, and VM acceptance remain pending and must not be reported as passed.
+CI establishes source-level test and parser success only. QML syntax checks do not establish runtime compatibility. Package-build CI and VM/device acceptance remain separate gates; no ISO was built.
