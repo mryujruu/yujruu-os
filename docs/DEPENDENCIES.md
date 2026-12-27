@@ -23,6 +23,10 @@ not Python packages and must be handled by the distribution's package layer:
 - systemd/systemctl for service inspection and the guarded optional-service
   controller.
 - `power-profiles-daemon` (`powerprofilesctl`) plus `python-gobject` (the Arch package marks it optional but required by the CLI) for the Balanced/Performance/Power Saver adapter and Hybrid Gaming Mode; included in the target package set and enabled by the installer when available ([Arch Extra package](https://archlinux.org/packages/extra/x86_64/power-profiles-daemon/)).
+- `pipewire-alsa` for ALSA compatibility on top of the PipeWire audio stack.
+- `amd-ucode` and `intel-ucode` for CPU microcode support across AMD and Intel systems.
+- `dosfstools` for FAT32 formatting of the EFI System Partition during installation.
+- NetworkManager uses `wpa_supplicant` as its default Wi-Fi backend; `iwd` is an optional alternative that requires explicit NetworkManager backend configuration, so the default manifest does not add an unconfigured iwd daemon ([ArchWiki](https://wiki.archlinux.org/title/NetworkManager), [NetworkManager package dependencies](https://archlinux.org/packages/extra/x86_64/networkmanager/)).
 - `awww` for wallpaper application and transitions.
 - `xorg-server` and `xorg-xauth` for the explicitly configured X11 SDDM greeter.
 - `lscpu` and `lsblk` (util-linux) plus `lspci` (pciutils) for optional Hardware Center inventory.
