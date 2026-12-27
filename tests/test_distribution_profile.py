@@ -55,6 +55,7 @@ class DistributionProfileTests(unittest.TestCase):
         self.assertIn("archisobasedir=%INSTALL_DIR%", grub)
         initramfs = read("iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf")
         self.assertIn("archiso", initramfs)
+        self.assertIn("microcode", initramfs)
         self.assertIn("block", initramfs)
         self.assertIn("filesystems", initramfs)
         self.assertNotIn("archiso_pxe_", initramfs)
