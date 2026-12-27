@@ -24,7 +24,7 @@ The following 20 branch refs were returned by the repository branch search. Each
 | 12 | `work/integration-and-roadmap-2026-12-25` | 56 | 0 | Roadmap/integration baseline; ancestor of the phase stack. | `backup/2026-12-27/12-work-integration-and-roadmap-2026-12-25` |
 | 13 | `work/launcher-and-desktop-systems-2026-12-25` | 156 | 6 | Launcher and desktop systems; later Phase 3–8 stack claims to carry forward useful work; audit unique files. | `backup/2026-12-27/13-work-launcher-and-desktop-systems-2026-12-25` |
 | 14 | `work/phase8-integrated-on-latest-phase7-2026-12-26` | 503 | 6 | Intermediate Phase 8-on-Phase 7 integration; compare with final Phase 8 lineage. | `backup/2026-12-27/14-work-phase8-integrated-on-latest-phase7-2026-12-26` |
-| 15 | `work/phase-1-desktop-stabilization-audit-2026-12-26` | 522 | 6 | Desktop stabilization audit branch; audit for unique hardening not carried into the source-audit head. | `backup/2026-12-27/15-work-phase-1-desktop-stabilization-audit-2026-12-26` |
+| 15 | `work/phase-1-desktop-stabilization-audit-2026-12-26` | 522 | 6 | Four commits ahead of the selected source-audit head. File-level review found an older `env`-wrapped Desktop Entry Exec parser and legacy category-assignment fallback. The parser behavior and read-only legacy fallback were ported with regression tests; newer XDG/locking/validation implementations remain canonical. | `backup/2026-12-27/15-work-phase-1-desktop-stabilization-audit-2026-12-26` |
 | 16 | `work/roadmap-alignment-2026-12-25` | 14 | 6 | Roadmap alignment branch; likely superseded by integration-and-roadmap and Phase 3+ work. | `backup/2026-12-27/16-work-roadmap-alignment-2026-12-25` |
 | 17 | `work/settings-notifications-phase-3-2026-12-26` | 277 | 0 | Phase 3 settings/notifications; included in the later stacked phase lineage. | `backup/2026-12-27/17-work-settings-notifications-phase-3-2026-12-26` |
 | 18 | `work/source-audit-recovery-manifest-hardening-2026-12-26` | 824 | 0 | Latest verified source-audit/recovery hardening lineage; PR #14; selected as integration base. | `backup/2026-12-27/18-work-source-audit-recovery-manifest-hardening-2026-12-26` |
@@ -61,3 +61,15 @@ PR metadata is retained on GitHub. The inventory is based on accessible search r
 - Several older branches are 6 commits behind current main and diverged from it. They must not be merged blindly.
 - The current source-audit branch is the best candidate integration base because it descends from the Phase 8 stack and includes the later recovery/source fixes.
 - Exact branch-head SHAs, tags, and exhaustive per-file unique-commit lists remain to be exported with a full Git mirror/bundle workflow.
+
+
+## Focused unique-work review — 2026-12-27
+
+The Phase 1 stabilization branch was compared directly with the selected source-audit branch. Its launcher scanner/category files had older implementations, but two compatibility behaviors were not present in the selected head:
+
+- Desktop Entry `Exec=` parsing did not correctly skip the `env` wrapper and its `-u` / `--unset` / environment assignments.
+- Launcher category loading no longer read the legacy packaged assignment file when the XDG user file was absent.
+
+Both behaviors were restored on the integration branch without reverting the newer implementation: the scanner retains the current XDG discovery, hidden-user-entry precedence, and launch allowlisting; category writes remain in the user XDG path with the current lock/validation/private-write behavior, while the legacy source is read-only fallback only. Four regression tests were added across the two test modules. See the integration branch commits beginning `485384d`, `97e6c04`, `9848fb4`, and `23e07e5`.
+
+The older Phase 1 scanner/category implementations themselves were not copied over. Their safer/newer counterparts remain canonical.
