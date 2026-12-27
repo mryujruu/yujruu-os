@@ -3,36 +3,56 @@
 - Date: 2026-12-27
 - Repository: https://github.com/mryujruu/yujruu-os
 - Default branch: `main`
-- Main source checkpoint selected for integration: `work/source-audit-recovery-manifest-hardening-2026-12-26`
 - Integration branch: `work/unified-shell-integration-2026-12-27`
-- Backup namespace: `backup/2026-12-27/`
+- Backup workflow branch: `backup/github-actions-mirror-2026-12-27`
+- Workflow run: [52067438432](https://github.com/mryujruu/yujruu-os/actions/runs/52067438432)
+- Artifact: [yujruu-os-full-backup-52067438432](https://github.com/mryujruu/yujruu-os/actions/runs/52067438432)
+- Artifact ID: `17959162191`
+- Artifact SHA-256: `71ab3589d56ad1b8bea7cb24115cfbdd04de2b736e584e97d0e90fa577f210f7`
+- Artifact size: 20,796,987 bytes
+- Artifact expiry: 2027-03-27
 
-## What was preserved
+## Backup contents
 
-Twenty backup branches were created from the exact corresponding source branch refs. Each source/backup pair was compared after creation; all 20 comparisons returned `identical`, `ahead_by=0`, and `behind_by=0`. Because Git branches point to immutable commit objects, these refs preserve the complete reachable commit ancestry for each captured branch head.
+The verified GitHub Actions artifact contains:
+- `yujruu-os.bundle`: complete-history Git bundle.
+- `yujruu-os-mirror.tar.gz`: full bare mirror archive.
+- `backup-manifest.json`: verification manifest.
+- `pull_requests.json`: all 15 accessible PR records and metadata.
+- `remote_heads_tags.txt`: remote heads and tags at backup time.
+- `remote_pr_refs.txt`: all accessible PR refs.
+- `mirror_all_refs.txt`: refs included in the mirror.
 
-The preserved source refs include `main`, both audit branches, the roadmap/desktop branches, the Phase 2–8 branches, rebased alternatives, and the source-audit hardening branch. The exact source-to-backup mapping is recorded in `docs/BRANCH_INVENTORY.md`.
+## Verification results
 
-GitHub retains the PR records and their metadata independently of branch refs. The accessible PR inventory currently includes PRs #1–#14; their states and roles are summarized in the branch inventory.
+The GitHub Actions run completed successfully:
+- `git fsck --full`: passed.
+- `git bundle verify`: passed.
+- Remote heads/tags versus mirror: identical.
+- Remote pull-request refs versus mirror: identical.
+- Mirror refs versus bundle refs: identical.
+- 42 branch refs captured, 0 tag refs present.
+- 23 pull-request refs captured (head and available merge refs).
+- 15 PR metadata records exported.
 
-## Verification
+The downloaded ZIP was independently checked in the working environment:
+- ZIP SHA-256 matched GitHub's artifact digest.
+- Archive listing was readable.
+- Mirror tarball passed `tar -tzf`.
+- Bundle independently passed `git bundle verify` and reported 66 refs with complete history.
 
-- 20/20 backup refs created successfully.
-- 20/20 source-to-backup comparisons verified identical.
-- No source branch, tag, PR, or `main` was deleted or rewritten.
-- No force push was performed.
-- No ISO build, local checkout modification, device change, or installation was performed.
+## Preservation boundaries
 
-## Important completeness boundary
+The artifact is a downloadable independent backup of all refs exposed by the repository at the workflow snapshot. GitHub exposes no tag refs at this snapshot (zero tags). PR review threads, comments, check-run history, issues, releases, repository settings, secrets, and external LFS objects are not represented by the exported PR JSON or Git bundle; this artifact must not be described as a backup of those GitHub-side records. Git LFS pointer blobs, if present, require their corresponding LFS objects separately.
 
-This is a **remote Git ref-preservation backup**, not a downloadable standalone `git clone --mirror`, `git bundle`, or source archive. The hosted GitHub operations available in this session do not expose a complete mirror/bundle export operation. The tag listing was not available through the connected GitHub interface, so tag coverage is **not verified**. GitHub PR metadata remains available on GitHub, but no independent PR metadata export has been created.
-
-Therefore, the backup is verified for all 20 discovered branch heads and their reachable history, but the mission's fully independent mirror/bundle and tag-verification requirements remain open. Do not describe this as a complete offline backup.
+No source branch, tag, PR, or `main` was deleted or rewritten. No force push was performed. No local checkout, installed system, ISO build, partition, or bootloader was touched.
 
 ## Recovery
 
-For any preserved branch, create a new working branch from its corresponding `backup/2026-12-27/...` ref, or compare the preserved ref against the original source ref. The backup refs are intentionally retained. For a complete offline recovery copy, an authorized Git client must later export a mirror or bundle and verify tags and refs.
+1. Download the artifact ZIP from the linked Actions run.
+2. Extract `yujruu-os.bundle` and/or `yujruu-os-mirror.tar.gz`.
+3. Verify with `git bundle verify yujruu-os.bundle`.
+4. Clone from the mirror archive or create a working clone from the bundle.
+5. Compare refs against `remote_heads_tags.txt` and `remote_pr_refs.txt`.
 
-## No destructive actions
-
-All original refs remain intact. `main` remains unchanged. This report records limitations rather than implying unverified coverage.
+The GitHub artifact is retained for 90 days. Keep an additional copy in durable storage before its expiry.
