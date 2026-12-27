@@ -56,3 +56,18 @@ No source branch, tag, PR, or `main` was deleted or rewritten. No force push was
 5. Compare refs against `remote_heads_tags.txt` and `remote_pr_refs.txt`.
 
 The GitHub artifact is retained for 90 days. Keep an additional copy in durable storage before its expiry.
+
+
+## Post-integration snapshot
+
+A second snapshot was created after the integration work and package-manifest changes:
+
+- Workflow run: [52068497766](https://github.com/mryujruu/yujruu-os/actions/runs/52068497766)
+- Artifact: `yujruu-os-full-backup-52068497766`
+- Artifact ID: `17959935019`
+- SHA-256: `9ad79797540a8239c7357f6859502c9f06ea409638af1c7072ae81aafa4324a5`
+- Size: 20,835,485 bytes
+- Expiry: 2027-03-27
+- Captured integration branch head: `a70547f848a447ca73636d37473fc2b3a5197be6`
+
+This second artifact independently passed the same mirror/ref parity checks, `git bundle verify`, and mirror archive integrity check after download. It contains the updated integration branch and the same 42 branch refs, 23 PR refs, and 15 PR metadata records.
