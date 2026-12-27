@@ -48,7 +48,7 @@ jobs:
           git -C "$MIRROR" for-each-ref --format='%(objectname) %(refname)' refs/pull | sort > "$RUNNER_TEMP/mirror_pr_refs.txt"
           diff -u "$RUNNER_TEMP/remote_pr_refs.txt" "$RUNNER_TEMP/mirror_pr_refs.txt"
           git -C "$MIRROR" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags refs/pull | sort > "$RUNNER_TEMP/mirror_all_refs.txt"
-          git -C "$MIRROR" bundle list-heads "$RUNNER_TEMP/yujruu-os.bundle" | sort > "$RUNNER_TEMP/bundle_refs.txt"
+          git -C "$MIRROR" bundle list-heads "$RUNNER_TEMP/yujruu-os.bundle" | awk '$2 != "HEAD"' | sort > "$RUNNER_TEMP/bundle_refs.txt"
           diff -u "$RUNNER_TEMP/mirror_all_refs.txt" "$RUNNER_TEMP/bundle_refs.txt"
 
       - name: Export pull request metadata and backup manifest
