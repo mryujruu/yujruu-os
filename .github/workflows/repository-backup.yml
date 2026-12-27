@@ -1,4 +1,4 @@
-name: Repository Full Backup
+name: Repository Full Backup (post-integration snapshot)
 
 on:
   push:
