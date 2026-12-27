@@ -2,7 +2,10 @@ base
 linux-zen
 linux-zen-headers
 linux-firmware
+amd-ucode
+intel-ucode
 grub
+dosfstools
 efibootmgr
 sddm
 xorg-server
@@ -20,6 +23,7 @@ xorg-xwayland
 xdg-desktop-portal
 xdg-desktop-portal-hyprland
 pipewire
+pipewire-alsa
 pipewire-pulse
 wireplumber
 power-profiles-daemon
