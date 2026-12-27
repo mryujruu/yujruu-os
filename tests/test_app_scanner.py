@@ -79,6 +79,18 @@ class ApplicationScannerTests(unittest.TestCase):
             apps = app_scanner.discover_apps()
         self.assertEqual([item["name"] for item in apps], ["System Example"])
 
+    def test_exec_binary_handles_env_assignments_unset_options_and_field_codes(self):
+        self.assertEqual(
+            app_scanner.get_exec_binary("env -u GTK_MODULES FOO=bar /usr/bin/example %U"),
+            "example",
+        )
+
+    def test_exec_binary_handles_env_long_unset_option(self):
+        self.assertEqual(
+            app_scanner.get_exec_binary("env --unset=GTK_MODULES /usr/bin/example %F"),
+            "example",
+        )
+
     def test_launch_rejects_unknown_application_without_running_gtk_launch(self):
         with mock.patch.object(app_scanner, "APP_DIRS", [self.user_apps, self.system_apps]), \
              mock.patch.object(app_scanner.shutil, "which", return_value="/usr/bin/gtk-launch"), \
