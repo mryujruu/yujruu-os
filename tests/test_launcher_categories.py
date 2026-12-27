@@ -33,6 +33,38 @@ class LauncherCategoryTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
             self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"firefox.desktop": "Internet"})
 
+    def test_reads_legacy_packaged_assignments_when_user_config_is_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            user_config = Path(directory) / "user" / "app_categories.json"
+            legacy_config = Path(directory) / "legacy" / "app_categories.json"
+            legacy_config.parent.mkdir()
+            legacy_config.write_text(json.dumps({"firefox.desktop": "Internet"}), encoding="utf-8")
+            with (
+                mock.patch.object(category_manager, "CONFIG", user_config),
+                mock.patch.object(category_manager, "LEGACY_CONFIG", legacy_config),
+            ):
+                self.assertEqual(
+                    category_manager.read_assignments(),
+                    {"firefox.desktop": "Internet"},
+                )
+
+    def test_user_assignments_take_precedence_over_legacy_packaged_assignments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            user_config = Path(directory) / "user" / "app_categories.json"
+            legacy_config = Path(directory) / "legacy" / "app_categories.json"
+            user_config.parent.mkdir()
+            legacy_config.parent.mkdir()
+            user_config.write_text(json.dumps({"firefox.desktop": "Media"}), encoding="utf-8")
+            legacy_config.write_text(json.dumps({"firefox.desktop": "Internet"}), encoding="utf-8")
+            with (
+                mock.patch.object(category_manager, "CONFIG", user_config),
+                mock.patch.object(category_manager, "LEGACY_CONFIG", legacy_config),
+            ):
+                self.assertEqual(
+                    category_manager.read_assignments(),
+                    {"firefox.desktop": "Media"},
+                )
+
     def test_rejects_malformed_category_definitions(self):
         with tempfile.TemporaryDirectory() as directory:
             planets = Path(directory) / "planets.json"
