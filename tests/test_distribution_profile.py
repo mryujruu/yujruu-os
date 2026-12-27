@@ -19,7 +19,7 @@ class DistributionProfileTests(unittest.TestCase):
         packages = read("iso/profile/packages.x86_64").splitlines()
         package_names = [line.strip() for line in packages if line.strip() and not line.lstrip().startswith("#")]
         self.assertEqual(len(package_names), len(set(package_names)))
-        for required in ("mkinitcpio", "mkinitcpio-archiso", "shadow", "linux-zen", "amd-ucode", "intel-ucode", "grub", "dosfstools", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "polkit-gnome", "power-profiles-daemon", "calamares"):
+        for required in ("mkinitcpio", "mkinitcpio-archiso", "shadow", "linux-zen", "amd-ucode", "intel-ucode", "grub", "dosfstools", "pipewire-alsa", "sddm", "xorg-server", "xorg-xauth", "awww", "hyprland", "quickshell", "qt6-5compat", "gtk3", "foot", "polkit", "polkit-gnome", "power-profiles-daemon", "calamares"):
             self.assertIn(required, package_names)
 
     def test_target_and_package_manifests_include_power_profile_support(self):
