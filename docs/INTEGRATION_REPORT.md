@@ -32,6 +32,8 @@ A focused comparison against the divergent Phase 1 stabilization branch identifi
 
 Both behaviors were restored without reverting the hardened implementation. Four regression tests cover the compatibility paths. New category writes remain in the private XDG user config; the legacy file is read-only fallback.
 
+A focused Phase 8 alternative-branch review also recovered relevant package coverage omitted from the newer profile: AMD/Intel CPU microcode, `dosfstools` for EFI FAT32 formatting, and `pipewire-alsa`. These are now included in the ISO and target manifests, Calamares package operations, the Yujruu package recipe, package-resolution CI, and distribution tests. The live mkinitcpio profile enables the microcode hook. BIOS/Syslinux and an unconfigured optional iwd backend were deliberately not copied into the UEFI/GRUB-only profile.
+
 ## CI on integration source commit
 
 The integration source head `6b795c3a` has successful hosted checks:
