@@ -92,6 +92,8 @@ class DistributionProfileTests(unittest.TestCase):
             for line in read("packages/target.x86_64").splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         }
+        for required in ("amd-ucode", "intel-ucode", "dosfstools", "pipewire-alsa"):
+            self.assertIn(required, target)
         calamares = read("iso/profile/airootfs/etc/calamares/modules/packages.conf")
         installed = set(re.findall(r"^\s*-\s+([a-z0-9][a-z0-9@._+-]*)$", calamares, re.MULTILINE))
         recipe = read("packaging/PKGBUILD")
