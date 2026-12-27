@@ -11,7 +11,7 @@ Repository: `mryujruu/yujruu-os`
 - 1 unified shell integration branch.
 - 42 branch refs total in the verified backup snapshot.
 - 0 tag refs exposed by GitHub at backup time.
-- 15 pull requests (10 open, 5 closed); PR #15 is the unified shell integration draft.
+- 15 pull requests (8 open, 7 closed); PR #15 is the unified shell integration draft.
 - 23 accessible pull-request Git refs (head refs and available merge refs).
 
 The 20 source/backup pairs were reported identical by the preservation workflow that created the backup namespace. The independent mirror/bundle workflow then verified all 42 current branch refs, all 23 PR refs, and all 15 PR metadata records.
