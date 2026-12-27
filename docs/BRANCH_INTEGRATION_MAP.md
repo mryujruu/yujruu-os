@@ -40,3 +40,8 @@ The integration branch was created from that source-audit branch after all 20 di
 ## Current state
 
 This map is an initial source-lineage map based on branch ancestry comparisons and PR descriptions. Exhaustive unique-commit/file-diff review is still required before declaring every contribution accounted for.
+
+
+## Confirmed legacy contributions ported
+
+The Phase 1 stabilization branch had a small number of commits not in the current source-audit ancestry. Focused source comparison identified two behaviors worth preserving: correct extraction of the actual executable from `env`-wrapped Desktop Entry commands, and reading old packaged launcher assignments if no user XDG assignment file exists. Both are now ported into the integration branch with regression coverage. The legacy category source is never written; new writes continue to target the private XDG user configuration.
