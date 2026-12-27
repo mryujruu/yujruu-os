@@ -10,7 +10,7 @@
 - SDDM live-session configuration and a Yujruu Hyprland Wayland session entry using the current `start-hyprland` wrapper.
 - A `systemd-sysusers` definition creates the `live` account (UID 1000, matching primary group, wheel membership) during system startup. A `systemd-tmpfiles` rule creates the private home and copies the Hyprland skeleton from `/etc/skel`; `profiledef.sh` fixes the home ownership and permissions.
 - A current Hyprland Lua configuration staged into `/etc/skel/.config/hypr/hyprland.lua`; it starts the installed Yujruu Shell path, awww wallpaper daemon, PolicyKit agent, and user Core service. The legacy `hyprland.conf` file is not used by current Hyprland.
-- Runtime dependencies for the existing code paths, including awww, GTK desktop-entry launching, Qt5Compat GraphicalEffects, and the X11 SDDM greeter.
+- Runtime dependencies for the existing code paths, including awww, GTK desktop-entry launching, Qt5Compat GraphicalEffects, the X11 SDDM greeter, PipeWire ALSA compatibility, AMD/Intel CPU microcode, and FAT32 formatting tools for the EFI system partition.
 - Calamares settings, branding, manual GPT partitioning defaults, Btrfs filesystem preference, GRUB bootloader configuration, SDDM selection, and pacman target package operations. The Yujruu package is installed before the users module so the new account receives the Hyprland Lua skeleton.
 - A local-install slot for the versioned Yujruu OS package artifact. The ISO build refuses to proceed if that package artifact is missing.
 - A separate Calamares package input indexed into a temporary local pacman repository for Archiso. The ISO build refuses to proceed if that artifact is missing.
