@@ -22,21 +22,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Prepare authenticated Git access
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          printf 'AUTHORIZATION: basic %s' "$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" > "$RUNNER_TEMP/git-auth-header"
-
-      - name: Create full mirror and fetch pull request refs
+      - name: Create full mirror and fetch all pull request refs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git -c http.extraheader="$AUTH_HEADER" clone --mirror "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/yujruu-os.git"
-          git -C "$RUNNER_TEMP/yujruu-os.git" -c http.extraheader="$AUTH_HEADER" fetch origin '+refs/pull/*/head:refs/pull/*/head'
+          git -C "$RUNNER_TEMP/yujruu-os.git" -c http.extraheader="$AUTH_HEADER" fetch origin '+refs/pull/*/head:refs/pull/*/head' '+refs/pull/*/merge:refs/pull/*/merge'
           git -C "$RUNNER_TEMP/yujruu-os.git" fsck --full
           git -C "$RUNNER_TEMP/yujruu-os.git" bundle create "$RUNNER_TEMP/yujruu-os.bundle" --all
           git -C "$RUNNER_TEMP/yujruu-os.git" bundle verify "$RUNNER_TEMP/yujruu-os.bundle"
@@ -51,7 +44,7 @@ jobs:
           git -c http.extraheader="$AUTH_HEADER" ls-remote --heads --tags "https://github.com/${GITHUB_REPOSITORY}.git" | awk '{print $1 " " $2}' | sort > "$RUNNER_TEMP/remote_heads_tags.txt"
           git -C "$MIRROR" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags | sort > "$RUNNER_TEMP/mirror_heads_tags.txt"
           diff -u "$RUNNER_TEMP/remote_heads_tags.txt" "$RUNNER_TEMP/mirror_heads_tags.txt"
-          git -c http.extraheader="$AUTH_HEADER" ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" 'refs/pull/*/head' | awk '{print $1 " " $2}' | sort > "$RUNNER_TEMP/remote_pr_refs.txt"
+          git -c http.extraheader="$AUTH_HEADER" ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" 'refs/pull/*' | awk '{print $1 " " $2}' | sort > "$RUNNER_TEMP/remote_pr_refs.txt"
           git -C "$MIRROR" for-each-ref --format='%(objectname) %(refname)' refs/pull | sort > "$RUNNER_TEMP/mirror_pr_refs.txt"
           diff -u "$RUNNER_TEMP/remote_pr_refs.txt" "$RUNNER_TEMP/mirror_pr_refs.txt"
           git -C "$MIRROR" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags refs/pull | sort > "$RUNNER_TEMP/mirror_all_refs.txt"
@@ -87,11 +80,12 @@ jobs:
           print(f"Captured {len(items)} pull request records")
           PY
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os
           root = os.environ["RUNNER_TEMP"]
           def count(path):
               with open(path) as f:
                   return sum(1 for line in f if line.strip())
+          prs = json.load(open(os.path.join(root, "pull_requests.json")))
           manifest = {
               "repository": os.environ["GITHUB_REPOSITORY"],
               "workflow_run_id": os.environ["GITHUB_RUN_ID"],
@@ -100,11 +94,11 @@ jobs:
               "mirror_fsck": "passed",
               "bundle_verify": "passed",
               "remote_vs_mirror_heads_tags": "identical",
-              "remote_vs_mirror_pull_request_head_refs": "identical",
+              "remote_vs_mirror_all_pull_request_refs": "identical",
               "mirror_vs_bundle_refs": "identical",
               "heads_and_tags_ref_count": count(os.path.join(root, "remote_heads_tags.txt")),
-              "pull_request_head_ref_count": count(os.path.join(root, "remote_pr_refs.txt")),
-              "pull_request_metadata_count": len(json.load(open(os.path.join(root, "pull_requests.json")))),
+              "pull_request_ref_count": count(os.path.join(root, "remote_pr_refs.txt")),
+              "pull_request_metadata_count": len(prs),
           }
           with open(os.path.join(root, "backup-manifest.json"), "w") as f:
               json.dump(manifest, f, indent=2)
