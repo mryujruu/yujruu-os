@@ -106,18 +106,37 @@ def is_true(value):
 
 
 def get_exec_binary(command):
+    """Return the executable from a Desktop Entry Exec command.
+
+    Handle the common `env` wrapper and its assignment/unset options without
+    mistaking the wrapper itself for the application being launched.
+    """
     try:
         parts = shlex.split(command)
     except ValueError:
         return ""
 
-    for part in parts:
+    index = 0
+    if parts and Path(parts[0]).name == "env":
+        index = 1
+        while index < len(parts):
+            part = parts[index]
+            if part in {"-u", "--unset"}:
+                index += 2
+                continue
+            if part.startswith("--unset=") or part.startswith("-"):
+                index += 1
+                continue
+            if "=" in part and not part.startswith("/"):
+                index += 1
+                continue
+            break
+
+    for part in parts[index:]:
         if part.startswith("%"):
             continue
-
         if "=" in part and not part.startswith("/"):
             continue
-
         return Path(part).name
 
     return ""
