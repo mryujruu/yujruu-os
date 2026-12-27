@@ -27,6 +27,10 @@ No phase branch was merged again. No original branch was changed. No code was re
 - Keep Quick Settings' desktop adapters and Core's D-Bus experience-mode contract separate; do not create a second competing system-control backend.
 - Preserve the current modular QML composition. Do not expand `shell/main.qml` into a monolith.
 
+## Additional unique-work integration completed
+
+A focused comparison against the divergent Phase 1 stabilization branch found two compatibility regressions in the selected newer launcher implementation. The integration branch now handles `env`-wrapped Desktop Entry `Exec=` commands (including unset flags and environment assignments) and restores read-only fallback to legacy packaged category assignments when no user XDG file exists. Four regression tests were added. The newer scanner XDG precedence, hidden-entry handling, launcher allowlisting, category validation, lock, and private atomic writes remain intact.
+
 ## Not yet completed
 
 - Exhaustive unique-commit and per-file comparison of every divergent legacy branch.
